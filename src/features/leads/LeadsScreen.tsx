@@ -32,6 +32,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
+import { appStorage } from '../../core/storage/storage';
+import { isSuperAdminRole } from '../../core/utils/roleUtils';
 import { FabSpeedDial } from '../../shared';
 import { leadApi } from './leadService';
 import { dealApi } from '../deals/dealService';
@@ -69,6 +71,7 @@ interface LeadsScreenProps {
   onOpenDrawer?: () => void;
   navigation?: any;
   route?: any;
+  userRole?: string;
 }
 
 const getCleanLeadStatus = (
@@ -86,7 +89,7 @@ const getCleanLeadStatus = (
   }
 
   if (!raw && item.is_converted) {
-    return 'Deal & Booking';
+    return 'Booking Done';
   }
 
   if (!raw) return 'New';
@@ -98,16 +101,22 @@ const getCleanLeadStatus = (
     return 'Follow-up';
   }
 
-  // Convert any "Deal Won" / booking variation to "Deal & Booking"
+  // Convert any "Deal Won" / "Deal & Booking" / booking variation to "Booking Done"
   if (
     lower === 'deal won' ||
     lower === 'deal_won' ||
+    lower === 'booking done' ||
+    lower === 'booking_done' ||
     lower.includes('deal won') ||
     lower.includes('deal') ||
     lower.includes('book') ||
     lower.includes('won')
   ) {
-    return 'Deal & Booking';
+    return 'Booking Done';
+  }
+
+  if (lower.includes('drop')) {
+    return 'Drop';
   }
 
   if (lower.includes('follow')) {
@@ -134,7 +143,8 @@ type StatusTabKey =
   | 'New'
   | 'Follow-up'
   | 'Quotation Sent'
-  | 'Deal & Booking'
+  | 'Booking Done'
+  | 'Drop'
   | 'Lost';
 
 interface StatusTabDef {
@@ -148,7 +158,8 @@ const STATUS_TABS: StatusTabDef[] = [
   { key: 'New', label: 'New', icon: '✨' },
   { key: 'Follow-up', label: 'Follow-up', icon: '📞' },
   { key: 'Quotation Sent', label: 'Quotation Sent', icon: '📄' },
-  { key: 'Deal & Booking', label: 'Deal & Booking', icon: '🏆' },
+  { key: 'Booking Done', label: 'Booking Done', icon: '🏆' },
+  { key: 'Drop', label: 'Drop', icon: '⏸️' },
   { key: 'Lost', label: 'Lost', icon: '❌' },
 ];
 
@@ -156,11 +167,34 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
   onOpenDrawer,
   navigation,
   route,
+  userRole,
 }) => {
   const { colors, isDark, toggleTheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isNarrow = width < 360;
+
+  const [storedRole, setStoredRole] = useState<string>(userRole || '');
+  useEffect(() => {
+    if (userRole) {
+      setStoredRole(userRole);
+      return;
+    }
+    appStorage.getUserProfile().then((profile) => {
+      if (profile?.role) {
+        const rawRole =
+          typeof profile.role === 'string'
+            ? profile.role
+            : profile.role?.title || profile.role?.name || '';
+        setStoredRole(rawRole);
+      }
+    }).catch(() => {});
+  }, [userRole]);
+
+  const isSuperAdmin = useMemo(
+    () => isSuperAdminRole(userRole || storedRole),
+    [userRole, storedRole],
+  );
 
   // 1. Data States
   const [leads, setLeads] = useState<CustomerLead[]>([]);
@@ -272,14 +306,18 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
   // Handle status filter passed via navigation params (e.g. from Dashboard KPI cards)
   useEffect(() => {
     if (route?.params?.status) {
-      const target = route.params.status;
+      const target =
+        route.params.status === 'Deal & Booking' || route.params.status === 'Deal Won'
+          ? 'Booking Done'
+          : route.params.status;
       if (
         [
           'All',
           'New',
           'Follow-up',
           'Quotation Sent',
-          'Deal & Booking',
+          'Booking Done',
+          'Drop',
           'Lost',
         ].includes(target)
       ) {
@@ -412,14 +450,17 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
       New: 0,
       'Follow-up': 0,
       'Quotation Sent': 0,
-      'Deal & Booking': 0,
+      'Booking Done': 0,
+      Drop: 0,
       Lost: 0,
     };
 
     leads.forEach(l => {
       const clean = getCleanLeadStatus(l, statuses);
-      if (clean === 'Deal & Booking') {
-        counts['Deal & Booking']++;
+      if (clean === 'Booking Done') {
+        counts['Booking Done']++;
+      } else if (clean === 'Drop') {
+        counts.Drop++;
       } else if (clean === 'Lost') {
         counts.Lost++;
       } else if (clean === 'Follow-up') {
@@ -535,7 +576,8 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
       New: 0,
       'Follow-up': 0,
       'Quotation Sent': 0,
-      'Deal & Booking': 0,
+      'Booking Done': 0,
+      Drop: 0,
       Lost: 0,
     };
     leads.forEach(l => {
@@ -546,8 +588,10 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
         counts['Follow-up']++;
       } else if (st === 'Quotation Sent') {
         counts['Quotation Sent']++;
-      } else if (st === 'Deal & Booking') {
-        counts['Deal & Booking']++;
+      } else if (st === 'Booking Done') {
+        counts['Booking Done']++;
+      } else if (st === 'Drop') {
+        counts['Drop']++;
       } else if (st === 'Lost') {
         counts['Lost']++;
       }
@@ -656,6 +700,7 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
   }, []);
 
   const handleDeleteLead = useCallback((id: number, name: string) => {
+    if (!isSuperAdmin) return;
     Alert.alert(
       'Delete Lead',
       `Are you sure you want to delete lead #${id} (${name})?`,
@@ -732,8 +777,8 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
           ? {
               ...l,
               is_converted: true,
-              status_name: 'Deal & Booking',
-              lead_status: 'Deal & Booking',
+              status_name: 'Booking Done',
+              lead_status: 'Booking Done',
             }
           : l,
       ),
@@ -871,7 +916,7 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
   };
 
   const handleExecuteBulkDelete = () => {
-    if (selectedIds.length === 0) return;
+    if (!isSuperAdmin || selectedIds.length === 0) return;
     Alert.alert(
       'Confirm Bulk Delete',
       `Are you sure you want to delete ${selectedIds.length} selected leads?`,
@@ -917,12 +962,13 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
         onOpenEdit={handleOpenEdit}
         onOpen360={handleOpen360}
         onOpenActionsMenu={handleOpenActionsMenu}
-        onDelete={handleDeleteLead}
+        onDelete={isSuperAdmin ? handleDeleteLead : undefined}
       />
     ),
     [
       selectedIds,
       isTrashView,
+      isSuperAdmin,
       handleRestoreLead,
       toggleSelect,
       handleCall,
@@ -938,6 +984,7 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
   );
 
   const handleExportCSV = async () => {
+    if (!isSuperAdmin) return;
     triggerHaptic('impactLight');
     const rows = filteredLeads.map(l => [
       l.id,
@@ -1095,35 +1142,37 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
                 </Text>
               </TouchableOpacity>
 
-              {/* Trash View Toggle Button */}
-              <TouchableOpacity
-                style={[
-                  styles.trashTriggerBtn,
-                  {
-                    backgroundColor: isTrashView
-                      ? '#EF4444'
-                      : isDark
-                      ? '#131B2E'
-                      : '#FFFFFF',
-                    borderColor: isTrashView
-                      ? '#DC2626'
-                      : isDark
-                      ? '#1E293B'
-                      : '#CBD5E1',
-                  },
-                ]}
-                onPress={() => {
-                  triggerHaptic('impactMedium');
-                  setIsTrashView(!isTrashView);
-                }}
-                activeOpacity={0.8}
-              >
-                <Trash2
-                  size={14}
-                  color={isTrashView ? '#FFFFFF' : '#EF4444'}
-                  strokeWidth={2.2}
-                />
-              </TouchableOpacity>
+              {/* Trash View Toggle Button (Super Admin Only) */}
+              {isSuperAdmin && (
+                <TouchableOpacity
+                  style={[
+                    styles.trashTriggerBtn,
+                    {
+                      backgroundColor: isTrashView
+                        ? '#EF4444'
+                        : isDark
+                        ? '#131B2E'
+                        : '#FFFFFF',
+                      borderColor: isTrashView
+                        ? '#DC2626'
+                        : isDark
+                        ? '#1E293B'
+                        : '#CBD5E1',
+                    },
+                  ]}
+                  onPress={() => {
+                    triggerHaptic('impactMedium');
+                    setIsTrashView(!isTrashView);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Trash2
+                    size={14}
+                    color={isTrashView ? '#FFFFFF' : '#EF4444'}
+                    strokeWidth={2.2}
+                  />
+                </TouchableOpacity>
+              )}
 
               {/* + New Lead Button */}
               <TouchableOpacity
@@ -1431,23 +1480,25 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
                       </Text>
                     </TouchableOpacity>
 
-                    {/* 4. Delete */}
-                    <TouchableOpacity
-                      style={[
-                        styles.batchBtn,
-                        {
-                          backgroundColor: isDark
-                            ? 'rgba(239, 68, 68, 0.15)'
-                            : '#FEE2E2',
-                          borderColor: isDark ? '#EF4444' : '#FECDD3',
-                        },
-                      ]}
-                      onPress={handleExecuteBulkDelete}
-                    >
-                      <Text style={[styles.batchBtnText, { color: '#DC2626' }]}>
-                        Delete
-                      </Text>
-                    </TouchableOpacity>
+                    {/* 4. Delete (Super Admin Only) */}
+                    {isSuperAdmin && (
+                      <TouchableOpacity
+                        style={[
+                          styles.batchBtn,
+                          {
+                            backgroundColor: isDark
+                              ? 'rgba(239, 68, 68, 0.15)'
+                              : '#FEE2E2',
+                            borderColor: isDark ? '#EF4444' : '#FECDD3',
+                          },
+                        ]}
+                        onPress={handleExecuteBulkDelete}
+                      >
+                        <Text style={[styles.batchBtnText, { color: '#DC2626' }]}>
+                          Delete
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 )}
               </View>
@@ -1606,9 +1657,13 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
           setEditingLead(ld);
           setLeadModalVisible(true);
         }}
-        onDeleteLead={ld => {
-          handleDeleteLead(ld.id, ld.name);
-        }}
+        onDeleteLead={
+          isSuperAdmin
+            ? ld => {
+                handleDeleteLead(ld.id, ld.name);
+              }
+            : undefined
+        }
       />
 
       {/* 9. Send Quotation Modal */}
@@ -1975,10 +2030,14 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
             setFilterModalVisible(true);
           },
         }}
-        secondaryAction={{
-          label: 'Download CSV',
-          onPress: handleExportCSV,
-        }}
+        secondaryAction={
+          isSuperAdmin
+            ? {
+                label: 'Download CSV',
+                onPress: handleExportCSV,
+              }
+            : undefined
+        }
       />
     </View>
   );

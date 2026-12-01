@@ -277,7 +277,7 @@ export const LoginScreen: React.FC<Props> = ({
                     fontWeight: '700',
                   }}
                 >
-                  🛎️ Reception
+                  🛎️ Backoffice
                 </Text>
               </TouchableOpacity>
 

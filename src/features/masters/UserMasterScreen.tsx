@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../core/theme/colors';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
+import { formatRoleDisplayName } from '../../core/utils/roleUtils';
 import { FabSpeedDial } from '../../shared';
 import { userApi } from './masterService';
 
@@ -37,7 +38,7 @@ const ROLES = [
   'Super Admin',
   'Sales Manager',
   'Sales Executive',
-  'Receptionist',
+  'Backoffice',
   'Accountant',
 ];
 
@@ -131,7 +132,7 @@ export const UserMasterScreen: React.FC = () => {
     setFormEmail(item.email);
     setFormPhone(item.phone);
     setFormPassword('');
-    setFormRole(item.role);
+    setFormRole(formatRoleDisplayName(item.role));
     setFormActive(item.status === 'Active');
     setModalVisible(true);
   };
@@ -233,14 +234,16 @@ export const UserMasterScreen: React.FC = () => {
 
   // Filtered List
   const filteredList = users.filter(item => {
+    const displayRole = formatRoleDisplayName(item.role);
     const q = search.trim().toLowerCase();
     const matchSearch =
       !q ||
       (item.name || '').toLowerCase().includes(q) ||
       (item.email || '').toLowerCase().includes(q) ||
       (item.phone || '').toLowerCase().includes(q) ||
+      displayRole.toLowerCase().includes(q) ||
       (item.role || '').toLowerCase().includes(q);
-    const matchRole = roleFilter === 'All' || item.role === roleFilter;
+    const matchRole = roleFilter === 'All' || displayRole === roleFilter;
     return matchSearch && matchRole;
   });
 
@@ -299,7 +302,7 @@ export const UserMasterScreen: React.FC = () => {
             'Super Admin',
             'Sales Manager',
             'Sales Executive',
-            'Receptionist',
+            'Backoffice',
             'Accountant',
           ].map(r => (
             <TouchableOpacity
@@ -384,7 +387,9 @@ export const UserMasterScreen: React.FC = () => {
                         item.role === 'Sales Manager' && styles.roleManager,
                       ]}
                     >
-                      <Text style={styles.roleText}>{item.role}</Text>
+                      <Text style={styles.roleText}>
+                        {formatRoleDisplayName(item.role)}
+                      </Text>
                     </View>
                     <Text
                       style={styles.userEmail}

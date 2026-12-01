@@ -20,12 +20,13 @@ import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 import { getTodayDate, getYesterdayDate } from '../callRecordingService';
+import { formatRoleDisplayName } from '../../../core/utils/roleUtils';
 import { StaffOption } from '../types';
 
 const ROLE_OPTIONS = [
   { value: '', label: 'Select Role (All)' },
   { value: 'sales_executive', label: 'Sales Executive' },
-  { value: 'receptionist', label: 'Receptionist' },
+  { value: 'receptionist', label: 'Backoffice' },
   { value: 'all', label: 'All Staff' },
 ];
 
@@ -504,7 +505,7 @@ export const CallRecordingsFilterModal: React.FC<CallRecordingsFilterModalProps>
                         {roleFilter === 'sales_executive'
                           ? 'All Sales Executives'
                           : roleFilter === 'receptionist'
-                          ? 'All Receptionists'
+                          ? 'All Backoffice'
                           : 'All Staff Members'}
                       </Text>
                       {staffFilter === 'all' ? (
@@ -550,7 +551,7 @@ export const CallRecordingsFilterModal: React.FC<CallRecordingsFilterModalProps>
                                   { color: colors.textSecondary },
                                 ]}
                               >
-                                {u.role}
+                                {formatRoleDisplayName(u.role)}
                               </Text>
                             ) : null}
                           </View>

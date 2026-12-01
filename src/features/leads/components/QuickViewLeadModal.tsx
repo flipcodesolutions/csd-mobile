@@ -47,6 +47,8 @@ export const QuickViewLeadModal: React.FC<QuickViewLeadModalProps> = ({
 
   const isDealWon =
     lead.is_converted ||
+    lead.status_name === 'Booking Done' ||
+    lead.status_name === 'Deal & Booking' ||
     lead.status_name === 'Deal Won' ||
     lead.status_name === 'Booked' ||
     lead.status_name === 'Delivered';
@@ -231,7 +233,7 @@ export const QuickViewLeadModal: React.FC<QuickViewLeadModalProps> = ({
                           },
                         ]}
                       >
-                        {lead.status_name || (isDealWon ? 'Deal Won' : 'New')}
+                        {lead.status_name || (isDealWon ? 'Booking Done' : 'New')}
                       </Text>
                     </View>
                   </View>

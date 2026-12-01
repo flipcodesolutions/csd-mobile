@@ -14,6 +14,7 @@ export type OutcomeStatus =
   | 'Quotation Sent'
   | 'Negotiation / Price Discussion'
   | 'Not Reachable / Busy'
+  | 'Booking Done'
   | 'Deal Won'
   | 'Deal Won / Booking'
   | 'Lost to Competitor'
@@ -25,7 +26,7 @@ export const CANONICAL_CALL_OUTCOMES = [
   'Quotation Sent',
   'Negotiation / Price Discussion',
   'Not Reachable / Busy',
-  'Deal Won',
+  'Booking Done',
   'Lost to Competitor',
 ] as const;
 
@@ -37,7 +38,7 @@ export const OUTCOME_SUBTITLES: Record<CanonicalOutcome, string> = {
   'Quotation Sent': 'Delivered to client',
   'Negotiation / Price Discussion': 'Price & deal discussion',
   'Not Reachable / Busy': 'Callback retries needed',
-  'Deal Won': 'Won conversions',
+  'Booking Done': 'Won conversions',
   'Lost to Competitor': 'Closed / Lost leads',
 };
 
@@ -69,8 +70,14 @@ export const normalizeOutcome = (raw?: string | null): CanonicalOutcome | null =
   if (s.includes('not reachable') || s.includes('busy') || s.includes('not answering')) {
     return 'Not Reachable / Busy';
   }
-  if (s.includes('deal won') || s.includes('won') || s.includes('booking') || s.includes('deal converted')) {
-    return 'Deal Won';
+  if (
+    s.includes('booking done') ||
+    s.includes('deal won') ||
+    s.includes('won') ||
+    s.includes('booking') ||
+    s.includes('deal converted')
+  ) {
+    return 'Booking Done';
   }
   if (s.includes('lost') || s.includes('competitor')) {
     return 'Lost to Competitor';

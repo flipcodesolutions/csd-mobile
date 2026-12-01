@@ -282,7 +282,7 @@ export const FollowUpCard: React.FC<FollowUpCardProps> = memo(({
           const canonical = normalizeOutcome(item.status) || item.status || 'Interested / Call Back';
           const isQuotationSent = canonical === 'Quotation Sent';
           const isQuotationReq = canonical === 'Quotation Requested';
-          const isWon = canonical === 'Deal Won';
+          const isWon = canonical === 'Booking Done';
           const isLost = canonical === 'Lost to Competitor';
           const isInterested = canonical === 'Interested / Call Back';
           const isNegotiation = canonical === 'Price Negotiation';
@@ -431,7 +431,7 @@ export const FollowUpCard: React.FC<FollowUpCardProps> = memo(({
           ) : null}
         </View>
 
-        {/* Dynamic Action Button beside Date/Time: Quotation Send (when quotation req) or Deal Won (when quotation sent) */}
+        {/* Dynamic Action Button beside Date/Time: Quotation Send (when quotation req) or Booking Done (when quotation sent) */}
         {isQuotationReq ? (
           <TouchableOpacity
             style={[
@@ -466,7 +466,7 @@ export const FollowUpCard: React.FC<FollowUpCardProps> = memo(({
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <CheckCircle size={11} color="#FFFFFF" strokeWidth={2.4} style={{ marginRight: 4 }} />
-            <Text style={styles.actionBadgeBtnText}>Deal Won</Text>
+            <Text style={styles.actionBadgeBtnText}>Booking Done</Text>
           </TouchableOpacity>
         ) : null}
       </View>

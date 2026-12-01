@@ -10,10 +10,10 @@ interface Props {
 export const ReceptionistDashboardView: React.FC<Props> = ({ onNavigate }) => {
   return (
     <View style={styles.container}>
-      {/* 1. Reception Desk Banner */}
+      {/* 1. Backoffice Desk Banner */}
       <View style={styles.bannerCard}>
         <View style={styles.bannerHeaderRow}>
-          <Text style={styles.bannerBadge}>🛎️ FRONT DESK & CONCIERGE</Text>
+          <Text style={styles.bannerBadge}>📋 BACKOFFICE DESK & CONCIERGE</Text>
           <Text style={styles.floorStatus}>🟢 Showroom Active</Text>
         </View>
         <Text style={styles.bannerTitle}>Visitor Log & Token Desk</Text>
@@ -22,7 +22,7 @@ export const ReceptionistDashboardView: React.FC<Props> = ({ onNavigate }) => {
         </Text>
       </View>
 
-      {/* 2. Key Front Desk KPIs */}
+      {/* 2. Key Backoffice KPIs */}
       <Text style={styles.sectionTitle}>SHOWROOM FOOTFALL STATS</Text>
       <View style={styles.kpiGrid}>
         <View style={styles.kpiCard}>

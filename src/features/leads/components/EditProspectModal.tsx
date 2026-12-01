@@ -19,10 +19,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { StartAlignedInput } from '../../../shared';
+import { leadApi } from '../leadService';
 import { DatePickerModal } from './DatePickerModal';
+import { DuplicateLeadInfo, DuplicateLeadModal } from './DuplicateLeadModal';
 import {
   BrandItem,
   CustomerLead,
+  LEAD_STATUS_OPTIONS,
   ModelItem,
   SourceItem,
   StatusItem,
@@ -106,6 +109,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
   const [assignedTo, setAssignedTo] = useState<number | null>(null);
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [duplicateLeadInfo, setDuplicateLeadInfo] = useState<DuplicateLeadInfo | null>(null);
+  const [confirmedDuplicatePhone, setConfirmedDuplicatePhone] = useState('');
 
   // Filter models and variants dynamically
   const filteredModels = models.filter((m) =>
@@ -137,7 +142,19 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
       setVariantPrice(initialVPrice ? String(initialVPrice) : '');
       setBudget(lead.budget !== undefined && lead.budget !== null ? lead.budget.toString() : '');
       setSourceId(lead.source_id || (sources[0]?.id ?? null));
-      setStatusName(lead.status_name || lead.lead_status || 'New');
+      const rawSt = (lead.status_name || lead.lead_status || 'New').trim();
+      const lowerSt = rawSt.toLowerCase();
+      const normalizedSt =
+        lowerSt === 'deal won' ||
+        lowerSt === 'deal & booking' ||
+        lowerSt === 'deal_won' ||
+        lowerSt.includes('booking') ||
+        lowerSt.includes('deal')
+          ? 'Booking Done'
+          : lowerSt.includes('drop')
+          ? 'Drop'
+          : rawSt;
+      setStatusName(normalizedSt);
       const existingAssignedId =
         lead.assigned_to ??
         (lead as any).assigned_user?.id ??
@@ -170,18 +187,11 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
       setAssignedTo(users[0]?.id || null);
       setNotes('');
     }
+    setDuplicateLeadInfo(null);
+    setConfirmedDuplicatePhone('');
   }, [lead, visible, brands, sources, statuses, users]);
 
-  const handleSubmit = async () => {
-    if (!name.trim()) {
-      Alert.alert('Required Field', 'Please enter customer name.');
-      return;
-    }
-    if (!phone.trim() || phone.length < 10) {
-      Alert.alert('Required Field', 'Please enter a valid 10-digit phone number.');
-      return;
-    }
-
+  const executeSubmit = async () => {
     try {
       setIsSubmitting(true);
       const selectedBrand = brands.find((b) => b.id === brandId);
@@ -229,12 +239,44 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
       };
 
       await onSubmit(payload);
+      setDuplicateLeadInfo(null);
+      setConfirmedDuplicatePhone('');
       onClose();
     } catch (err: any) {
       Alert.alert('Submission Error', err?.message || 'Failed to save lead information.');
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleSubmit = async () => {
+    if (!name.trim()) {
+      Alert.alert('Required Field', 'Please enter customer name.');
+      return;
+    }
+    const cleanPhone = phone.replace(/\D/g, '');
+    if (!cleanPhone || cleanPhone.length < 10) {
+      Alert.alert('Required Field', 'Please enter a valid 10-digit phone number.');
+      return;
+    }
+
+    if (!isEdit && cleanPhone.length === 10 && confirmedDuplicatePhone !== cleanPhone) {
+      try {
+        setIsSubmitting(true);
+        const res = await leadApi.checkPhone(cleanPhone);
+        if (res?.exists && res?.data) {
+          setDuplicateLeadInfo(res.data);
+          setIsSubmitting(false);
+          return;
+        }
+      } catch (err) {
+        console.log('Duplicate phone check failed:', err);
+      } finally {
+        setIsSubmitting(false);
+      }
+    }
+
+    await executeSubmit();
   };
 
   if (!visible) return null;
@@ -711,13 +753,13 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                             backgroundColor: isSel
                               ? colors.primary
                               : isDark
-                              ? '#131B2E'
-                              : '#F1F5F9',
+                                ? '#131B2E'
+                                : '#F1F5F9',
                             borderColor: isSel
                               ? colors.primaryDark
                               : isDark
-                              ? '#1E293B'
-                              : '#CBD5E1',
+                                ? '#1E293B'
+                                : '#CBD5E1',
                           },
                         ]}
                         onPress={() => {
@@ -734,8 +776,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                               color: isSel
                                 ? '#FFFFFF'
                                 : isDark
-                                ? '#94A3B8'
-                                : '#475569',
+                                  ? '#94A3B8'
+                                  : '#475569',
                             },
                           ]}
                         >
@@ -769,13 +811,13 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                               backgroundColor: isSel
                                 ? colors.primary
                                 : isDark
-                                ? '#131B2E'
-                                : '#F1F5F9',
+                                  ? '#131B2E'
+                                  : '#F1F5F9',
                               borderColor: isSel
                                 ? colors.primaryDark
                                 : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
+                                  ? '#1E293B'
+                                  : '#CBD5E1',
                             },
                           ]}
                           onPress={() => {
@@ -791,8 +833,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                                 color: isSel
                                   ? '#FFFFFF'
                                   : isDark
-                                  ? '#94A3B8'
-                                  : '#475569',
+                                    ? '#94A3B8'
+                                    : '#475569',
                               },
                             ]}
                           >
@@ -827,13 +869,13 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                               backgroundColor: isSel
                                 ? colors.primary
                                 : isDark
-                                ? '#131B2E'
-                                : '#F1F5F9',
+                                  ? '#131B2E'
+                                  : '#F1F5F9',
                               borderColor: isSel
                                 ? colors.primaryDark
                                 : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
+                                  ? '#1E293B'
+                                  : '#CBD5E1',
                             },
                           ]}
                           onPress={() => {
@@ -849,8 +891,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                                 color: isSel
                                   ? '#FFFFFF'
                                   : isDark
-                                  ? '#94A3B8'
-                                  : '#475569',
+                                    ? '#94A3B8'
+                                    : '#475569',
                               },
                             ]}
                           >
@@ -881,16 +923,16 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                               ? p === 'Hot'
                                 ? '#EF4444'
                                 : p === 'Warm'
-                                ? '#F59E0B'
-                                : '#0284C7'
+                                  ? '#F59E0B'
+                                  : '#0284C7'
                               : isDark
-                              ? '#131B2E'
-                              : '#F1F5F9',
+                                ? '#131B2E'
+                                : '#F1F5F9',
                             borderColor: isActive
                               ? '#FFFFFF'
                               : isDark
-                              ? '#1E293B'
-                              : '#CBD5E1',
+                                ? '#1E293B'
+                                : '#CBD5E1',
                           },
                         ]}
                         onPress={() => setPriority(p)}
@@ -902,8 +944,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                               color: isActive
                                 ? '#FFFFFF'
                                 : isDark
-                                ? '#94A3B8'
-                                : '#475569',
+                                  ? '#94A3B8'
+                                  : '#475569',
                             },
                           ]}
                         >
@@ -932,13 +974,13 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                             backgroundColor: isSel
                               ? colors.primary
                               : isDark
-                              ? '#131B2E'
-                              : '#F1F5F9',
+                                ? '#131B2E'
+                                : '#F1F5F9',
                             borderColor: isSel
                               ? colors.primaryDark
                               : isDark
-                              ? '#1E293B'
-                              : '#CBD5E1',
+                                ? '#1E293B'
+                                : '#CBD5E1',
                           },
                         ]}
                         onPress={() => setTimeline(opt)}
@@ -950,8 +992,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                               color: isSel
                                 ? '#FFFFFF'
                                 : isDark
-                                ? '#94A3B8'
-                                : '#475569',
+                                  ? '#94A3B8'
+                                  : '#475569',
                             },
                           ]}
                         >
@@ -1068,13 +1110,13 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                             backgroundColor: isSel
                               ? colors.primary
                               : isDark
-                              ? '#131B2E'
-                              : '#F1F5F9',
+                                ? '#131B2E'
+                                : '#F1F5F9',
                             borderColor: isSel
                               ? colors.primaryDark
                               : isDark
-                              ? '#1E293B'
-                              : '#CBD5E1',
+                                ? '#1E293B'
+                                : '#CBD5E1',
                           },
                         ]}
                         onPress={() => setSourceId(s.id)}
@@ -1086,8 +1128,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                               color: isSel
                                 ? '#FFFFFF'
                                 : isDark
-                                ? '#94A3B8'
-                                : '#475569',
+                                  ? '#94A3B8'
+                                  : '#475569',
                             },
                           ]}
                         >
@@ -1099,31 +1141,30 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                 </ScrollView>
               </View>
 
-              {/* Lead Status (Dynamic from Master API) */}
+              {/* Lead Status (Canonical Pipeline Statuses matching web STATIC_LEAD_STATUSES) */}
               <View style={styles.fieldGroup}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
                   LEAD STATUS
                 </Text>
                 <View style={styles.statusChipsGrid}>
-                  {statuses.map((st) => {
-                    const sName = st.name;
+                  {LEAD_STATUS_OPTIONS.map((sName) => {
                     const isSel = statusName.toLowerCase() === sName.toLowerCase();
                     return (
                       <TouchableOpacity
-                        key={st.id || sName}
+                        key={sName}
                         style={[
                           styles.statusChipBtn,
                           {
                             backgroundColor: isSel
                               ? colors.primary
                               : isDark
-                              ? '#131B2E'
-                              : '#F1F5F9',
+                                ? '#131B2E'
+                                : '#F1F5F9',
                             borderColor: isSel
                               ? colors.primaryDark
                               : isDark
-                              ? '#1E293B'
-                              : '#CBD5E1',
+                                ? '#1E293B'
+                                : '#CBD5E1',
                           },
                         ]}
                         onPress={() => setStatusName(sName)}
@@ -1135,8 +1176,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                               color: isSel
                                 ? '#FFFFFF'
                                 : isDark
-                                ? '#94A3B8'
-                                : '#475569',
+                                  ? '#94A3B8'
+                                  : '#475569',
                             },
                           ]}
                         >
@@ -1170,13 +1211,13 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                             backgroundColor: isSel
                               ? colors.primary
                               : isDark
-                              ? '#131B2E'
-                              : '#F1F5F9',
+                                ? '#131B2E'
+                                : '#F1F5F9',
                             borderColor: isSel
                               ? colors.primaryDark
                               : isDark
-                              ? '#1E293B'
-                              : '#CBD5E1',
+                                ? '#1E293B'
+                                : '#CBD5E1',
                           },
                         ]}
                         onPress={() => setAssignedTo(u.id)}
@@ -1188,8 +1229,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                               color: isSel
                                 ? '#FFFFFF'
                                 : isDark
-                                ? '#94A3B8'
-                                : '#475569',
+                                  ? '#94A3B8'
+                                  : '#475569',
                             },
                           ]}
                         >
@@ -1292,6 +1333,20 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
           } else if (activeDatePicker === 'anniversaryDate') {
             setAnniversaryDate(selectedDate);
           }
+        }}
+      />
+
+      <DuplicateLeadModal
+        visible={!!duplicateLeadInfo}
+        duplicateLead={duplicateLeadInfo}
+        submittedPhone={phone.replace(/\D/g, '')}
+        isSubmitting={isSubmitting}
+        onCancel={() => setDuplicateLeadInfo(null)}
+        onConfirmCreate={() => {
+          const cleanPhone = phone.replace(/\D/g, '');
+          setConfirmedDuplicatePhone(cleanPhone);
+          setDuplicateLeadInfo(null);
+          executeSubmit();
         }}
       />
     </Modal>

@@ -410,13 +410,19 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({ leadId, onBack
 
   const getStatusBadgeStyle = (status: string) => {
     switch (status?.toLowerCase()) {
+      case 'booking done':
+      case 'deal & booking':
       case 'deal won':
       case 'converted':
         return { bg: 'rgba(34, 197, 94, 0.2)', text: '#22c55e' };
+      case 'drop':
+        return { bg: 'rgba(249, 115, 22, 0.18)', text: '#ea580c' };
       case 'deal lost':
+      case 'lost':
         return { bg: 'rgba(239, 68, 68, 0.2)', text: '#ef4444' };
       case 'in follow-up':
       case 'in follow up':
+      case 'follow-up':
         return { bg: 'rgba(59, 130, 246, 0.2)', text: '#3b82f6' };
       default:
         return { bg: 'rgba(148, 163, 184, 0.2)', text: '#94a3b8' };

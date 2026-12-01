@@ -59,6 +59,7 @@ export interface DashboardStats {
   totalFollowUp: number;
   totalQuotation: number;
   totalDealAndBooking: number;
+  totalDrop: number;
   totalLost: number;
 }
 
@@ -130,6 +131,7 @@ const DEFAULT_STATS: DashboardStats = {
   totalFollowUp: 0,
   totalQuotation: 0,
   totalDealAndBooking: 0,
+  totalDrop: 0,
   totalLost: 0,
 };
 
@@ -171,7 +173,7 @@ const DEFAULT_PIPELINE: PipelineStage[] = [
   },
   {
     id: 'deal_won',
-    label: 'Deal Won',
+    label: 'Booking Done',
     count: 0,
     bg: '#DCFCE7',
     textColor: '#16A34A',
@@ -259,10 +261,12 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
           totalQuotation: Number(kpis.total_quotation ?? kpis.total_quotations ?? 0),
           totalDealAndBooking: Number(
             kpis.total_deal_booking ??
+              kpis.total_booking_done ??
               kpis.total_deals ??
               kpis.total_bookings ??
               0,
           ),
+          totalDrop: Number(kpis.total_drop ?? 0),
           totalLost: Number(kpis.total_lost ?? 0),
         });
 
@@ -307,7 +311,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
             },
             {
               id: 'deal_won',
-              label: 'Deal Won',
+              label: 'Booking Done',
               count: Number(pipe.deal_won ?? 0),
               bg: '#DCFCE7',
               textColor: '#16A34A',
@@ -463,7 +467,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
       const msg =
         res?.data?.message ||
         (action === 'approve'
-          ? `Request for ${target?.customer_name || 'customer'} approved — Deal marked Deal Won.`
+          ? `Request for ${target?.customer_name || 'customer'} approved — Deal marked Booking Done.`
           : `Request for ${target?.customer_name || 'customer'} rejected — original price applies.`);
       showSuccessToast(
         action === 'approve' ? 'Approval Approved' : 'Approval Rejected',
@@ -711,26 +715,26 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
           </TouchableOpacity>
         </View>
 
-        {/* Row 3: TOTAL DEAL & BOOKING & TOTAL LOST */}
+        {/* Row 3: BOOKING DONE & TOTAL DROP */}
         <View style={styles.kpiRow}>
-          {/* 5. TOTAL DEAL & BOOKING */}
+          {/* 5. BOOKING DONE */}
           <TouchableOpacity
             style={styles.kpiCardCol}
             onPress={() => {
               triggerHaptic('impactLight');
-              onNavigate('leads', { status: 'Deal & Booking', _ts: Date.now() });
+              onNavigate('leads', { status: 'Booking Done', _ts: Date.now() });
             }}
             activeOpacity={0.85}
           >
             <View style={styles.kpiCardTopRow}>
               <Text style={styles.kpiLabel} numberOfLines={1}>
-                DEAL & BOOKING
+                BOOKING DONE
               </Text>
               <View
                 style={[styles.kpiBadge, { backgroundColor: THEME.successBg }]}
               >
                 <Text style={[styles.kpiBadgeText, { color: THEME.success }]}>
-                  Won
+                  Done
                 </Text>
               </View>
             </View>
@@ -747,7 +751,44 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
             </View>
           </TouchableOpacity>
 
-          {/* 6. TOTAL LOST */}
+          {/* 6. TOTAL DROP */}
+          <TouchableOpacity
+            style={styles.kpiCardCol}
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('leads', { status: 'Drop', _ts: Date.now() });
+            }}
+            activeOpacity={0.85}
+          >
+            <View style={styles.kpiCardTopRow}>
+              <Text style={styles.kpiLabel} numberOfLines={1}>
+                TOTAL DROP
+              </Text>
+              <View
+                style={[styles.kpiBadge, { backgroundColor: '#FFF7ED' }]}
+              >
+                <Text style={[styles.kpiBadgeText, { color: '#C2410C' }]}>
+                  Drop
+                </Text>
+              </View>
+            </View>
+            <Text style={[styles.kpiValue, { color: '#C2410C' }]}>
+              {isLoading ? '...' : statsData.totalDrop}
+            </Text>
+            <View style={styles.kpiBottomRow}>
+              <View
+                style={[styles.kpiDot, { backgroundColor: '#C2410C' }]}
+              />
+              <Text style={styles.kpiSubtext} numberOfLines={1}>
+                Dropped
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Row 4: TOTAL LOST */}
+        <View style={styles.kpiRow}>
+          {/* 7. TOTAL LOST */}
           <TouchableOpacity
             style={styles.kpiCardCol}
             onPress={() => {

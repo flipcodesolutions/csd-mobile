@@ -24,6 +24,13 @@ export const leadApi = {
     const response = await api.get(`/leads/${id}`);
     return response.data;
   },
+  checkPhone: async (phone: string) => {
+    const cleanPhone = String(phone || '').replace(/\D/g, '');
+    const response = await api.get('/leads/check-phone', {
+      params: { phone: cleanPhone },
+    });
+    return response.data;
+  },
   create: async (data: {
     name: string;
     phone: string;

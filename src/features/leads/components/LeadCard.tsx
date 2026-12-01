@@ -128,7 +128,10 @@ export const LeadCard: React.FC<LeadCardProps> = React.memo(({
   const statusRaw = (item.status_name || item.lead_status || 'New').toLowerCase();
   const getStatusBadge = () => {
     if (statusRaw.includes('deal') || statusRaw.includes('booking') || statusRaw.includes('won') || item.is_converted) {
-      return { label: item.status_name || 'Deal Won', bg: THEME.successBg, color: THEME.success };
+      return { label: 'Booking Done', bg: THEME.successBg, color: THEME.success };
+    }
+    if (statusRaw.includes('drop')) {
+      return { label: 'Drop', bg: '#FFF7ED', color: '#C2410C' };
     }
     if (statusRaw.includes('lost')) {
       return { label: 'Lost', bg: THEME.dangerBg, color: THEME.danger };

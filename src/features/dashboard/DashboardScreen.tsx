@@ -23,6 +23,8 @@ import {
   variantApi,
 } from '../masters/masterService';
 
+import { AppRole, normalizeAppRole } from '../../core/utils/roleUtils';
+
 // 5 Role Views
 import { SuperAdminDashboardView } from './views/SuperAdminDashboardView';
 import { SalesManagerDashboardView } from './views/SalesManagerDashboardView';
@@ -35,11 +37,11 @@ interface DashboardProps {
   userRole?: string;
 }
 
-const ROLES = [
+const ROLES: { id: AppRole; label: string }[] = [
   { id: 'Super Admin', label: '👑 Super Admin' },
   { id: 'Sales Manager', label: '👔 Manager' },
   { id: 'Sales Executive', label: '💼 Sales Exec' },
-  { id: 'Receptionist', label: '🛎️ Reception' },
+  { id: 'Backoffice', label: '📋 Backoffice' },
   { id: 'Accountant', label: '📊 Accountant' },
 ];
 
@@ -48,12 +50,14 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
   userRole = 'Super Admin',
 }) => {
   const insets = useSafeAreaInsets();
-  const [selectedRole, setSelectedRole] = useState(userRole || 'Super Admin');
+  const [selectedRole, setSelectedRole] = useState<AppRole>(
+    normalizeAppRole(userRole || 'Super Admin'),
+  );
 
   // Update selectedRole when userRole prop changes
   useEffect(() => {
     if (userRole) {
-      setSelectedRole(userRole);
+      setSelectedRole(normalizeAppRole(userRole));
     }
   }, [userRole]);
 
@@ -144,7 +148,7 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
       <View style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
         <SuperAdminDashboardView
           onNavigate={onNavigate}
-          onSwitchRole={role => setSelectedRole(role)}
+          onSwitchRole={role => setSelectedRole(normalizeAppRole(role))}
         />
       </View>
     );
@@ -198,14 +202,6 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
         </View>
 
         {/* Dynamic Role Dashboard Body */}
-        {selectedRole === 'Super Admin' && (
-          <SuperAdminDashboardView
-            stats={stats}
-            isLoading={isLoading}
-            onNavigate={onNavigate}
-          />
-        )}
-
         {selectedRole === 'Sales Manager' && (
           <SalesManagerDashboardView onNavigate={onNavigate} />
         )}
@@ -214,7 +210,8 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
           <SalesExecutiveDashboardView onNavigate={onNavigate} />
         )}
 
-        {selectedRole === 'Receptionist' && (
+        {(selectedRole === 'Backoffice' ||
+          normalizeAppRole(selectedRole) === 'Backoffice') && (
           <ReceptionistDashboardView onNavigate={onNavigate} />
         )}
 

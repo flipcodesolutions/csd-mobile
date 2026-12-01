@@ -45,7 +45,7 @@ export const OUTCOME_OPTIONS: OutcomeStatus[] = [
   'Quotation Sent',
   'Negotiation / Price Discussion',
   'Not Reachable / Busy',
-  'Deal Won',
+  'Booking Done',
   'Lost to Competitor',
 ];
 

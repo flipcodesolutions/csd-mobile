@@ -32,6 +32,7 @@ import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 import { appStorage } from '../../core/storage/storage';
+import { formatRoleDisplayName } from '../../core/utils/roleUtils';
 import { authService, UserProfile } from './authService';
 
 interface ProfileScreenProps {
@@ -107,10 +108,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
   // Display fields
   const userName = profile?.name || 'Admin User';
-  const userRole =
+  const rawRole =
     typeof profile?.role === 'string'
       ? profile.role
       : profile?.role?.title || profile?.role?.name || 'Super Admin';
+  const userRole = formatRoleDisplayName(rawRole);
   const initial = userName.trim().charAt(0).toUpperCase() || 'A';
   const userStatus = profile?.status || 'Active';
 

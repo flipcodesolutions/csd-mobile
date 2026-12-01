@@ -54,7 +54,8 @@ export const LEAD_STATUS_OPTIONS = [
   'New',
   'Follow-up',
   'Quotation Sent',
-  'Deal & Booking',
+  'Booking Done',
+  'Drop',
   'Lost',
 ] as const;
 

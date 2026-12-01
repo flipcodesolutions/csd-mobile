@@ -72,7 +72,7 @@ export const getRoleBadgeColors = (
       border: isDark ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
     };
   }
-  if (r.includes('reception')) {
+  if (r.includes('reception') || r.includes('backoffice') || r.includes('back_office')) {
     return {
       bg: isDark ? 'rgba(139, 92, 246, 0.18)' : '#EDE9FE',
       text: isDark ? '#C4B5FD' : '#7C3AED',

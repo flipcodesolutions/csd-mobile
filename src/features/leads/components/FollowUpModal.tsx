@@ -46,7 +46,7 @@ export const CALL_OUTCOMES = [
   'Quotation Sent',
   'Price Negotiation',
   'Not Reachable / Busy',
-  'Deal Won',
+  'Booking Done',
   'Lost to Competitor',
 ] as const;
 

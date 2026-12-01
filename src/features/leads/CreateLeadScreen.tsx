@@ -32,8 +32,9 @@ import { triggerHaptic } from '../../core/utils/haptics';
 import { api } from '../../core/api/client';
 import { leadApi } from './leadService';
 import { brandApi, modelApi, variantApi, leadSourceApi, leadStatusApi, userApi } from '../masters/masterService';
-import { BrandItem, ModelItem, SourceItem, StatusItem, UserItem, VariantItem } from './types';
+import { BrandItem, LEAD_STATUS_OPTIONS, ModelItem, SourceItem, StatusItem, UserItem, VariantItem } from './types';
 import { DatePickerModal } from './components/DatePickerModal';
+import { DuplicateLeadInfo, DuplicateLeadModal } from './components/DuplicateLeadModal';
 
 // Theme Colors matching Web Admin Panel
 const THEME = {
@@ -135,10 +136,14 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
   const [pickerTitle, setPickerTitle] = useState('');
   const [pickerItems, setPickerItems] = useState<{ id: any; label: string; sublabel?: string }[]>([]);
   const [pickerSearch, setPickerSearch] = useState('');
-  const [onPickerSelect, setOnPickerSelect] = useState<(item: any) => void>(() => {});
+  const [onPickerSelect, setOnPickerSelect] = useState<(item: any) => void>(() => { });
 
   // Date Modal State
   const [activeDatePicker, setActiveDatePicker] = useState<'birth' | 'anniversary' | null>(null);
+
+  // Duplicate Phone Check States
+  const [duplicateLeadInfo, setDuplicateLeadInfo] = useState<DuplicateLeadInfo | null>(null);
+  const [confirmedDuplicatePhone, setConfirmedDuplicatePhone] = useState('');
 
   // ----------------------------------------------------
   // Helper to parse list from any response format
@@ -372,16 +377,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
     return Object.keys(newErrors).length === 0;
   };
 
-  // ----------------------------------------------------
-  // Submit Form
-  // ----------------------------------------------------
-  const handleSubmit = async () => {
-    triggerHaptic('impactMedium');
-    if (!validateForm()) {
-      Alert.alert('Validation Error', 'Please correct the highlighted fields before submitting.');
-      return;
-    }
-
+  const buildLeadPayload = () => {
     const cleanPhone = phone.replace(/\D/g, '');
     const modelVariant = [
       selectedBrand?.name,
@@ -391,34 +387,41 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
       .filter(Boolean)
       .join(' ') || 'Vehicle Requirement';
 
-    const payload: Record<string, any> = {
-      name: name.trim(),
-      phone: cleanPhone,
-      email: email.trim() || undefined,
-      city: city.trim() || undefined,
-      home_town: homeTown.trim() || city.trim() || undefined,
-      posting: posting.trim() || undefined,
-      state: state.trim() || 'Gujarat',
-      birth_date: birthDate || undefined,
-      anniversary_date: anniversaryDate || undefined,
-      vehicle_segment: segment,
-      brand_id: selectedBrand?.id || undefined,
-      model_id: selectedModel?.id || undefined,
-      variant_id: selectedVariant?.id || undefined,
-      model_variant: modelVariant,
-      priority,
-      purchase_timeline: timeline,
-      budget: budget ? Number(budget.replace(/\D/g, '')) : undefined,
-      source_id: selectedSource?.id || undefined,
-      status_name: statusName,
-      assigned_to: selectedExecutive?.id || undefined,
-      assigned_user_name: selectedExecutive?.name || undefined,
+    return {
+      cleanPhone,
+      payload: {
+        name: name.trim(),
+        phone: cleanPhone,
+        email: email.trim() || undefined,
+        city: city.trim() || undefined,
+        home_town: homeTown.trim() || city.trim() || undefined,
+        posting: posting.trim() || undefined,
+        state: state.trim() || 'Gujarat',
+        birth_date: birthDate || undefined,
+        anniversary_date: anniversaryDate || undefined,
+        vehicle_segment: segment,
+        brand_id: selectedBrand?.id || undefined,
+        model_id: selectedModel?.id || undefined,
+        variant_id: selectedVariant?.id || undefined,
+        model_variant: modelVariant,
+        priority,
+        purchase_timeline: timeline,
+        budget: budget ? Number(budget.replace(/\D/g, '')) : undefined,
+        source_id: selectedSource?.id || undefined,
+        status_name: statusName,
+        assigned_to: selectedExecutive?.id || undefined,
+        assigned_user_name: selectedExecutive?.name || undefined,
+      } as Record<string, any>,
     };
+  };
 
+  const executeCreateLead = async (payload: Record<string, any>) => {
     setIsSubmitting(true);
     try {
       await leadApi.create(payload as any);
       triggerHaptic('notificationSuccess');
+      setDuplicateLeadInfo(null);
+      setConfirmedDuplicatePhone('');
       Alert.alert(
         'Lead Created Successfully',
         `Lead for "${name.trim()}" has been added to the pipeline.`,
@@ -444,6 +447,37 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  // ----------------------------------------------------
+  // Submit Form
+  // ----------------------------------------------------
+  const handleSubmit = async () => {
+    triggerHaptic('impactMedium');
+    if (!validateForm()) {
+      Alert.alert('Validation Error', 'Please correct the highlighted fields before submitting.');
+      return;
+    }
+
+    const { cleanPhone, payload } = buildLeadPayload();
+
+    if (cleanPhone.length === 10 && confirmedDuplicatePhone !== cleanPhone) {
+      setIsSubmitting(true);
+      try {
+        const res = await leadApi.checkPhone(cleanPhone);
+        if (res?.exists && res?.data) {
+          setDuplicateLeadInfo(res.data);
+          setIsSubmitting(false);
+          return;
+        }
+      } catch (err) {
+        console.log('Duplicate phone check failed:', err);
+      } finally {
+        setIsSubmitting(false);
+      }
+    }
+
+    await executeCreateLead(payload);
   };
 
   const handleGoBack = () => {
@@ -717,8 +751,8 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                   models.length > 0
                     ? models
                     : allModels.filter((m) =>
-                        selectedBrand ? m.brand_id === selectedBrand.id : true
-                      );
+                      selectedBrand ? m.brand_id === selectedBrand.id : true
+                    );
                 openPicker(
                   'Select Model',
                   availableModels.map((m) => ({ id: m.id, label: m.name })),
@@ -757,8 +791,8 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                   variants.length > 0
                     ? variants
                     : allVariants.filter((v) =>
-                        selectedModel ? v.model_id === selectedModel.id : true
-                      );
+                      selectedModel ? v.model_id === selectedModel.id : true
+                    );
                 openPicker(
                   'Select Variant',
                   availableVariants.map((v) => ({
@@ -963,7 +997,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
             </TouchableOpacity>
           </View>
 
-          {/* Lead Status Dropdown (Dynamic from Master API) */}
+          {/* Lead Status Dropdown */}
           <View style={styles.formGroup}>
             <Text style={styles.inputLabel}>Lead Status</Text>
             <TouchableOpacity
@@ -971,7 +1005,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
               onPress={() => {
                 openPicker(
                   'Select Lead Status',
-                  statuses.map((st) => ({ id: st.id, label: st.name })),
+                  LEAD_STATUS_OPTIONS.map((name) => ({ id: name, label: name })),
                   (item) => setStatusName(item.label)
                 );
               }}
@@ -1140,6 +1174,22 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
             setAnniversaryDate(dateStr);
           }
           setActiveDatePicker(null);
+        }}
+      />
+
+      <DuplicateLeadModal
+        visible={!!duplicateLeadInfo}
+        duplicateLead={duplicateLeadInfo}
+        submittedPhone={phone.replace(/\D/g, '')}
+        isSubmitting={isSubmitting}
+        onCancel={() => {
+          setDuplicateLeadInfo(null);
+        }}
+        onConfirmCreate={() => {
+          const { cleanPhone, payload } = buildLeadPayload();
+          setConfirmedDuplicatePhone(cleanPhone);
+          setDuplicateLeadInfo(null);
+          executeCreateLead(payload);
         }}
       />
     </KeyboardAvoidingView>

@@ -29,6 +29,7 @@ import {
 } from 'lucide-react-native';
 import { colors } from '../theme/colors';
 import { triggerHaptic } from '../utils/haptics';
+import { normalizeAppRole } from '../utils/roleUtils';
 
 const { width } = Dimensions.get('window');
 const DRAWER_WIDTH = Math.min(width * 0.78, 300);
@@ -116,14 +117,16 @@ export const Drawer: React.FC<DrawerProps> = ({
 }) => {
   if (!isOpen) return null;
 
+  const normalizedRole = normalizeAppRole(userRole);
+
   const getRoleBadge = () => {
-    switch (userRole) {
+    switch (normalizedRole) {
       case 'Sales Manager':
         return { icon: 'SM', color: '#f59e0b', section: 'MANAGER DESK & TEAM' };
       case 'Sales Executive':
         return { icon: 'SE', color: '#10b981', section: 'SALES DESK & CATALOGUE' };
-      case 'Receptionist':
-        return { icon: 'RC', color: '#8b5cf6', section: 'RECEPTION & WALK-INS' };
+      case 'Backoffice':
+        return { icon: 'BO', color: '#8b5cf6', section: 'BACKOFFICE WORKSPACE' };
       case 'Accountant':
         return { icon: 'AC', color: '#06b6d4', section: 'FINANCE & BILLING' };
       case 'Super Admin':
@@ -135,7 +138,7 @@ export const Drawer: React.FC<DrawerProps> = ({
   const roleMeta = getRoleBadge();
 
   const getMenuItems = () => {
-    switch (userRole) {
+    switch (normalizedRole) {
       case 'Sales Executive':
         return [
           { id: 'dashboard' as ScreenName, label: 'Sales Dashboard' },
@@ -156,10 +159,11 @@ export const Drawer: React.FC<DrawerProps> = ({
           { id: 'model' as ScreenName, label: 'Model Master' },
           { id: 'variant' as ScreenName, label: 'Variant & Prices' },
         ];
-      case 'Receptionist':
+      case 'Backoffice':
         return [
-          { id: 'dashboard' as ScreenName, label: 'Reception Concierge' },
+          { id: 'dashboard' as ScreenName, label: 'Backoffice Dashboard' },
           { id: 'leads' as ScreenName, label: 'Leads Pipeline' },
+          { id: 'lead-dates' as ScreenName, label: 'Lead Dates Manager' },
           { id: 'brand' as ScreenName, label: 'Showroom Brands' },
           { id: 'model' as ScreenName, label: 'Vehicle Models' },
           { id: 'variant' as ScreenName, label: 'Variants Master' },
@@ -167,7 +171,8 @@ export const Drawer: React.FC<DrawerProps> = ({
       case 'Accountant':
         return [
           { id: 'dashboard' as ScreenName, label: 'Accounts Dashboard' },
-          { id: 'leads' as ScreenName, label: 'Deals & Bookings' },
+          { id: 'leads' as ScreenName, label: 'Leads Pipeline' },
+          { id: 'lead-dates' as ScreenName, label: 'Lead Dates Manager' },
           { id: 'variant' as ScreenName, label: 'Variants & On-Road Tax' },
           { id: 'model' as ScreenName, label: 'Model Master' },
         ];

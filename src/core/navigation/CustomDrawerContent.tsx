@@ -87,42 +87,13 @@ interface CustomDrawerContentProps extends DrawerContentComponentProps {
   onLogout: () => void;
 }
 
-export type AppRole =
-  | 'Super Admin'
-  | 'Sales Manager'
-  | 'Sales Executive'
-  | 'Receptionist'
-  | 'Accountant';
+import {
+  AppRole,
+  normalizeAppRole,
+} from '../utils/roleUtils';
 
-/**
- * Normalize raw role strings or role objects to canonical app role names.
- */
-export function normalizeAppRole(
-  role?: string | { title?: string; name?: string } | null,
-): AppRole {
-  const raw =
-    typeof role === 'object' && role !== null
-      ? role.title || role.name || 'Super Admin'
-      : role || 'Super Admin';
-  const key = String(raw)
-    .trim()
-    .toLowerCase()
-    .replace(/[\s-]+/g, '_');
-
-  if (key === 'sales_executive' || key === 'executive' || key === 'sales') {
-    return 'Sales Executive';
-  }
-  if (key === 'sales_manager' || key === 'manager') {
-    return 'Sales Manager';
-  }
-  if (key === 'receptionist') {
-    return 'Receptionist';
-  }
-  if (key === 'accountant') {
-    return 'Accountant';
-  }
-  return 'Super Admin';
-}
+export type { AppRole };
+export { normalizeAppRole };
 
 export const CustomDrawerContent: React.FC<
   CustomDrawerContentProps
@@ -147,11 +118,11 @@ export const CustomDrawerContent: React.FC<
         return { icon: 'SM', color: '#f59e0b', section: 'MANAGER DESK' };
       case 'Sales Executive':
         return { icon: 'SE', color: '#10b981', section: 'SALES DESK' };
-      case 'Receptionist':
+      case 'Backoffice':
         return {
-          icon: 'RC',
+          icon: 'BO',
           color: '#8b5cf6',
-          section: 'RECEPTION & WALK-INS',
+          section: 'BACKOFFICE WORKSPACE',
         };
       case 'Accountant':
         return { icon: 'AC', color: '#06b6d4', section: 'FINANCE & BILLING' };
@@ -186,6 +157,7 @@ export const CustomDrawerContent: React.FC<
                 badge: 'Live',
               },
               { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
+              { id: 'lead-dates', label: 'Lead Dates Manager', icon: Calendar },
               { id: 'follow-ups', label: 'Follow-Ups', icon: PhoneForwarded },
               { id: 'call-recordings', label: 'Call Recordings', icon: Mic },
               {
@@ -232,6 +204,7 @@ export const CustomDrawerContent: React.FC<
             items: [
               { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
               { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
+              { id: 'lead-dates', label: 'Lead Dates Manager', icon: Calendar },
               { id: 'follow-ups', label: 'Follow-Ups', icon: PhoneForwarded },
               {
                 id: 'call-recordings',
@@ -293,17 +266,18 @@ export const CustomDrawerContent: React.FC<
           },
         ];
 
-      case 'Receptionist':
+      case 'Backoffice':
         return [
           {
-            title: 'FRONT DESK',
+            title: 'BACKOFFICE',
             items: [
               {
                 id: 'dashboard',
-                label: 'Reception Concierge',
+                label: 'Backoffice Dashboard',
                 icon: LayoutDashboard,
               },
               { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
+              { id: 'lead-dates', label: 'Lead Dates Manager', icon: Calendar },
               { id: 'follow-ups', label: 'Follow-Ups', icon: PhoneForwarded },
               { id: 'call-recordings', label: 'Call Recordings', icon: Mic },
               {
@@ -362,6 +336,8 @@ export const CustomDrawerContent: React.FC<
                 label: 'Accounts Dashboard',
                 icon: LayoutDashboard,
               },
+              { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
+              { id: 'lead-dates', label: 'Lead Dates Manager', icon: Calendar },
               {
                 id: 'reports-analytics',
                 label: 'Financial Reports',

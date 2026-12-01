@@ -276,14 +276,14 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
   const homeTown = targetLead.home_town || targetLead.city || '-';
   const posting = targetLead.posting || 'Not Specified';
 
-  // Use clean status directly from DB/API, mapping Deal Won to 'Deal & Booking'
+  // Use clean status directly from DB/API, mapping Booking/Deal Won to 'Booking Done'
   const statusProp = (lead as any).status;
   const statusFromString = typeof statusProp === 'string' ? statusProp : statusProp?.name;
   const rawStatus =
     lead.status_name ||
     lead.lead_status ||
     statusFromString ||
-    (lead.is_converted ? 'Deal & Booking' : 'New');
+    (lead.is_converted ? 'Booking Done' : 'New');
   const lowerStatus = rawStatus.toLowerCase().trim();
   let currentLeadStatus = rawStatus;
   if (lowerStatus.includes('discount')) {
@@ -293,7 +293,9 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
     lowerStatus.includes('won') ||
     lowerStatus.includes('book')
   ) {
-    currentLeadStatus = 'Deal & Booking';
+    currentLeadStatus = 'Booking Done';
+  } else if (lowerStatus.includes('drop')) {
+    currentLeadStatus = 'Drop';
   } else if (lowerStatus.includes('follow')) {
     currentLeadStatus = 'Follow-up';
   } else if (lowerStatus.includes('quotation')) {

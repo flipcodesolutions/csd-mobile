@@ -732,7 +732,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                       Cash ₹{cashNum.toLocaleString('en-IN')} • Accessories ₹{accNum.toLocaleString('en-IN')} • Other ₹{otherNum.toLocaleString('en-IN')}
                     </Text>
                     <Text style={{ fontSize: 10.5, marginTop: 4, color: isDark ? '#FBBF24' : '#92400E' }}>
-                      ⏳ Discount request will be sent to Admin & Sales Manager Dashboard. Deal will become Deal Won only after approval.
+                      ⏳ Discount request will be sent to Admin & Sales Manager Dashboard. Deal will become Booking Done only after approval.
                     </Text>
                   </View>
                 )}

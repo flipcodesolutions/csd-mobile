@@ -30,6 +30,7 @@ import {
 } from 'lucide-react-native';
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
+import { formatRoleDisplayName } from '../../core/utils/roleUtils';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 import {
   callRecordingService,
@@ -482,7 +483,7 @@ export const AdminCallRecordingsAuditView: React.FC = () => {
                 ]}
               >
                 <Text style={[styles.rolePillText, { color: roleBadge.text }]}>
-                  {row.role}
+                  {formatRoleDisplayName(row.role)}
                 </Text>
               </View>
             </View>
@@ -611,7 +612,7 @@ export const AdminCallRecordingsAuditView: React.FC = () => {
                     ]}
                   >
                     <Text style={[styles.rolePillText, { color: roleBadge.text }]}>
-                      {rec.user.role}
+                      {formatRoleDisplayName(rec.user.role)}
                     </Text>
                   </View>
                 ) : null}
@@ -1178,7 +1179,7 @@ export const AdminCallRecordingsAuditView: React.FC = () => {
             >
               <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
                 {activeTab === 'summary'
-                  ? 'No Sales Executive or Receptionist records found for the selected filters.'
+                  ? 'No Sales Executive or Backoffice records found for the selected filters.'
                   : 'No call recordings found for the selected filters.'}
               </Text>
             </View>
@@ -1219,7 +1220,7 @@ export const AdminCallRecordingsAuditView: React.FC = () => {
         visible={detailModalOpen}
         mode="audit"
         title={`${staffDetail.staff?.name || 'Staff'} — Call Audit`}
-        subtitle={`${staffDetail.staff?.role || ''} • ${
+        subtitle={`${formatRoleDisplayName(staffDetail.staff?.role || '')} • ${
           staffDetail.date ? staffDetail.date : dateSubtitle
         }`}
         loading={detailLoading}

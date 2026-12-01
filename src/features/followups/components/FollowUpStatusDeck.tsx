@@ -85,9 +85,9 @@ export const FollowUpStatusDeck: React.FC<FollowUpStatusDeckProps> = ({
       icon: PhoneOff,
     },
     {
-      id: 'Deal Won',
-      title: 'Deal Won',
-      subtitle: OUTCOME_SUBTITLES['Deal Won'],
+      id: 'Booking Done',
+      title: 'Booking Done',
+      subtitle: OUTCOME_SUBTITLES['Booking Done'],
       accentColor: '#16A34A',
       icon: Trophy,
     },

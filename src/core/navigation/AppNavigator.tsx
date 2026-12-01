@@ -134,8 +134,8 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
       switch (normalizedRole) {
         case 'Sales Executive':
           return 'Sales Dashboard';
-        case 'Receptionist':
-          return 'Reception Concierge';
+        case 'Backoffice':
+          return 'Backoffice Dashboard';
         case 'Accountant':
           return 'Accounts Dashboard';
         case 'Sales Manager':
@@ -146,7 +146,7 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
     }
     if (routeName === 'variant') {
       if (normalizedRole === 'Sales Executive') return 'Variants & Prices';
-      if (normalizedRole === 'Receptionist') return 'Variants & Pricing';
+      if (normalizedRole === 'Backoffice') return 'Variants & Pricing';
       return 'Variants';
     }
     if (routeName === 'reports-analytics' && normalizedRole === 'Accountant') {
@@ -218,6 +218,7 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
           <LeadsScreen
             navigation={navigation}
             route={route}
+            userRole={userRole}
             onOpenDrawer={() => (navigation as any).openDrawer()}
           />
         )}

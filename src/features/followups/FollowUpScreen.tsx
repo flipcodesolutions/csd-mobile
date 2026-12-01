@@ -228,7 +228,7 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
       'Quotation Sent': 0,
       'Price Negotiation': 0,
       'Not Reachable / Busy': 0,
-      'Deal Won': 0,
+      'Booking Done': 0,
       'Lost to Competitor': 0,
     };
 

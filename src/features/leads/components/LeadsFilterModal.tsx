@@ -62,7 +62,8 @@ export const LeadsFilterModal: React.FC<LeadsFilterModalProps> = ({
     'New',
     'Follow-up',
     'Quotation Sent',
-    'Deal & Booking',
+    'Booking Done',
+    'Drop',
     'Lost',
   ];
 

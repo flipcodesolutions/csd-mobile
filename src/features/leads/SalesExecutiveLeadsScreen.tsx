@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Linking,
   RefreshControl,
@@ -18,33 +17,10 @@ import { colors } from '../../core/theme/colors';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { FabSpeedDial } from '../../shared';
-import { leadApi, salesExecutiveApi } from './leadService';
-import { dealApi } from '../deals/dealService';
-import {
-  brandApi,
-  leadSourceApi,
-  leadStatusApi,
-  modelApi,
-  userApi,
-  variantApi,
-} from '../masters/masterService';
-import {
-  BrandItem,
-  CustomerLead,
-  ModelItem,
-  SourceItem,
-  StatusItem,
-  UserItem,
-  VariantItem,
-} from './types';
-import { LeadProfileModal } from './components/LeadProfileModal';
-import { ConvertToDealModal } from './components/ConvertToDealModal';
-import { EditProspectModal } from './components/EditProspectModal';
-import { FollowUpModal } from './components/FollowUpModal';
-import { SendQuotationModal } from './components/SendQuotationModal';
+import { salesExecutiveApi } from './leadService';
 
 interface Props {
-  onSelectLead?: (leadId: number) => void;
+  onSelectLead: (leadId: number) => void;
 }
 
 const STATUS_FILTERS = [
@@ -54,70 +30,19 @@ const STATUS_FILTERS = [
   'Test Drive Scheduled',
   'Quotation Sent',
   'Negotiation',
-  'Deal Won',
+  'Booking Done',
+  'Drop',
   'Deal Lost',
 ];
 
-export const SalesExecutiveLeadsScreen: React.FC<Props> = () => {
+export const SalesExecutiveLeadsScreen: React.FC<Props> = ({ onSelectLead }) => {
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation<any>();
   const [leads, setLeads] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('All');
   const [errorMessage, setErrorMessage] = useState('');
-
-  // Masters for Edit / Quotation modals
-  const [brands, setBrands] = useState<BrandItem[]>([]);
-  const [models, setModels] = useState<ModelItem[]>([]);
-  const [variants, setVariants] = useState<VariantItem[]>([]);
-  const [sources, setSources] = useState<SourceItem[]>([]);
-  const [statuses, setStatuses] = useState<StatusItem[]>([]);
-  const [usersList, setUsersList] = useState<UserItem[]>([]);
-
-  // Detail & Action Modals (matches LeadsScreen)
-  const [detailModalVisible, setDetailModalVisible] = useState(false);
-  const [activeDetailLead, setActiveDetailLead] = useState<CustomerLead | null>(null);
-  const [dealModalVisible, setDealModalVisible] = useState(false);
-  const [activeDealLead, setActiveDealLead] = useState<CustomerLead | null>(null);
-  const [leadModalVisible, setLeadModalVisible] = useState(false);
-  const [editingLead, setEditingLead] = useState<CustomerLead | null>(null);
-  const [followUpModalVisible, setFollowUpModalVisible] = useState(false);
-  const [activeFollowUpLead, setActiveFollowUpLead] = useState<CustomerLead | null>(null);
-  const [quotationModalVisible, setQuotationModalVisible] = useState(false);
-  const [activeQuotationLead, setActiveQuotationLead] = useState<CustomerLead | null>(null);
-
-  const fetchMasters = useCallback(async () => {
-    try {
-      const [bRes, mRes, vRes, sRes, stRes, uRes] = await Promise.allSettled([
-        brandApi.getAll(),
-        modelApi.getAll(),
-        variantApi.getAll(),
-        leadSourceApi.getAll(),
-        leadStatusApi.getAll(),
-        userApi.getAll({ all: 1, per_page: 200 }),
-      ]);
-      const extractList = (val: any): any[] => {
-        if (Array.isArray(val)) return val;
-        if (Array.isArray(val?.data)) return val.data;
-        if (Array.isArray(val?.data?.data)) return val.data.data;
-        return [];
-      };
-      if (bRes.status === 'fulfilled') setBrands(extractList(bRes.value));
-      if (mRes.status === 'fulfilled') setModels(extractList(mRes.value));
-      if (vRes.status === 'fulfilled') setVariants(extractList(vRes.value));
-      if (sRes.status === 'fulfilled') setSources(extractList(sRes.value));
-      if (stRes.status === 'fulfilled') setStatuses(extractList(stRes.value));
-      if (uRes.status === 'fulfilled') setUsersList(extractList(uRes.value));
-    } catch (err) {
-      console.log('Error fetching masters in SalesExecutiveLeadsScreen:', err);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchMasters();
-  }, [fetchMasters]);
 
   const fetchLeads = useCallback(async (refresh = false) => {
     if (refresh) setIsRefreshing(true);
@@ -180,71 +105,25 @@ export const SalesExecutiveLeadsScreen: React.FC<Props> = () => {
 
   const getStatusBadgeStyle = (status: string) => {
     switch (status?.toLowerCase()) {
+      case 'booking done':
+      case 'deal & booking':
       case 'deal won':
       case 'converted':
         return { bg: 'rgba(34, 197, 94, 0.2)', text: '#22c55e' };
+      case 'drop':
+        return { bg: 'rgba(249, 115, 22, 0.18)', text: '#ea580c' };
       case 'deal lost':
+      case 'lost':
         return { bg: 'rgba(239, 68, 68, 0.2)', text: '#ef4444' };
       case 'in follow-up':
       case 'in follow up':
+      case 'follow-up':
         return { bg: 'rgba(59, 130, 246, 0.2)', text: '#3b82f6' };
       case 'test drive scheduled':
         return { bg: 'rgba(168, 85, 247, 0.2)', text: '#a855f7' };
       default:
         return { bg: 'rgba(100, 116, 139, 0.2)', text: '#94a3b8' };
     }
-  };
-
-  const handleOpenLeadProfile = (item: any) => {
-    triggerHaptic('selection');
-    setActiveDetailLead(item as CustomerLead);
-    setDetailModalVisible(true);
-  };
-
-  const handleSaveLead = async (formData: any) => {
-    if (!editingLead) return;
-    await leadApi.update(editingLead.id, formData);
-    setLeads((prev) =>
-      prev.map((l) => (l.id === editingLead.id ? { ...l, ...formData } : l))
-    );
-    Alert.alert('Success', 'Lead updated successfully.');
-    fetchLeads(true);
-  };
-
-  const handleConvertToDeal = async (dealData: any) => {
-    await dealApi.create(dealData);
-    setLeads((prev) =>
-      prev.map((l) =>
-        l.id === dealData.lead_id
-          ? {
-              ...l,
-              is_converted: true,
-              status_name: 'Deal & Booking',
-              lead_status: 'Deal & Booking',
-            }
-          : l
-      )
-    );
-    Alert.alert('Deal Created!', 'Lead converted to deal successfully.');
-    fetchLeads(true);
-  };
-
-  const handleSaveFollowUp = async (leadId: number, followUpData: any) => {
-    await leadApi.addFollowUp(leadId, followUpData);
-    setLeads((prev) =>
-      prev.map((l) => {
-        if (l.id === leadId) {
-          const prevFus = l.follow_ups || [];
-          return {
-            ...l,
-            follow_ups: [{ id: Date.now(), ...followUpData }, ...prevFus],
-          };
-        }
-        return l;
-      })
-    );
-    Alert.alert('Logged', 'Follow-up discussion logged successfully.');
-    fetchLeads(true);
   };
 
   const renderLeadCard = ({ item }: { item: any }) => {
@@ -255,17 +134,12 @@ export const SalesExecutiveLeadsScreen: React.FC<Props> = () => {
       <TouchableOpacity
         style={styles.card}
         activeOpacity={0.7}
-        onPress={() => handleOpenLeadProfile(item)}
+        onPress={() => onSelectLead(item.id)}
       >
         {/* Card Header: Customer Name & Priority Badge */}
         <View style={styles.cardHeader}>
           <View style={styles.customerNameBox}>
-            <TouchableOpacity
-              onPress={() => handleOpenLeadProfile(item)}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.customerName}>{item.name}</Text>
-            </TouchableOpacity>
+            <Text style={styles.customerName}>{item.name}</Text>
             {item.city && (
               <Text style={styles.cityText}>
                 📍 {item.city}
@@ -326,7 +200,7 @@ export const SalesExecutiveLeadsScreen: React.FC<Props> = () => {
 
           <TouchableOpacity
             style={styles.viewButton}
-            onPress={() => handleOpenLeadProfile(item)}
+            onPress={() => onSelectLead(item.id)}
           >
             <Text style={styles.viewButtonText}>View & Follow-Up →</Text>
           </TouchableOpacity>
@@ -437,96 +311,6 @@ export const SalesExecutiveLeadsScreen: React.FC<Props> = () => {
             triggerHaptic('impactLight');
             fetchLeads(true);
           },
-        }}
-        secondaryAction={{
-          label: 'Download CSV',
-          onPress: async () => {
-            triggerHaptic('impactLight');
-            const rows = leads.map((l) => [
-              l.id,
-              l.customer_name || l.name || 'N/A',
-              l.phone || 'N/A',
-              l.status || 'New',
-              l.priority || 'Warm',
-              l.brand || 'N/A',
-              l.model || 'N/A',
-            ]);
-            await exportCsvToFile({
-              filename: `assigned_leads_${new Date().toISOString().split('T')[0]}`,
-              headers: ['Lead ID', 'Customer Name', 'Phone', 'Status', 'Priority', 'Brand', 'Model'],
-              rows,
-            });
-          },
-        }}
-      />
-      {/* Lead Profile Modal (matches LeadsScreen) */}
-      <LeadProfileModal
-        visible={detailModalVisible}
-        lead={activeDetailLead}
-        onClose={() => setDetailModalVisible(false)}
-        onCall={handleCall}
-        onConvertToDeal={(ld) => {
-          setDetailModalVisible(false);
-          setActiveDealLead(ld);
-          setDealModalVisible(true);
-        }}
-        onLogFollowUp={(ld) => {
-          setDetailModalVisible(false);
-          setActiveFollowUpLead(ld);
-          setFollowUpModalVisible(true);
-        }}
-        onSendQuotation={(ld) => {
-          setDetailModalVisible(false);
-          try {
-            navigation.navigate('send-quotation', { leadId: ld.id });
-          } catch {
-            setActiveQuotationLead(ld);
-            setQuotationModalVisible(true);
-          }
-        }}
-        onEditLead={(ld) => {
-          setDetailModalVisible(false);
-          setEditingLead(ld);
-          setLeadModalVisible(true);
-        }}
-      />
-
-      <ConvertToDealModal
-        visible={dealModalVisible}
-        lead={activeDealLead}
-        onClose={() => setDealModalVisible(false)}
-        onSubmit={handleConvertToDeal}
-      />
-
-      <EditProspectModal
-        visible={leadModalVisible}
-        lead={editingLead}
-        brands={brands}
-        models={models}
-        variants={variants}
-        sources={sources}
-        statuses={statuses}
-        users={usersList}
-        onClose={() => setLeadModalVisible(false)}
-        onSubmit={handleSaveLead}
-      />
-
-      <FollowUpModal
-        visible={followUpModalVisible}
-        lead={activeFollowUpLead}
-        onClose={() => setFollowUpModalVisible(false)}
-        onSubmit={handleSaveFollowUp}
-      />
-
-      <SendQuotationModal
-        visible={quotationModalVisible}
-        lead={activeQuotationLead}
-        brands={brands}
-        models={models}
-        variants={variants}
-        onClose={() => setQuotationModalVisible(false)}
-        onSuccess={() => {
-          fetchLeads(true);
         }}
       />
     </View>
