@@ -135,9 +135,11 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
   const [selectedQuotationId, setSelectedQuotationId] = useState<number | null>(null);
   const [isLoadingQuotations, setIsLoadingQuotations] = useState(false);
 
-  // Section 1: Deal Pricing & Discount (default blank)
+  // Section 1: Deal Pricing & 3-Field Discount Breakdown (aligned with csd-front 90640f4)
   const [totalAmount, setTotalAmount] = useState('');
-  const [discountAmount, setDiscountAmount] = useState('0');
+  const [cashDiscount, setCashDiscount] = useState('0');
+  const [accessoriesDiscount, setAccessoriesDiscount] = useState('0');
+  const [otherDiscount, setOtherDiscount] = useState('0');
   const [hasInsurance, setHasInsurance] = useState<'No' | 'Yes'>('No');
 
   // Section 2: Vehicle Specification & Delivery
@@ -170,11 +172,19 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Calculated Remaining Balance
-  const totalNum = parseInt(totalAmount.replace(/,/g, ''), 10) || 0;
-  const discountNum = parseInt(discountAmount.replace(/,/g, ''), 10) || 0;
-  const advanceNum = parseInt(advanceAmount.replace(/,/g, ''), 10) || 0;
-  const pendingBalance = Math.max(0, totalNum - discountNum - advanceNum);
+  // Calculated Remaining Balance & Discount Breakdown
+  const toNonNegInt = (val: string) => {
+    const n = parseInt(String(val || '0').replace(/,/g, ''), 10);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+  const totalNum = toNonNegInt(totalAmount);
+  const cashNum = toNonNegInt(cashDiscount);
+  const accNum = toNonNegInt(accessoriesDiscount);
+  const otherNum = toNonNegInt(otherDiscount);
+  const discountNum = cashNum + accNum + otherNum;
+  const netPayable = Math.max(0, totalNum - discountNum);
+  const advanceNum = toNonNegInt(advanceAmount);
+  const pendingBalance = Math.max(0, netPayable - advanceNum);
 
   // Auto-calculated First Renewal Reminder Date
   const firstRenewalReminderDate = useMemo(() => {
@@ -201,29 +211,17 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
       const d = new Date(Date.now() + 15 * 86400000);
       setDeliveryDate(d.toISOString().split('T')[0]);
 
-      // Defaults (blank per requirements)
+      // Defaults (blank total & 0 discounts per csd-front 90640f4)
       setTotalAmount('');
-
-      // Task 3: Auto-fill approved discount into Discount Amount (₹)
-      let approvedDiscVal = 0;
-      if (lead.discount_approval_status === 'approved') {
-        approvedDiscVal = Number(
-          lead.approved_discount ||
-            lead.requested_discount ||
-            lead.demanded_discount ||
-            lead.discount_amount ||
-            (lead as any).discount ||
-            0,
-        );
-      } else if (Number(lead.approved_discount || 0) > 0) {
-        approvedDiscVal = Number(lead.approved_discount);
-      }
-      setDiscountAmount(approvedDiscVal > 0 ? String(approvedDiscVal) : '0');
+      setCashDiscount('0');
+      setAccessoriesDiscount('0');
+      setOtherDiscount('0');
 
       setSelectedQuotationId(null);
       setVehicleColor('Standard');
       setVinChassis('');
       setHasInsurance('No');
+      setAdvanceAmount('');
       setPaymentType('Token Advance');
       setPaymentMode('UPI / QR Code');
       setTransactionRef('');
@@ -269,58 +267,81 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
   const handleSelectQuotation = (q: any) => {
     triggerHaptic('selection');
     setSelectedQuotationId(q.id);
-    const grand = q.final_on_road_price || q.grand_total || q.total_amount || q.total;
+    const grand =
+      q.final_on_road_price ||
+      q.grand_total ||
+      q.total_amount ||
+      q.total ||
+      q.subtotal;
     if (grand) setTotalAmount(String(grand));
-
-    const qDisc = q.discount_amount || q.discount || q.ms_reward || q.ms_reword;
-    if (qDisc && Number(qDisc) > 0) {
-      setDiscountAmount(String(qDisc));
-    }
   };
 
   const handleClearQuotation = () => {
     triggerHaptic('selection');
     setSelectedQuotationId(null);
     setTotalAmount('');
+  };
 
-    let approvedDiscVal = 0;
-    if (lead?.discount_approval_status === 'approved') {
-      approvedDiscVal = Number(
-        lead.approved_discount ||
-          lead.requested_discount ||
-          lead.demanded_discount ||
-          lead.discount_amount ||
-          (lead as any).discount ||
-          0,
-      );
-    } else if (Number(lead?.approved_discount || 0) > 0) {
-      approvedDiscVal = Number(lead?.approved_discount);
+  const validateBeforeConversion = (): boolean => {
+    if (!lead) return false;
+    if (!totalAmount.trim() || totalNum <= 0) {
+      Alert.alert('Required Field', 'Please enter a valid Total Deal Amount.');
+      return false;
     }
-    setDiscountAmount(approvedDiscVal > 0 ? String(approvedDiscVal) : '0');
+    if (discountNum > totalNum) {
+      Alert.alert(
+        'Invalid Discount',
+        'Total discount cannot exceed the Total Deal Amount.'
+      );
+      return false;
+    }
+    if (!vehicleColor.trim()) {
+      Alert.alert('Required Field', 'Please enter vehicle color.');
+      return false;
+    }
+    if (!deliveryDate.trim()) {
+      Alert.alert('Required Field', 'Please select expected delivery date.');
+      return false;
+    }
+    if (!advanceAmount.trim() || advanceNum <= 0) {
+      Alert.alert(
+        'Advance Payment Pending',
+        'Advance payment is pending. Please enter the advance payment amount before confirming.'
+      );
+      return false;
+    }
+    if (advanceNum > netPayable) {
+      Alert.alert(
+        'Invalid Advance Amount',
+        'Advance payment amount cannot exceed the net payable amount.'
+      );
+      return false;
+    }
+    return true;
+  };
+
+  const mapPaymentMode = (modeLabel: string): string => {
+    const lower = modeLabel.toLowerCase();
+    if (lower.includes('cash')) return 'cash';
+    if (lower.includes('upi')) return 'upi';
+    if (lower.includes('cheque')) return 'cheque';
+    return 'neft_rtgs';
   };
 
   // Convert deal final execution
   const executeConversion = async (insuranceDetails?: any) => {
-    if (!lead) return;
-    if (!totalAmount.trim() || totalNum <= 0) {
-      Alert.alert('Required Field', 'Please enter a valid Total Deal Amount.');
-      return;
-    }
-    if (!vehicleColor.trim()) {
-      Alert.alert('Required Field', 'Please enter vehicle color.');
-      return;
-    }
-    if (!deliveryDate.trim()) {
-      Alert.alert('Required Field', 'Please select expected delivery date.');
-      return;
-    }
+    if (!lead || !validateBeforeConversion()) return;
 
     try {
       setIsSubmitting(true);
+      const normalizedMode = mapPaymentMode(paymentMode);
       const payload: ConvertLeadDealPayload = {
         lead_id: lead.id,
         quotation_id: selectedQuotationId || undefined,
         total_amount: totalNum,
+        cash_discount: cashNum,
+        accessories_discount: accNum,
+        other_discount: otherNum,
         discount_amount: discountNum,
         color: vehicleColor.trim(),
         vin_chassis_number: vinChassis.trim() || undefined,
@@ -329,9 +350,9 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
         initial_payment: {
           amount: advanceNum,
           payment_type: paymentType.toLowerCase().replace(/\s+/g, '_'),
-          payment_mode: paymentMode.toLowerCase().replace(/[^a-z0-9]/g, '_'),
-          transaction_reference: paymentMode === 'Cash' ? undefined : transactionRef,
-          bank_name: paymentMode === 'Cash' ? undefined : bankName,
+          payment_mode: normalizedMode,
+          transaction_reference: normalizedMode === 'cash' ? undefined : transactionRef,
+          bank_name: normalizedMode === 'cash' ? undefined : bankName,
           notes: paymentNotes,
         },
         advance_amount: advanceNum,
@@ -349,7 +370,14 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
       setInsuranceModalVisible(false);
       onClose();
     } catch (err: any) {
-      Alert.alert('Conversion Failed', err?.message || 'Failed to convert lead to deal.');
+      const apiMsg =
+        err?.response?.data?.message ||
+        (err?.response?.data?.errors
+          ? Object.values(err.response.data.errors).flat().join(', ')
+          : null) ||
+        err?.message ||
+        'Failed to convert lead to deal.';
+      Alert.alert('Conversion Failed', apiMsg);
     } finally {
       setIsSubmitting(false);
     }
@@ -357,6 +385,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
 
   const handlePrimaryConfirm = () => {
     triggerHaptic('impactMedium');
+    if (!validateBeforeConversion()) return;
     if (hasInsurance === 'Yes') {
       // Open Insurance Policy Sub-Modal!
       setInsuranceModalVisible(true);
@@ -604,35 +633,108 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                 </Text>
               </View>
 
-              {/* Discount Amount */}
+              {/* 3-Field Discount Breakdown */}
               <View style={styles.fieldGroup}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                    DISCOUNT AMOUNT (₹)
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <Text style={[styles.fieldLabel, { color: colors.textSecondary, marginBottom: 0 }]}>
+                    DISCOUNT BREAKDOWN (₹)
                   </Text>
                   <Text style={[styles.formattedPreview, { color: '#D97706' }]}>
-                    {formatIndianCurrency(discountAmount)}
+                    Total: {formatIndianCurrency(String(discountNum))}
                   </Text>
                 </View>
-                <StartAlignedInput
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#CBD5E1',
-                      color: colors.textPrimary,
-                    },
-                  ]}
-                  value={discountAmount}
-                  onChangeText={setDiscountAmount}
-                  placeholder="0"
-                  placeholderTextColor={colors.textMuted}
-                  keyboardType="numeric"
-                />
-                {parseInt(discountAmount, 10) > 0 && (
-                  <Text style={[styles.inWordsText, { color: colors.textSecondary }]}>
-                    🗣️ {numberToWordsIndian(discountAmount)}
-                  </Text>
+
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.fieldLabel, { fontSize: 10, color: colors.textSecondary }]}>
+                      CASH DISC.
+                    </Text>
+                    <StartAlignedInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
+                          borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                          color: colors.textPrimary,
+                        },
+                      ]}
+                      value={cashDiscount}
+                      onChangeText={(t) => setCashDiscount(t.replace(/\D/g, ''))}
+                      placeholder="0"
+                      placeholderTextColor={colors.textMuted}
+                      keyboardType="numeric"
+                    />
+                  </View>
+
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.fieldLabel, { fontSize: 10, color: colors.textSecondary }]}>
+                      ACCESSORIES
+                    </Text>
+                    <StartAlignedInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
+                          borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                          color: colors.textPrimary,
+                        },
+                      ]}
+                      value={accessoriesDiscount}
+                      onChangeText={(t) => setAccessoriesDiscount(t.replace(/\D/g, ''))}
+                      placeholder="0"
+                      placeholderTextColor={colors.textMuted}
+                      keyboardType="numeric"
+                    />
+                  </View>
+
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.fieldLabel, { fontSize: 10, color: colors.textSecondary }]}>
+                      OTHER DISC.
+                    </Text>
+                    <StartAlignedInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
+                          borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                          color: colors.textPrimary,
+                        },
+                      ]}
+                      value={otherDiscount}
+                      onChangeText={(t) => setOtherDiscount(t.replace(/\D/g, ''))}
+                      placeholder="0"
+                      placeholderTextColor={colors.textMuted}
+                      keyboardType="numeric"
+                    />
+                  </View>
+                </View>
+
+                {discountNum > 0 && (
+                  <View
+                    style={{
+                      marginTop: 8,
+                      padding: 10,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : '#FFFBEB',
+                      borderColor: isDark ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#FCD34D' : '#92400E' }}>
+                        Total Discount: {formatIndianCurrency(String(discountNum))}
+                      </Text>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#6EE7B7' : '#047857' }}>
+                        Net Payable: {formatIndianCurrency(String(netPayable))}
+                      </Text>
+                    </View>
+                    <Text style={{ fontSize: 11, marginTop: 3, color: isDark ? '#FDE68A' : '#B45309' }}>
+                      Cash ₹{cashNum.toLocaleString('en-IN')} • Accessories ₹{accNum.toLocaleString('en-IN')} • Other ₹{otherNum.toLocaleString('en-IN')}
+                    </Text>
+                    <Text style={{ fontSize: 10.5, marginTop: 4, color: isDark ? '#FBBF24' : '#92400E' }}>
+                      ⏳ Discount request will be sent to Admin & Sales Manager Dashboard. Deal will become Deal Won only after approval.
+                    </Text>
+                  </View>
                 )}
               </View>
 

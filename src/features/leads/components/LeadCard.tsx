@@ -366,7 +366,13 @@ export const LeadCard: React.FC<LeadCardProps> = React.memo(({
         <View style={styles.metaItem}>
           <User size={12} color={THEME.textSecondary} strokeWidth={2} />
           <Text style={styles.metaText} numberOfLines={1}>
-            Assigned: <Text style={styles.metaTextHighlight}>{item.assigned_user_name || 'Unassigned'}</Text>
+            Assigned:{' '}
+            <Text style={styles.metaTextHighlight}>
+              {(item as any).assigned_to_display ||
+                (item as any).assigned_user?.name ||
+                item.assigned_user_name ||
+                'Unassigned'}
+            </Text>
           </Text>
         </View>
 

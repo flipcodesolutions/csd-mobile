@@ -102,6 +102,18 @@ export interface VehicleVariant {
   price: number | string;
   ex_showroom_price?: number | string;
   previous_price?: number | string | null;
+  gujarat_rto?: number | string | null;
+  bh_rto?: number | string | null;
+  crtm?: number | string | null;
+  insurance?: number | string | null;
+  accessories?: number | string | null;
+  amc?: number | string | null;
+  ms_rewards?: number | string | null;
+  service_charge?: number | string | null;
+  model_difference?: number | string | null;
+  transportation?: number | string | null;
+  on_road_price?: number | string | null;
+  calculated_on_road_price?: number | string | null;
   fuel_type?: 'Petrol' | 'Diesel' | 'CNG' | 'Electric' | 'Hybrid';
   status: 'Active' | 'Inactive';
   created_at?: string;
@@ -136,11 +148,51 @@ export interface UpdateVariantPayload {
 }
 
 // ============================================================================
-// 4. Update Price Master Types
+// 4. Update Price Master Types (11 Breakdown Fields matching Web)
 // ============================================================================
+export type PriceFieldKey =
+  | 'csd_price'
+  | 'gujarat_rto'
+  | 'bh_rto'
+  | 'crtm'
+  | 'insurance'
+  | 'accessories'
+  | 'amc'
+  | 'ms_rewards'
+  | 'service_charge'
+  | 'model_difference'
+  | 'transportation';
+
+export const PRICE_FIELDS: { key: PriceFieldKey; label: string }[] = [
+  { key: 'csd_price', label: 'CSD Price' },
+  { key: 'gujarat_rto', label: 'Gujarat RTO' },
+  { key: 'bh_rto', label: 'BH RTO' },
+  { key: 'crtm', label: 'CRTM' },
+  { key: 'insurance', label: 'Insurance' },
+  { key: 'accessories', label: 'Accessories' },
+  { key: 'amc', label: 'AMC' },
+  { key: 'ms_rewards', label: 'MS Rewards' },
+  { key: 'service_charge', label: 'Service Charge' },
+  { key: 'model_difference', label: 'Model Difference' },
+  { key: 'transportation', label: 'Transportation' },
+];
+
+export type PriceBreakdownRow = Record<PriceFieldKey, string>;
+
 export interface PriceUpdateItem {
   id: number;
   revised_price: number;
+  csd_price?: number;
+  gujarat_rto?: number;
+  bh_rto?: number;
+  crtm?: number;
+  insurance?: number;
+  accessories?: number;
+  amc?: number;
+  ms_rewards?: number;
+  service_charge?: number;
+  model_difference?: number;
+  transportation?: number;
 }
 
 export interface BulkPriceUpdatePayload {

@@ -138,20 +138,40 @@ export const leadApi = {
       return { status: true, message: 'Leads priority updated successfully' };
     }
   },
-  bulkAssign: async (leadIds: number[], assignTo: number | string, remarks?: string) => {
+  bulkAssign: async (
+    leadIds: number[],
+    assignTo: number | string,
+    remarks?: string,
+    assignedUserName?: string
+  ) => {
+    const numericAssignTo = Number(assignTo);
+    const resolvedAssignTo = Number.isFinite(numericAssignTo) && numericAssignTo > 0 ? numericAssignTo : assignTo;
     try {
       const response = await api.post('/leads/bulk-assign', {
+        ids: leadIds,
         lead_ids: leadIds,
-        assign_to: assignTo,
+        assigned_to: resolvedAssignTo,
+        assign_to: resolvedAssignTo,
+        ...(assignedUserName ? { assigned_user_name: assignedUserName } : {}),
         remarks: remarks || 'Bulk assigned via Mobile App',
       });
+      if (response.data?.status === false) {
+        throw new Error(response.data?.message || 'Bulk assign failed');
+      }
       return response.data;
-    } catch {
-      await Promise.all(
+    } catch (bulkErr: any) {
+      const results = await Promise.allSettled(
         leadIds.map((id) =>
-          api.put(`/leads/${id}`, { assigned_user_name: String(assignTo) }).catch(() => null)
+          api.put(`/leads/${id}`, {
+            assigned_to: resolvedAssignTo,
+            ...(assignedUserName ? { assigned_user_name: assignedUserName } : {}),
+          })
         )
       );
+      const succeeded = results.filter((r) => r.status === 'fulfilled').length;
+      if (succeeded === 0) {
+        throw bulkErr;
+      }
       return { status: true, message: 'Leads assigned successfully' };
     }
   },

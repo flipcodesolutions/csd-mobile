@@ -10,15 +10,6 @@ import {
   UpdateExpensePayload,
 } from './types';
 
-export const DEFAULT_FALLBACK_CATEGORIES: ExpenseCategory[] = [
-  { id: 1, name: 'Office Rent', title: 'Office Rent', description: 'Showroom and office rent', status: 1 },
-  { id: 2, name: 'Electricity Bill', title: 'Electricity Bill', description: 'Power and lighting bill', status: 1 },
-  { id: 3, name: 'Staff Welfare & Food', title: 'Staff Welfare & Food', description: 'Tea and refreshments', status: 1 },
-  { id: 4, name: 'Showroom Maintenance', title: 'Showroom Maintenance', description: 'Facility maintenance & repairs', status: 1 },
-  { id: 5, name: 'Internet & Telephony', title: 'Internet & Telephony', description: 'Broadband & calling desk', status: 1 },
-  { id: 6, name: 'Printing & Stationary', title: 'Printing & Stationary', description: 'Quotation pads & stationery', status: 1 },
-];
-
 /**
  * Normalizes backend expense entity to match UI layout requirements
  */
@@ -107,15 +98,10 @@ export const expenseService = {
             )
           : parsed;
 
-      if (activeOnly.length > 0) {
-        return activeOnly;
-      }
-
-      // If backend returned empty list, fallback to standard seed categories
-      return DEFAULT_FALLBACK_CATEGORIES;
+      return activeOnly;
     } catch (err) {
-      console.warn('Failed to load expense categories from API, using fallback:', err);
-      return DEFAULT_FALLBACK_CATEGORIES;
+      console.warn('Failed to load expense categories from API:', err);
+      return [];
     }
   },
 
@@ -185,6 +171,9 @@ export const expenseService = {
    */
   createExpense: async (payload: CreateExpensePayload): Promise<any> => {
     const response = await api.post('/expenses', payload);
+    if (response.data?.status === false) {
+      throw new Error(response.data?.message || 'Failed to save expense record.');
+    }
     return response.data;
   },
 
@@ -195,6 +184,9 @@ export const expenseService = {
   updateExpense: async (id: number, payload: UpdateExpensePayload): Promise<any> => {
     try {
       const response = await api.put(`/expenses/${id}`, payload);
+      if (response.data?.status === false) {
+        throw new Error(response.data?.message || 'Failed to update expense record.');
+      }
       return response.data;
     } catch (err: any) {
       // Fallback for servers rejecting PUT with form data / method spoofing
@@ -203,6 +195,9 @@ export const expenseService = {
           ...payload,
           _method: 'PUT',
         });
+        if (response.data?.status === false) {
+          throw new Error(response.data?.message || 'Failed to update expense record.');
+        }
         return response.data;
       }
       throw err;

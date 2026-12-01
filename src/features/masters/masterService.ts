@@ -266,25 +266,60 @@ export const priceMasterApi = {
   },
   updateSingleVariantPrice: async (
     variantId: number,
-    revisedPrice: number,
+    priceOrBreakdown: number | Record<string, any>,
     additionalData?: any
   ) => {
+    const isObj = typeof priceOrBreakdown === 'object' && priceOrBreakdown !== null;
+    const itemPayload = isObj
+      ? {
+          id: Number(variantId),
+          revised_price: Number(priceOrBreakdown.revised_price ?? priceOrBreakdown.csd_price ?? 0),
+          gujarat_rto: Number(priceOrBreakdown.gujarat_rto ?? 0),
+          bh_rto: Number(priceOrBreakdown.bh_rto ?? 0),
+          crtm: Number(priceOrBreakdown.crtm ?? 0),
+          insurance: Number(priceOrBreakdown.insurance ?? 0),
+          accessories: Number(priceOrBreakdown.accessories ?? 0),
+          amc: Number(priceOrBreakdown.amc ?? 0),
+          ms_rewards: Number(priceOrBreakdown.ms_rewards ?? 0),
+          service_charge: Number(priceOrBreakdown.service_charge ?? 0),
+          model_difference: Number(priceOrBreakdown.model_difference ?? 0),
+          transportation: Number(priceOrBreakdown.transportation ?? 0),
+        }
+      : {
+          id: Number(variantId),
+          revised_price: Number(priceOrBreakdown),
+        };
+
     try {
       const res = await api.post('/variants/bulk-update-prices', {
-        variants: [{ id: variantId, revised_price: revisedPrice }],
+        variants: [itemPayload],
       });
       return res.data;
     } catch (err) {
       console.log('Single price bulk update fallback to PUT /variants/:id', err);
       const res = await api.put(`/variants/${variantId}`, {
-        price: revisedPrice,
-        ex_showroom_price: revisedPrice,
+        price: itemPayload.revised_price,
+        ex_showroom_price: itemPayload.revised_price,
+        ...(isObj
+          ? {
+              gujarat_rto: itemPayload.gujarat_rto,
+              bh_rto: itemPayload.bh_rto,
+              crtm: itemPayload.crtm,
+              insurance: itemPayload.insurance,
+              accessories: itemPayload.accessories,
+              amc: itemPayload.amc,
+              ms_rewards: itemPayload.ms_rewards,
+              service_charge: itemPayload.service_charge,
+              model_difference: itemPayload.model_difference,
+              transportation: itemPayload.transportation,
+            }
+          : {}),
         ...additionalData,
       });
       return res.data;
     }
   },
-  bulkUpdatePrices: async (items: { id: number; revised_price: number }[]) => {
+  bulkUpdatePrices: async (items: Record<string, any>[]) => {
     try {
       const res = await api.post('/variants/bulk-update-prices', {
         variants: items,
@@ -294,8 +329,18 @@ export const priceMasterApi = {
       console.log('Bulk price update fallback to parallel PUTs', err);
       const promises = items.map((item) =>
         api.put(`/variants/${item.id}`, {
-          price: item.revised_price,
-          ex_showroom_price: item.revised_price,
+          price: item.revised_price ?? item.csd_price ?? 0,
+          ex_showroom_price: item.revised_price ?? item.csd_price ?? 0,
+          gujarat_rto: item.gujarat_rto ?? 0,
+          bh_rto: item.bh_rto ?? 0,
+          crtm: item.crtm ?? 0,
+          insurance: item.insurance ?? 0,
+          accessories: item.accessories ?? 0,
+          amc: item.amc ?? 0,
+          ms_rewards: item.ms_rewards ?? 0,
+          service_charge: item.service_charge ?? 0,
+          model_difference: item.model_difference ?? 0,
+          transportation: item.transportation ?? 0,
         })
       );
       return await Promise.all(promises);
@@ -425,8 +470,12 @@ export const leadStatusApi = {
 // 8. User Master API
 // --------------------------------------------------------------------------
 export const userApi = {
-  getAll: async () => {
-    const response = await api.get('/users');
+  getAll: async (params?: { all?: boolean | number; per_page?: number; page?: number }) => {
+    const cleanParams: Record<string, any> = {};
+    if (params?.all) cleanParams.all = 1;
+    if (params?.per_page) cleanParams.per_page = params.per_page;
+    if (params?.page) cleanParams.page = params.page;
+    const response = await api.get('/users', { params: cleanParams });
     return response.data;
   },
   create: async (data: {

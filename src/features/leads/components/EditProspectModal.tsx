@@ -138,7 +138,15 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
       setBudget(lead.budget !== undefined && lead.budget !== null ? lead.budget.toString() : '');
       setSourceId(lead.source_id || (sources[0]?.id ?? null));
       setStatusName(lead.status_name || lead.lead_status || 'New');
-      setAssignedTo(lead.assigned_to || (users[0]?.id ?? null));
+      const existingAssignedId =
+        lead.assigned_to ??
+        (lead as any).assigned_user?.id ??
+        null;
+      setAssignedTo(
+        existingAssignedId !== null && existingAssignedId !== undefined && existingAssignedId !== ''
+          ? Number(existingAssignedId)
+          : null
+      );
       setNotes(lead.notes || '');
     } else {
       setName('');
@@ -1151,7 +1159,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                   contentContainerStyle={styles.chipsScroll}
                 >
                   {users.map((u) => {
-                    const isSel = assignedTo === u.id;
+                    const isSel = assignedTo !== null && Number(assignedTo) === Number(u.id);
+                    const roleLabel = u.role_name || (u as any).role;
                     return (
                       <TouchableOpacity
                         key={u.id}
@@ -1184,7 +1193,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                             },
                           ]}
                         >
-                          {u.name}
+                          {u.name}{roleLabel ? ` (${roleLabel})` : ''}
                         </Text>
                       </TouchableOpacity>
                     );

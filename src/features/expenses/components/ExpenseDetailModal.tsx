@@ -51,19 +51,18 @@ export const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
 }) => {
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const [isDownloading, setIsDownloading] = useState(false);
 
   if (!item) return null;
 
   const isOnline = item.payment_type === 'Online';
   const formattedDate = item.date
     ? new Date(item.date).toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      })
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    })
     : 'N/A';
-
-  const [isDownloading, setIsDownloading] = useState(false);
 
   const handleDownloadVoucher = async () => {
     if (!item) return;
@@ -83,11 +82,11 @@ export const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
       if (Platform.OS === 'android') {
         try {
           ReactNativeBlobUtil.android.actionViewIntent(savedPath, 'text/html');
-        } catch (_) {}
+        } catch (_) { }
       } else {
         try {
           ReactNativeBlobUtil.ios.openDocument(savedPath);
-        } catch (_) {}
+        } catch (_) { }
       }
     } catch (err: any) {
       console.error('Download Voucher Error:', err);

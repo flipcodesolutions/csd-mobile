@@ -58,6 +58,21 @@ export interface Deal {
   policy_number?: string;
   total_amount: number;
   discount_amount?: number;
+  cash_discount?: number;
+  accessories_discount?: number;
+  other_discount?: number;
+  discount_approval_status?: 'pending' | 'approved' | 'rejected' | 'none' | string;
+  raw_status?: string;
+  latest_discount_approval?: {
+    id?: number;
+    status?: string;
+    cash_discount?: number;
+    accessories_discount?: number;
+    other_discount?: number;
+    requested_discount?: number;
+    proposed_price?: number;
+    remarks?: string;
+  } | null;
   net_amount: number;
   total_paid?: number;
   paid_amount?: number;
@@ -105,6 +120,10 @@ export interface UpdateDealPayload {
   registration_number?: string;
   expected_delivery_date?: string;
   notes?: string;
+  cash_discount?: number;
+  accessories_discount?: number;
+  other_discount?: number;
+  discount_amount?: number;
   has_insurance?: boolean | string;
   insurance_company?: string;
   policy_number?: string;

@@ -92,7 +92,19 @@ export interface VariantItem {
   id: number;
   model_id: number;
   name: string;
-  price?: string;
+  price?: string | number;
+  ex_showroom_price?: string | number;
+  csd_price?: string | number;
+  gujarat_rto?: string | number;
+  bh_rto?: string | number;
+  crtm?: string | number;
+  insurance?: string | number;
+  accessories?: string | number;
+  amc?: string | number;
+  ms_rewards?: string | number;
+  service_charge?: string | number;
+  model_difference?: string | number;
+  transportation?: string | number;
 }
 
 export interface SourceItem {

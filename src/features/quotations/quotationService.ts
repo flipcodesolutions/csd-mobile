@@ -184,12 +184,12 @@ export const quotationApi = {
             <td class="col-value">${formatInr(b.csdPrice)}</td>
           </tr>
           <tr>
-            <td class="col-label">GJ RTO</td>
+            <td class="col-label">GUJARAT RTO</td>
             <td class="col-value">${formatInr(b.gjRto)}</td>
           </tr>
           <tr>
-            <td class="col-label">BH RTO * APPOROX</td>
-            <td class="col-value">${b.bhRto ? formatInr(b.bhRto) : '-'}</td>
+            <td class="col-label">BH RTO</td>
+            <td class="col-value">${formatInr(b.bhRto)}</td>
           </tr>
           <tr>
             <td class="col-label">CRTM</td>
@@ -201,22 +201,30 @@ export const quotationApi = {
           </tr>
           <tr>
             <td class="col-label">ACCESSORIES</td>
-            <td class="col-value">${b.accessories ? formatInr(b.accessories) : '-'}</td>
+            <td class="col-value">${formatInr(b.accessories)}</td>
           </tr>
           <tr>
-            <td class="col-label">WARRANTY (TENURE)</td>
-            <td class="col-value">${b.warranty || '-'}</td>
+            <td class="col-label">AMC</td>
+            <td class="col-value">${formatInr(b.amc)}</td>
           </tr>
           <tr>
-            <td class="col-label">M.S REWORD (DISCOUNT)</td>
-            <td class="col-value">${b.msReward ? '-' + formatInr(b.msReward) : '-'}</td>
+            <td class="col-label">MS REWARDS</td>
+            <td class="col-value">${formatInr(b.msReward)}</td>
           </tr>
           <tr>
-            <td class="col-label">DIFFERENCE AMT CASH</td>
-            <td class="col-value">${formatInr(b.diffAmtCash)}</td>
+            <td class="col-label">SERVICE CHARGE</td>
+            <td class="col-value">${formatInr(b.serviceCharge)}</td>
+          </tr>
+          <tr>
+            <td class="col-label">MODEL DIFFERENCE</td>
+            <td class="col-value">${formatInr(b.modelDifference)}</td>
+          </tr>
+          <tr>
+            <td class="col-label">TRANSPORTATION</td>
+            <td class="col-value">${formatInr(b.transportation)}</td>
           </tr>
           <tr class="highlight-row">
-            <td class="col-label" style="color: #b91c1c;">ESTIMATED TOTAL (NET AFTER DISC)</td>
+            <td class="col-label" style="color: #b91c1c;">ON ROAD</td>
             <td class="col-value" style="color: #b91c1c; font-size: 15px;">${formatInr(data.grandTotal)}</td>
           </tr>
         </table>

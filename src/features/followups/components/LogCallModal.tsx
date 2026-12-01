@@ -9,7 +9,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -20,11 +19,9 @@ import {
   Check,
   ChevronDown,
   Clock,
-  DollarSign,
   MessageSquare,
   PhoneCall,
   PhoneForwarded,
-  ShieldAlert,
   User,
   X,
 } from 'lucide-react-native';
@@ -110,11 +107,6 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
   const [nextTime, setNextTime] = useState('10:00 AM');
   const [notes, setNotes] = useState('');
 
-  // Discount Approval Request Sub-panel
-  const [requestDiscount, setRequestDiscount] = useState(false);
-  const [discountAmount, setDiscountAmount] = useState('');
-  const [discountReason, setDiscountReason] = useState('');
-
   const [showLeadPicker, setShowLeadPicker] = useState(false);
   const [leadSearchQuery, setLeadSearchQuery] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -140,11 +132,6 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
         );
         setNextTime(prefillItem.next_follow_up_time || '10:00 AM');
         setNotes(prefillItem.notes ? `Re: ${prefillItem.notes}` : '');
-        setRequestDiscount(!!prefillItem.is_discount_requested);
-        setDiscountAmount(
-          prefillItem.discount_amount ? prefillItem.discount_amount.toString() : ''
-        );
-        setDiscountReason(prefillItem.discount_reason || '');
       } else {
         setSelectedLeadId(null);
         setCustomerName('');
@@ -157,9 +144,6 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
         );
         setNextTime('10:00 AM');
         setNotes('');
-        setRequestDiscount(false);
-        setDiscountAmount('');
-        setDiscountReason('');
       }
       setShowLeadPicker(false);
       setLeadSearchQuery('');
@@ -205,13 +189,6 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
       );
       return;
     }
-    if (requestDiscount && (!discountAmount || parseFloat(discountAmount) <= 0)) {
-      Alert.alert(
-        'Required Field',
-        'Please enter the requested discount amount in ₹.'
-      );
-      return;
-    }
 
     try {
       setIsSubmitting(true);
@@ -236,10 +213,7 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
         next_follow_up_date: nextDate || followUpDate,
         next_follow_up_time: nextTime || '10:00 AM',
         status: outcome,
-        lead_status_name: requestDiscount ? 'Discount Pending' : 'In Follow-Up',
-        is_discount_requested: requestDiscount,
-        discount_amount: requestDiscount ? parseFloat(discountAmount) : undefined,
-        reason: requestDiscount ? discountReason.trim() : undefined,
+        lead_status_name: 'In Follow-Up',
       };
 
       await onSubmit(payload);
@@ -821,130 +795,6 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                 placeholderTextColor={colors.textMuted}
               />
             </View>
-
-            {/* 7. Special Discount Approval Sub-panel (Only visible when Price Discussion / Negotiation is selected) */}
-            {(outcome === 'Negotiation / Price Discussion' ||
-              outcome.toLowerCase().includes('price') ||
-              outcome.toLowerCase().includes('negotiat')) && (
-              <View
-                style={[
-                  styles.discountBox,
-                  {
-                    backgroundColor: isDark ? '#101726' : '#F8FAFC',
-                    borderColor: requestDiscount
-                      ? isDark
-                        ? '#F59E0B'
-                        : '#FDE68A'
-                      : isDark
-                      ? '#1E293B'
-                      : '#E2E8F0',
-                  },
-                ]}
-              >
-                <TouchableOpacity
-                  style={styles.discountToggleRow}
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    triggerHaptic('selection');
-                    setRequestDiscount(!requestDiscount);
-                  }}
-                >
-                  <View style={styles.discountHeaderLeft}>
-                    <ShieldAlert
-                      size={18}
-                      color={requestDiscount ? '#F59E0B' : colors.textSecondary}
-                      strokeWidth={2.2}
-                    />
-                    <View style={{ marginLeft: 8 }}>
-                      <Text
-                        style={[
-                          styles.discountTitle,
-                          { color: isDark ? '#F8FAFC' : '#0F172A' },
-                        ]}
-                      >
-                        Customer Demanded Discount?
-                      </Text>
-                      <Text
-                        style={[
-                          styles.discountSubtitle,
-                          { color: isDark ? '#94A3B8' : '#64748B' },
-                        ]}
-                      >
-                        Dispatches approval alert to Sales Manager & Admin
-                      </Text>
-                    </View>
-                  </View>
-
-                  <Switch
-                    value={requestDiscount}
-                    onValueChange={(val) => {
-                      triggerHaptic('selection');
-                      setRequestDiscount(val);
-                    }}
-                    trackColor={{
-                      false: isDark ? '#334155' : '#CBD5E1',
-                      true: colors.primary,
-                    }}
-                    thumbColor="#FFFFFF"
-                  />
-                </TouchableOpacity>
-
-                {requestDiscount && (
-                  <View style={styles.discountFields}>
-                    <View style={styles.fieldGroup}>
-                      <Text
-                        style={[
-                          styles.fieldLabel,
-                          { color: colors.textSecondary },
-                        ]}
-                      >
-                        REQUESTED DISCOUNT AMOUNT (₹) <Text style={styles.reqStar}>*</Text>
-                      </Text>
-                      <TextInput
-                        style={[
-                          styles.input,
-                          {
-                            backgroundColor: isDark ? '#162030' : '#FFFFFF',
-                            borderColor: isDark ? '#1E293B' : '#CBD5E1',
-                            color: colors.textPrimary,
-                          },
-                        ]}
-                        value={discountAmount}
-                        onChangeText={setDiscountAmount}
-                        keyboardType="numeric"
-                        placeholder="e.g. 25000"
-                        placeholderTextColor={colors.textMuted}
-                      />
-                    </View>
-
-                    <View style={styles.fieldGroup}>
-                      <Text
-                        style={[
-                          styles.fieldLabel,
-                          { color: colors.textSecondary },
-                        ]}
-                      >
-                        DISCOUNT REASON / JUSTIFICATION
-                      </Text>
-                      <TextInput
-                        style={[
-                          styles.input,
-                          {
-                            backgroundColor: isDark ? '#162030' : '#FFFFFF',
-                            borderColor: isDark ? '#1E293B' : '#CBD5E1',
-                            color: colors.textPrimary,
-                          },
-                        ]}
-                        value={discountReason}
-                        onChangeText={setDiscountReason}
-                        placeholder="e.g. Officer comparing with local dealer; ready to book immediately"
-                        placeholderTextColor={colors.textMuted}
-                      />
-                    </View>
-                  </View>
-                )}
-              </View>
-            )}
 
             {/* Action Buttons */}
             <View style={styles.footerRow}>

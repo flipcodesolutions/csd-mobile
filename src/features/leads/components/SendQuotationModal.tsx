@@ -88,14 +88,18 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
   const [execName, setExecName] = useState('');
   const [execPhone, setExecPhone] = useState('');
 
-  // Price Parameters
-  const [csdPrice, setCsdPrice] = useState('');
-  const [gjRto, setGjRto] = useState('');
-  const [insurance, setInsurance] = useState('');
-  const [accessories, setAccessories] = useState('');
-  const [warranty, setWarranty] = useState('');
-  const [msReword, setMsReword] = useState('');
-  const [diffCash, setDiffCash] = useState('');
+  // 11-Field Price Breakdown Parameters (aligned with csd-front ca6f030)
+  const [csdPrice, setCsdPrice] = useState('0');
+  const [gjRto, setGjRto] = useState('0');
+  const [bhRto, setBhRto] = useState('0');
+  const [crtm, setCrtm] = useState('0');
+  const [insurance, setInsurance] = useState('0');
+  const [accessories, setAccessories] = useState('0');
+  const [amc, setAmc] = useState('0');
+  const [msReword, setMsReword] = useState('0');
+  const [serviceCharge, setServiceCharge] = useState('0');
+  const [modelDifference, setModelDifference] = useState('0');
+  const [transportation, setTransportation] = useState('0');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -163,14 +167,27 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
       );
       if (variant) {
         setSelectedVariantId(variant.id);
-        const vPrice = variant.price || lead.variant?.price;
-        if (vPrice) {
-          setCsdPrice(vPrice.toString().replace(/[^0-9]/g, ''));
-        }
+        const exShowroom = Number(variant.ex_showroom_price || 0);
+        const vPrice =
+          exShowroom > 0
+            ? exShowroom
+            : variant.price || variant.csd_price || lead.variant?.price || lead.variant?.csd_price || 0;
+        setCsdPrice(String(Math.round(Number(vPrice) || 0)));
+        setGjRto(String(Math.round(Number(variant.gujarat_rto ?? 0))));
+        setBhRto(String(Math.round(Number(variant.bh_rto ?? 0))));
+        setCrtm(String(Math.round(Number(variant.crtm ?? 0))));
+        setInsurance(String(Math.round(Number(variant.insurance ?? 0))));
+        setAccessories(String(Math.round(Number(variant.accessories ?? 0))));
+        setAmc(String(Math.round(Number(variant.amc ?? 0))));
+        setMsReword(String(Math.round(Number(variant.ms_rewards ?? 0))));
+        setServiceCharge(String(Math.round(Number(variant.service_charge ?? 0))));
+        setModelDifference(String(Math.round(Number(variant.model_difference ?? 0))));
+        setTransportation(String(Math.round(Number(variant.transportation ?? 0))));
       } else if (leadVariantId) {
         setSelectedVariantId(Number(leadVariantId));
-        if (lead.variant?.price) {
-          setCsdPrice(lead.variant.price.toString().replace(/[^0-9]/g, ''));
+        const vPrice = lead.variant?.ex_showroom_price || lead.variant?.price || lead.variant?.csd_price;
+        if (vPrice) {
+          setCsdPrice(vPrice.toString().replace(/[^0-9]/g, ''));
         }
       }
 
@@ -190,25 +207,6 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
       } else if (lead.model_variant) {
         setSheetModelTitle(lead.model_variant.toUpperCase());
       }
-
-      // Task 3: Auto-fill approved discount into M.S REWORD (Disc)
-      let approvedDiscVal = 0;
-      if (lead.discount_approval_status === 'approved') {
-        approvedDiscVal = Number(
-          lead.approved_discount ||
-            lead.requested_discount ||
-            lead.demanded_discount ||
-            lead.discount_amount ||
-            (lead as any).discount ||
-            0,
-        );
-      } else if (Number(lead.approved_discount || 0) > 0) {
-        approvedDiscVal = Number(lead.approved_discount);
-      }
-
-      if (approvedDiscVal > 0) {
-        setMsReword(String(approvedDiscVal));
-      }
     }
   }, [lead, brands, models, variants]);
 
@@ -223,37 +221,128 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
     return variants.filter((v) => v.model_id === selectedModelId);
   }, [variants, selectedModelId]);
 
-  // Estimated On-Road Price Calculation (Warranty excluded, M.S Reword subtracted)
+  const toNum = (v: string) => {
+    const n = parseFloat(String(v || '0').replace(/[^0-9.-]/g, ''));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+
+  // On Road Price Calculation (sum of all 11 breakdown fields, matching csd-front ca6f030)
   const estimatedOnRoadPrice = useMemo(() => {
-    const csd = parseFloat(csdPrice) || 0;
-    const rto = parseFloat(gjRto) || 0;
-    const ins = parseFloat(insurance) || 0;
-    const acc = parseFloat(accessories) || 0;
-    // Warranty is tenure - NOT counted in total
-    const rew = parseFloat(msReword) || 0;
-    const diff = parseFloat(diffCash) || 0;
-    return Math.max(0, csd + rto + ins + acc + diff - rew);
-  }, [csdPrice, gjRto, insurance, accessories, msReword, diffCash]);
+    return (
+      toNum(csdPrice) +
+      toNum(gjRto) +
+      toNum(bhRto) +
+      toNum(crtm) +
+      toNum(insurance) +
+      toNum(accessories) +
+      toNum(amc) +
+      toNum(msReword) +
+      toNum(serviceCharge) +
+      toNum(modelDifference) +
+      toNum(transportation)
+    );
+  }, [
+    csdPrice,
+    gjRto,
+    bhRto,
+    crtm,
+    insurance,
+    accessories,
+    amc,
+    msReword,
+    serviceCharge,
+    modelDifference,
+    transportation,
+  ]);
 
   const handleSaveQuotation = async () => {
     try {
       setIsSubmitting(true);
+      const carName = sheetCarTitle.trim() || 'VEHICLE';
+      const modelName = sheetModelTitle.trim() || 'Standard';
+
+      const csdBase = toNum(csdPrice);
+      const gjRtoNum = toNum(gjRto);
+      const bhRtoNum = toNum(bhRto);
+      const crtmNum = toNum(crtm);
+      const insNum = toNum(insurance);
+      const accNum = toNum(accessories);
+      const amcNum = toNum(amc);
+      const msRewNum = toNum(msReword);
+      const svcNum = toNum(serviceCharge);
+      const modDiffNum = toNum(modelDifference);
+      const transNum = toNum(transportation);
+
+      const items: any[] = [
+        {
+          item_name: `${carName} – ${modelName}`,
+          description: `Fuel / Variant Type: ${fuelTag}`,
+          quantity: 1,
+          unit_price: csdBase,
+          price: csdBase,
+          discount: 0,
+          tax: 0,
+          total: csdBase,
+        },
+      ];
+
+      [
+        { item_name: 'Gujarat RTO', description: 'Gujarat State RTO & Registration', amount: gjRtoNum },
+        { item_name: 'BH RTO', description: 'BH Series RTO & Road Tax', amount: bhRtoNum },
+        { item_name: 'CRTM', description: 'CRTM Charges', amount: crtmNum },
+        { item_name: 'Insurance', description: 'Comprehensive Vehicle Insurance', amount: insNum },
+        { item_name: 'Accessories', description: 'Dealership Accessories', amount: accNum },
+        { item_name: 'AMC', description: 'Annual Maintenance Contract (AMC)', amount: amcNum },
+        { item_name: 'MS Rewards', description: 'MS Rewards', amount: msRewNum },
+        { item_name: 'Service Charge', description: 'Service Charge', amount: svcNum },
+        { item_name: 'Model Difference', description: 'Model Difference', amount: modDiffNum },
+        { item_name: 'Transportation', description: 'Transportation Charges', amount: transNum },
+      ].forEach((ci) => {
+        if (ci.amount > 0) {
+          items.push({
+            item_name: ci.item_name,
+            description: ci.description,
+            quantity: 1,
+            unit_price: ci.amount,
+            price: ci.amount,
+            discount: 0,
+            tax: 0,
+            total: ci.amount,
+          });
+        }
+      });
+
       const payload = {
         lead_id: lead?.id,
+        customer_name: clientName.trim() || lead?.name || 'Customer',
+        customer_phone: clientMobile.trim() || null,
+        customer_address: city.trim() || 'Ahmedabad',
+        subject: `Official Vehicle Quotation – ${carName} (${modelName})`,
         brand_id: selectedBrandId,
         model_id: selectedModelId,
         variant_id: selectedVariantId,
-        csd_base_price: parseFloat(csdPrice) || 0,
-        rto_charges: parseFloat(gjRto) || 0,
-        insurance_charges: parseFloat(insurance) || 0,
-        accessories_charges: parseFloat(accessories) || 0,
-        extended_warranty: warranty.trim() || undefined,
-        warranty_tenure: warranty.trim() || undefined,
-        discount_amount: parseFloat(msReword) || 0,
+        ex_showroom_price: csdBase,
+        csd_base_price: csdBase,
+        rto_charges: gjRtoNum + bhRtoNum,
+        gj_rto: gjRtoNum,
+        bh_rto: bhRtoNum,
+        crtm: crtmNum,
+        insurance_charges: insNum,
+        accessories_charges: accNum,
+        amc: amcNum,
+        ms_rewards: msRewNum,
+        service_charge: svcNum,
+        model_difference: modDiffNum,
+        transportation: transNum,
+        subtotal: estimatedOnRoadPrice,
+        grand_total: estimatedOnRoadPrice,
+        total_amount: estimatedOnRoadPrice,
+        total: estimatedOnRoadPrice,
         final_on_road_price: estimatedOnRoadPrice,
         fuel_type: fuelTag,
         quotation_date: quotationDate,
         status: 'pending',
+        items,
       };
 
       await quotationApi.create(payload);
@@ -649,7 +738,7 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
                   <View style={styles.formGrid}>
                     <View style={styles.gridField}>
                       <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                        CSD Price
+                        CSD Price (₹)
                       </Text>
                       <StartAlignedInput
                         style={[
@@ -661,14 +750,16 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
                           },
                         ]}
                         value={csdPrice}
-                        onChangeText={setCsdPrice}
+                        onChangeText={(t) => setCsdPrice(t.replace(/\D/g, ''))}
+                        placeholder="0"
+                        placeholderTextColor="#94A3B8"
                         keyboardType="numeric"
                       />
                     </View>
 
                     <View style={styles.gridField}>
                       <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                        GJ RTO
+                        Gujarat RTO (₹)
                       </Text>
                       <StartAlignedInput
                         style={[
@@ -680,7 +771,9 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
                           },
                         ]}
                         value={gjRto}
-                        onChangeText={setGjRto}
+                        onChangeText={(t) => setGjRto(t.replace(/\D/g, ''))}
+                        placeholder="0"
+                        placeholderTextColor="#94A3B8"
                         keyboardType="numeric"
                       />
                     </View>
@@ -689,7 +782,51 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
                   <View style={styles.formGrid}>
                     <View style={styles.gridField}>
                       <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                        INSURANCE
+                        BH RTO (₹)
+                      </Text>
+                      <StartAlignedInput
+                        style={[
+                          styles.input,
+                          {
+                            backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
+                            borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                            color: colors.textPrimary,
+                          },
+                        ]}
+                        value={bhRto}
+                        onChangeText={(t) => setBhRto(t.replace(/\D/g, ''))}
+                        placeholder="0"
+                        placeholderTextColor="#94A3B8"
+                        keyboardType="numeric"
+                      />
+                    </View>
+
+                    <View style={styles.gridField}>
+                      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                        CRTM (₹)
+                      </Text>
+                      <StartAlignedInput
+                        style={[
+                          styles.input,
+                          {
+                            backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
+                            borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                            color: colors.textPrimary,
+                          },
+                        ]}
+                        value={crtm}
+                        onChangeText={(t) => setCrtm(t.replace(/\D/g, ''))}
+                        placeholder="0"
+                        placeholderTextColor="#94A3B8"
+                        keyboardType="numeric"
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.formGrid}>
+                    <View style={styles.gridField}>
+                      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                        Insurance (₹)
                       </Text>
                       <StartAlignedInput
                         style={[
@@ -701,14 +838,16 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
                           },
                         ]}
                         value={insurance}
-                        onChangeText={setInsurance}
+                        onChangeText={(t) => setInsurance(t.replace(/\D/g, ''))}
+                        placeholder="0"
+                        placeholderTextColor="#94A3B8"
                         keyboardType="numeric"
                       />
                     </View>
 
                     <View style={styles.gridField}>
                       <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                        ACCESSORIES
+                        Accessories (₹)
                       </Text>
                       <StartAlignedInput
                         style={[
@@ -731,7 +870,7 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
                   <View style={styles.formGrid}>
                     <View style={styles.gridField}>
                       <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                        WARRANTY (Tenure, e.g. 1 Year, 2 Years)
+                        AMC (₹)
                       </Text>
                       <StartAlignedInput
                         style={[
@@ -742,16 +881,17 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
                             color: colors.textPrimary,
                           },
                         ]}
-                        value={warranty}
-                        onChangeText={setWarranty}
-                        placeholder="e.g. 1 Year, 2 Years"
+                        value={amc}
+                        onChangeText={(t) => setAmc(t.replace(/\D/g, ''))}
+                        placeholder="0"
                         placeholderTextColor="#94A3B8"
+                        keyboardType="numeric"
                       />
                     </View>
 
                     <View style={styles.gridField}>
                       <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                        M.S REWORD (Disc)
+                        MS Rewards (₹)
                       </Text>
                       <StartAlignedInput
                         style={[
@@ -763,10 +903,80 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
                           },
                         ]}
                         value={msReword}
-                        onChangeText={setMsReword}
+                        onChangeText={(t) => setMsReword(t.replace(/\D/g, ''))}
+                        placeholder="0"
+                        placeholderTextColor="#94A3B8"
                         keyboardType="numeric"
                       />
                     </View>
+                  </View>
+
+                  <View style={styles.formGrid}>
+                    <View style={styles.gridField}>
+                      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                        Service Charge (₹)
+                      </Text>
+                      <StartAlignedInput
+                        style={[
+                          styles.input,
+                          {
+                            backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
+                            borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                            color: colors.textPrimary,
+                          },
+                        ]}
+                        value={serviceCharge}
+                        onChangeText={(t) => setServiceCharge(t.replace(/\D/g, ''))}
+                        placeholder="0"
+                        placeholderTextColor="#94A3B8"
+                        keyboardType="numeric"
+                      />
+                    </View>
+
+                    <View style={styles.gridField}>
+                      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                        Model Difference (₹)
+                      </Text>
+                      <StartAlignedInput
+                        style={[
+                          styles.input,
+                          {
+                            backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
+                            borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                            color: colors.textPrimary,
+                          },
+                        ]}
+                        value={modelDifference}
+                        onChangeText={(t) => setModelDifference(t.replace(/\D/g, ''))}
+                        placeholder="0"
+                        placeholderTextColor="#94A3B8"
+                        keyboardType="numeric"
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.formGrid}>
+                    <View style={styles.gridField}>
+                      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                        Transportation (₹)
+                      </Text>
+                      <StartAlignedInput
+                        style={[
+                          styles.input,
+                          {
+                            backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
+                            borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                            color: colors.textPrimary,
+                          },
+                        ]}
+                        value={transportation}
+                        onChangeText={(t) => setTransportation(t.replace(/\D/g, ''))}
+                        placeholder="0"
+                        placeholderTextColor="#94A3B8"
+                        keyboardType="numeric"
+                      />
+                    </View>
+                    <View style={styles.gridField} />
                   </View>
                 </View>
 
@@ -801,16 +1011,34 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
                       CSD PRICE:
                     </Text>
                     <Text style={[styles.previewValue, { color: colors.textPrimary }]}>
-                      ₹{parseFloat(csdPrice || '0').toLocaleString('en-IN')}
+                      ₹{toNum(csdPrice).toLocaleString('en-IN')}
                     </Text>
                   </View>
 
                   <View style={styles.previewRow}>
                     <Text style={[styles.previewLabel, { color: colors.textSecondary }]}>
-                      RTO + INSURANCE:
+                      GUJARAT RTO + BH RTO:
                     </Text>
                     <Text style={[styles.previewValue, { color: colors.textPrimary }]}>
-                      ₹{(parseFloat(gjRto || '0') + parseFloat(insurance || '0')).toLocaleString('en-IN')}
+                      ₹{(toNum(gjRto) + toNum(bhRto)).toLocaleString('en-IN')}
+                    </Text>
+                  </View>
+
+                  <View style={styles.previewRow}>
+                    <Text style={[styles.previewLabel, { color: colors.textSecondary }]}>
+                      OTHER CHARGES:
+                    </Text>
+                    <Text style={[styles.previewValue, { color: colors.textPrimary }]}>
+                      ₹{(
+                        toNum(crtm) +
+                        toNum(insurance) +
+                        toNum(accessories) +
+                        toNum(amc) +
+                        toNum(msReword) +
+                        toNum(serviceCharge) +
+                        toNum(modelDifference) +
+                        toNum(transportation)
+                      ).toLocaleString('en-IN')}
                     </Text>
                   </View>
 
@@ -819,7 +1047,7 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
                   {/* Highlight: Estimated On-Road Price */}
                   <View style={styles.totalRow}>
                     <Text style={styles.totalLabel}>
-                      ESTIMATED ON-ROAD PRICE:
+                      ON ROAD PRICE:
                     </Text>
                     <Text style={styles.totalValue}>
                       ₹{estimatedOnRoadPrice.toLocaleString('en-IN')}/-

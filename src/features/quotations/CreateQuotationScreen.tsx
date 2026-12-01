@@ -57,10 +57,11 @@ const DEFAULT_BREAKDOWN: QuotationPriceBreakdown = {
   crtm: '',
   insurance: '',
   accessories: '',
-  warranty: '',
-  diffAmtCash: '',
+  amc: '',
   msReward: '',
-  msReword: '',
+  serviceCharge: '',
+  modelDifference: '',
+  transportation: '',
 };
 
 export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
@@ -259,16 +260,36 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
     }
   }, [variantsList, selectedBrand, selectedModel]);
 
-  // When variant changes, auto-populate CSD price and Sheet titles
+  const populatePricingFromVariant = useCallback((variantObj: any) => {
+    if (!variantObj) return;
+    const exShowroom = Number(variantObj.ex_showroom_price || 0);
+    const csdVal =
+      exShowroom > 0
+        ? exShowroom
+        : Number(variantObj.price || variantObj.csd_price || 0);
+
+    setBreakdown({
+      csdPrice: String(csdVal),
+      gjRto: String(Number(variantObj.gujarat_rto ?? 0)),
+      bhRto: String(Number(variantObj.bh_rto ?? 0)),
+      crtm: String(Number(variantObj.crtm ?? 0)),
+      insurance: String(Number(variantObj.insurance ?? 0)),
+      accessories: String(Number(variantObj.accessories ?? 0)),
+      amc: String(Number(variantObj.amc ?? 0)),
+      msReward: String(Number(variantObj.ms_rewards ?? 0)),
+      serviceCharge: String(Number(variantObj.service_charge ?? 0)),
+      modelDifference: String(Number(variantObj.model_difference ?? 0)),
+      transportation: String(Number(variantObj.transportation ?? 0)),
+    });
+  }, []);
+
+  // When variant changes, auto-populate all 11 breakdown fields and Sheet titles
   useEffect(() => {
     if (selectedVariant) {
-      const basePrice = selectedVariant.price ? String(selectedVariant.price) : '';
-      if (basePrice) {
-        setBreakdown((prev) => ({ ...prev, csdPrice: basePrice }));
-      }
+      populatePricingFromVariant(selectedVariant);
       setSheetModelTitle(selectedVariant.name);
     }
-  }, [selectedVariant]);
+  }, [selectedVariant, populatePricingFromVariant]);
 
   // Task 1: Comprehensive Auto-Fill from Lead
   const handleSelectLead = async (lead: any) => {
@@ -395,16 +416,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
             setSelectedVariant(matchedVariant);
             const variantDisplayTitle = `${matchedModel.name} ${matchedVariant.name}`.trim();
             setSheetModelTitle(variantDisplayTitle);
-
-            const vPrice =
-              matchedVariant.price ||
-              matchedVariant.csd_price ||
-              matchedVariant.ex_showroom_price ||
-              lead.variant?.price ||
-              lead.variant?.csd_price;
-            if (vPrice) {
-              setBreakdown((prev) => ({ ...prev, csdPrice: String(vPrice) }));
-            }
+            populatePricingFromVariant(matchedVariant);
 
             // Auto-detect fuel type
             const variantNameLower = (matchedVariant.name || '').toLowerCase();
@@ -430,68 +442,35 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
       setSheetCarTitle(lead.model_variant);
     }
 
-    // Task 3: Auto-fill approved discount into M.S REWORD (Disc)
-    let approvedDiscVal = 0;
-    if (lead.discount_approval_status === 'approved') {
-      approvedDiscVal = Number(
-        lead.approved_discount ||
-          lead.requested_discount ||
-          lead.demanded_discount ||
-          lead.discount_amount ||
-          lead.discount ||
-          0,
-      );
-    } else if (Number(lead.approved_discount || 0) > 0) {
-      approvedDiscVal = Number(lead.approved_discount);
-    }
-
-    if (approvedDiscVal > 0) {
-      setBreakdown((prev) => ({
-        ...prev,
-        msReward: String(approvedDiscVal),
-        msReword: String(approvedDiscVal),
-      }));
-    }
-
     setPickerType(null);
     showSuccessToast('Lead Populated', `Customer & vehicle data loaded from ${lead.name}`);
   };
 
   // Safe number parsing helper
-  const parseNum = (val: string | number) => {
+  const parseNum = (val: string | number | undefined) => {
     if (typeof val === 'number') return isNaN(val) ? 0 : val;
     const clean = String(val || '').replace(/[^0-9.-]+/g, '');
     const num = parseFloat(clean);
     return isNaN(num) ? 0 : num;
   };
 
-  // Live Grand Total Calculation (Task 2: Warranty NOT counted, M.S Reward subtracted directly from Total)
+  // Live On-Road Total Calculation (sum of all 11 breakdown fields, matching Web)
   const grandTotal = useMemo(() => {
-    const csd = parseNum(breakdown.csdPrice);
-    const gjRto = parseNum(breakdown.gjRto);
-    const bhRto = parseNum(breakdown.bhRto);
-    const crtm = parseNum(breakdown.crtm);
-    const insurance = parseNum(breakdown.insurance);
-    const accessories = parseNum(breakdown.accessories);
-    // Task 2: WARRANTY is tenure (e.g. 1 Year, 2 Years) - NOT counted into total!
-    const diff = parseNum(breakdown.diffAmtCash);
-    const rawDisc = breakdown.msReward || (breakdown as any).msReword || '';
-    const discount = Math.abs(parseNum(rawDisc));
-
-    const total = csd + gjRto + bhRto + crtm + insurance + accessories + diff - discount;
-    return Math.max(0, total);
-  }, [
-    breakdown.csdPrice,
-    breakdown.gjRto,
-    breakdown.bhRto,
-    breakdown.crtm,
-    breakdown.insurance,
-    breakdown.accessories,
-    breakdown.diffAmtCash,
-    breakdown.msReward,
-    (breakdown as any).msReword,
-    breakdown,
-  ]);
+    return Math.max(
+      0,
+      parseNum(breakdown.csdPrice) +
+        parseNum(breakdown.gjRto) +
+        parseNum(breakdown.bhRto) +
+        parseNum(breakdown.crtm) +
+        parseNum(breakdown.insurance) +
+        parseNum(breakdown.accessories) +
+        parseNum(breakdown.amc) +
+        parseNum(breakdown.msReward) +
+        parseNum(breakdown.serviceCharge) +
+        parseNum(breakdown.modelDifference) +
+        parseNum(breakdown.transportation),
+    );
+  }, [breakdown]);
 
   const formatInr = (val: number | string) => {
     const num = typeof val === 'number' ? val : parseNum(val);
@@ -599,10 +578,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
       price: altPrice,
     });
     setSheetModelTitle(altVariant.name);
-
-    if (altPrice > 0) {
-      setBreakdown((prev) => ({ ...prev, csdPrice: String(altPrice) }));
-    }
+    populatePricingFromVariant(altVariant);
 
     const mId = altVariant.model_id || altVariant.model?.id;
     const mName = altVariant.model_name || altVariant.model?.name;
@@ -684,126 +660,48 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
         }
       }
 
-      // Construct itemized line items as expected by backend (matching csd-front)
-      const items: any[] = [];
-      const discountAmt = Math.abs(parseNum(breakdown.msReward || (breakdown as any).msReword)) || 0;
+      // Construct itemized line items as expected by backend (matching csd-front ca6f030)
       const csdBase = parseNum(breakdown.csdPrice);
+      const items: any[] = [
+        {
+          item_name: `${carName} – ${modelName}`,
+          description: `Fuel / Variant Type: ${fuelType}`,
+          quantity: 1,
+          unit_price: csdBase,
+          price: csdBase,
+          discount: 0,
+          tax: 0,
+          total: csdBase,
+        },
+      ];
 
-      // Primary Vehicle Line Item (unconditional, so items is never empty)
-      items.push({
-        item_name: `${carName} – ${modelName}`,
-        description: `Fuel: ${fuelType}`,
-        quantity: 1,
-        unit_price: csdBase,
-        price: csdBase,
-        discount: discountAmt,
-        tax: 0,
-        total: Math.max(0, csdBase - discountAmt),
+      const chargeItems = [
+        { item_name: 'Gujarat RTO', description: 'Gujarat State RTO & Registration', amount: parseNum(breakdown.gjRto) },
+        { item_name: 'BH RTO', description: 'BH Series RTO & Road Tax', amount: parseNum(breakdown.bhRto) },
+        { item_name: 'CRTM', description: 'CRTM Charges', amount: parseNum(breakdown.crtm) },
+        { item_name: 'Insurance', description: 'Comprehensive Vehicle Insurance', amount: parseNum(breakdown.insurance) },
+        { item_name: 'Accessories', description: 'Dealership Accessories', amount: parseNum(breakdown.accessories) },
+        { item_name: 'AMC', description: 'Annual Maintenance Contract (AMC)', amount: parseNum(breakdown.amc) },
+        { item_name: 'MS Rewards', description: 'MS Rewards', amount: parseNum(breakdown.msReward) },
+        { item_name: 'Service Charge', description: 'Service Charge', amount: parseNum(breakdown.serviceCharge) },
+        { item_name: 'Model Difference', description: 'Model Difference', amount: parseNum(breakdown.modelDifference) },
+        { item_name: 'Transportation', description: 'Transportation Charges', amount: parseNum(breakdown.transportation) },
+      ];
+
+      chargeItems.forEach((ci) => {
+        if (ci.amount > 0) {
+          items.push({
+            item_name: ci.item_name,
+            description: ci.description,
+            quantity: 1,
+            unit_price: ci.amount,
+            price: ci.amount,
+            discount: 0,
+            tax: 0,
+            total: ci.amount,
+          });
+        }
       });
-
-      if (parseNum(breakdown.gjRto) > 0) {
-        items.push({
-          item_name: 'Gujarat State RTO & Registration',
-          description: 'Official vehicle registration and road tax',
-          quantity: 1,
-          unit_price: parseNum(breakdown.gjRto),
-          price: parseNum(breakdown.gjRto),
-          discount: 0,
-          tax: 0,
-          total: parseNum(breakdown.gjRto),
-        });
-      }
-
-      if (parseNum(breakdown.bhRto) > 0) {
-        items.push({
-          item_name: 'BH Series RTO * Approx',
-          description: 'BH registration estimate',
-          quantity: 1,
-          unit_price: parseNum(breakdown.bhRto),
-          price: parseNum(breakdown.bhRto),
-          discount: 0,
-          tax: 0,
-          total: parseNum(breakdown.bhRto),
-        });
-      }
-
-      if (parseNum(breakdown.crtm) > 0) {
-        items.push({
-          item_name: 'CRTM Charges',
-          description: 'Temporary permit / CRTM',
-          quantity: 1,
-          unit_price: parseNum(breakdown.crtm),
-          price: parseNum(breakdown.crtm),
-          discount: 0,
-          tax: 0,
-          total: parseNum(breakdown.crtm),
-        });
-      }
-
-      if (parseNum(breakdown.insurance) > 0) {
-        items.push({
-          item_name: 'Comprehensive Zero-Dep Insurance (1+3 Yrs)',
-          description: 'Full accidental cover',
-          quantity: 1,
-          unit_price: parseNum(breakdown.insurance),
-          price: parseNum(breakdown.insurance),
-          discount: 0,
-          tax: 0,
-          total: parseNum(breakdown.insurance),
-        });
-      }
-
-      if (parseNum(breakdown.accessories) > 0) {
-        items.push({
-          item_name: 'Genuine Dealership Accessories Pack',
-          description: 'Accessories',
-          quantity: 1,
-          unit_price: parseNum(breakdown.accessories),
-          price: parseNum(breakdown.accessories),
-          discount: 0,
-          tax: 0,
-          total: parseNum(breakdown.accessories),
-        });
-      }
-
-      if (parseNum(breakdown.diffAmtCash) > 0) {
-        items.push({
-          item_name: 'Difference / Cash Adjustment',
-          description: 'Cash difference',
-          quantity: 1,
-          unit_price: parseNum(breakdown.diffAmtCash),
-          price: parseNum(breakdown.diffAmtCash),
-          discount: 0,
-          tax: 0,
-          total: parseNum(breakdown.diffAmtCash),
-        });
-      }
-
-      if (breakdown.warranty && breakdown.warranty.trim() !== '') {
-        items.push({
-          item_name: 'WARRANTY',
-          description: 'Warranty tenure',
-          quantity: 1,
-          unit_price: parseNum(breakdown.warranty),
-          price: parseNum(breakdown.warranty),
-          discount: 0,
-          tax: 0,
-          total: parseNum(breakdown.warranty),
-        });
-      }
-
-      if (parseNum(breakdown.msReward || (breakdown as any).msReword) > 0) {
-        items.push({
-          item_name: 'M.S REWORD',
-          description: 'M.S Reward / Discount',
-          quantity: 1,
-          unit_price: parseNum(breakdown.msReward || (breakdown as any).msReword),
-          price: parseNum(breakdown.msReward || (breakdown as any).msReword),
-          discount: 0,
-          tax: 0,
-          total: parseNum(breakdown.msReward || (breakdown as any).msReword),
-        });
-      }
 
       const calculatedSubtotal = items.reduce(
         (acc, it) => acc + (Number(it.unit_price) || 0) * (Number(it.quantity) || 1),
@@ -827,7 +725,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
         payment_terms: 'Booking advance as applicable, balance prior to vehicle delivery and RTO clearance.',
         delivery_terms: 'Vehicle delivery subject to manufacturer allocation and receipt of full payment.',
         notes: '* Prices prevailing at time of delivery will be applicable. Road tax as per RTO norms.',
-        status: 'pending', // Task 1: Default status is 'pending'
+        status: 'pending',
 
         // Vehicle details
         brand_id: selectedBrand?.id ? Number(selectedBrand.id) : null,
@@ -843,7 +741,6 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
         rto_charges: (parseNum(breakdown.gjRto) || 0) + (parseNum(breakdown.bhRto) || 0),
         insurance_charges: parseNum(breakdown.insurance) || 0,
         accessories_charges: parseNum(breakdown.accessories) || 0,
-        discount_amount: discountAmt,
         final_on_road_price: effectiveTotal,
         subtotal: calculatedSubtotal > 0 ? calculatedSubtotal : csdBase,
         grand_total: effectiveTotal,
@@ -854,10 +751,11 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
         gj_rto: parseNum(breakdown.gjRto) || 0,
         bh_rto: parseNum(breakdown.bhRto) || 0,
         crtm: parseNum(breakdown.crtm) || 0,
-        diff_amt_cash: parseNum(breakdown.diffAmtCash) || 0,
-        extended_warranty: breakdown.warranty.trim() || null,
-        warranty_tenure: breakdown.warranty.trim() || null,
-        warranty: breakdown.warranty.trim() || null,
+        amc: parseNum(breakdown.amc) || 0,
+        ms_rewards: parseNum(breakdown.msReward) || 0,
+        service_charge: parseNum(breakdown.serviceCharge) || 0,
+        model_difference: parseNum(breakdown.modelDifference) || 0,
+        transportation: parseNum(breakdown.transportation) || 0,
         fuel_type: fuelType,
 
         items,
@@ -1436,7 +1334,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
 
             <View style={styles.inputCol}>
               <Text style={[styles.label, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                GJ RTO
+                Gujarat RTO
               </Text>
               <TextInput
                 style={[
@@ -1450,7 +1348,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
                 ]}
                 value={breakdown.gjRto}
                 onChangeText={(t) => setBreakdown((p) => ({ ...p, gjRto: t }))}
-                placeholder="45000"
+                placeholder="0"
                 placeholderTextColor="#94A3B8"
                 keyboardType="numeric"
               />
@@ -1461,7 +1359,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
           <View style={styles.inputGrid}>
             <View style={styles.inputCol}>
               <Text style={[styles.label, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                BH RTO * APPOROX
+                BH RTO
               </Text>
               <TextInput
                 style={[
@@ -1475,7 +1373,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
                 ]}
                 value={breakdown.bhRto}
                 onChangeText={(t) => setBreakdown((p) => ({ ...p, bhRto: t }))}
-                placeholder="Approx BH tax"
+                placeholder="0"
                 placeholderTextColor="#94A3B8"
                 keyboardType="numeric"
               />
@@ -1497,7 +1395,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
                 ]}
                 value={breakdown.crtm}
                 onChangeText={(t) => setBreakdown((p) => ({ ...p, crtm: t }))}
-                placeholder="e.g. 1500"
+                placeholder="0"
                 placeholderTextColor="#94A3B8"
                 keyboardType="numeric"
               />
@@ -1508,7 +1406,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
           <View style={styles.inputGrid}>
             <View style={styles.inputCol}>
               <Text style={[styles.label, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                INSURANCE (1+3 Yrs)
+                Insurance
               </Text>
               <TextInput
                 style={[
@@ -1522,7 +1420,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
                 ]}
                 value={breakdown.insurance}
                 onChangeText={(t) => setBreakdown((p) => ({ ...p, insurance: t }))}
-                placeholder="35000"
+                placeholder="0"
                 placeholderTextColor="#94A3B8"
                 keyboardType="numeric"
               />
@@ -1530,7 +1428,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
 
             <View style={styles.inputCol}>
               <Text style={[styles.label, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                ACCESSORIES
+                Accessories
               </Text>
               <TextInput
                 style={[
@@ -1553,34 +1451,11 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
             </View>
           </View>
 
-          {/* Row: Warranty & M.S Reward (Disc) */}
+          {/* Row: AMC & MS Rewards */}
           <View style={styles.inputGrid}>
             <View style={styles.inputCol}>
               <Text style={[styles.label, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                WARRANTY (Tenure, e.g. 1 Year, 2 Years)
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                    color: isDark ? '#FFFFFF' : '#0F172A',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
-                  },
-                ]}
-                value={breakdown.warranty}
-                onChangeText={(t) => setBreakdown((p) => ({ ...p, warranty: t }))}
-                placeholder="e.g. 1 Year, 2 Years"
-                placeholderTextColor="#94A3B8"
-              />
-              <Text style={{ fontSize: 10, color: '#64748B', marginTop: 3 }}>
-                Tenure only • Not counted in total
-              </Text>
-            </View>
-
-            <View style={styles.inputCol}>
-              <Text style={[styles.label, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                M.S REWORD (Disc)
+                AMC
               </Text>
               <TextInput
                 style={[
@@ -1592,23 +1467,17 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
                     borderColor: isDark ? '#334155' : '#CBD5E1',
                   },
                 ]}
-                value={breakdown.msReward || (breakdown as any).msReword || ''}
-                onChangeText={(t) => setBreakdown((p) => ({ ...p, msReward: t, msReword: t }))}
-                placeholder="Discount amount"
+                value={breakdown.amc}
+                onChangeText={(t) => setBreakdown((p) => ({ ...p, amc: t }))}
+                placeholder="0"
                 placeholderTextColor="#94A3B8"
                 keyboardType="numeric"
               />
-              <Text style={{ fontSize: 10, color: '#059669', marginTop: 3 }}>
-                Subtracted from Total
-              </Text>
             </View>
-          </View>
 
-          {/* Row 5: DIFFERENCE AMT CASH & ESTIMATED TOTAL (Net After M.S Reword Disc) - EXACT MATCH TO WEB */}
-          <View style={[styles.inputGrid, { marginTop: 4 }]}>
             <View style={styles.inputCol}>
               <Text style={[styles.label, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                DIFFERENCE AMT CASH
+                MS Rewards
               </Text>
               <TextInput
                 style={[
@@ -1620,9 +1489,81 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
                     borderColor: isDark ? '#334155' : '#CBD5E1',
                   },
                 ]}
-                value={breakdown.diffAmtCash}
-                onChangeText={(t) => setBreakdown((p) => ({ ...p, diffAmtCash: t }))}
-                placeholder="Cash adjustment"
+                value={breakdown.msReward}
+                onChangeText={(t) => setBreakdown((p) => ({ ...p, msReward: t }))}
+                placeholder="0"
+                placeholderTextColor="#94A3B8"
+                keyboardType="numeric"
+              />
+            </View>
+          </View>
+
+          {/* Row: Service Charge & Model Difference */}
+          <View style={styles.inputGrid}>
+            <View style={styles.inputCol}>
+              <Text style={[styles.label, { color: isDark ? '#CBD5E1' : '#334155' }]}>
+                Service Charge
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  styles.numericInput,
+                  {
+                    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                    color: isDark ? '#FFFFFF' : '#0F172A',
+                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                  },
+                ]}
+                value={breakdown.serviceCharge}
+                onChangeText={(t) => setBreakdown((p) => ({ ...p, serviceCharge: t }))}
+                placeholder="0"
+                placeholderTextColor="#94A3B8"
+                keyboardType="numeric"
+              />
+            </View>
+
+            <View style={styles.inputCol}>
+              <Text style={[styles.label, { color: isDark ? '#CBD5E1' : '#334155' }]}>
+                Model Difference
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  styles.numericInput,
+                  {
+                    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                    color: isDark ? '#FFFFFF' : '#0F172A',
+                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                  },
+                ]}
+                value={breakdown.modelDifference}
+                onChangeText={(t) => setBreakdown((p) => ({ ...p, modelDifference: t }))}
+                placeholder="0"
+                placeholderTextColor="#94A3B8"
+                keyboardType="numeric"
+              />
+            </View>
+          </View>
+
+          {/* Row: Transportation & On Road */}
+          <View style={[styles.inputGrid, { marginTop: 4 }]}>
+            <View style={styles.inputCol}>
+              <Text style={[styles.label, { color: isDark ? '#CBD5E1' : '#334155' }]}>
+                Transportation
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  styles.numericInput,
+                  {
+                    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                    color: isDark ? '#FFFFFF' : '#0F172A',
+                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                  },
+                ]}
+                value={breakdown.transportation}
+                onChangeText={(t) => setBreakdown((p) => ({ ...p, transportation: t }))}
+                placeholder="0"
                 placeholderTextColor="#94A3B8"
                 keyboardType="numeric"
               />
@@ -1630,7 +1571,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
 
             <View style={styles.inputCol}>
               <Text style={[styles.label, { color: isDark ? '#CBD5E1' : '#334155' }]} numberOfLines={1}>
-                ESTIMATED TOTAL (₹) (Net After M.S Reword Disc)
+                On Road
               </Text>
               <View
                 style={[
@@ -1650,9 +1591,6 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
                 >
                   {formatInr(grandTotal)}
                 </Text>
-                <View style={styles.liveTotalPill}>
-                  <Text style={styles.liveTotalPillText}>Live Total</Text>
-                </View>
               </View>
             </View>
           </View>

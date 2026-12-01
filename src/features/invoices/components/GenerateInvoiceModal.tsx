@@ -148,13 +148,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
 
       if (deal) {
         setSelectedDeal(deal);
-        const net = Number(deal.net_amount || deal.total_amount || 0);
-        const paid = Number(deal.paid_amount || deal.total_paid || 0);
-        const due = Number(
-          deal.balance_due !== undefined ? deal.balance_due : Math.max(0, net - paid)
-        );
-        const defaultAmt = due > 0 ? String(due) : '';
-        setAmountPaid(defaultAmt);
+        setAmountPaid('');
 
         const vName = deal.model_variant || deal.model_name || 'Vehicle';
         setRemarks(
@@ -171,8 +165,8 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
             hsn: '998313',
             hsn_code: '998313',
             quantity: 1,
-            rate: Number(defaultAmt) || 0,
-            amount: Number(defaultAmt) || 0,
+            rate: 0,
+            amount: 0,
           },
         ]);
       } else {
@@ -200,11 +194,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
   // When deal is selected from DealPickerModal
   const handleDealSelected = (d: Deal) => {
     setSelectedDeal(d);
-    const net = Number(d.net_amount || d.total_amount || 0);
-    const paid = Number(d.paid_amount || d.total_paid || 0);
-    const due = Number(d.balance_due !== undefined ? d.balance_due : Math.max(0, net - paid));
-    const defaultAmt = due > 0 ? String(due) : '50000';
-    setAmountPaid(defaultAmt);
+    setAmountPaid('');
 
     const vName = d.model_variant || d.model_name || 'Vehicle';
     setRemarks(
@@ -217,8 +207,8 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
         hsn: '998313',
         hsn_code: '998313',
         quantity: 1,
-        rate: Number(defaultAmt),
-        amount: Number(defaultAmt),
+        rate: 0,
+        amount: 0,
       },
     ]);
   };

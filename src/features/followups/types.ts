@@ -35,7 +35,7 @@ export const OUTCOME_SUBTITLES: Record<CanonicalOutcome, string> = {
   'Interested / Call Back': 'Positive prospect calls',
   'Quotation Requested': 'Awaiting quotation',
   'Quotation Sent': 'Delivered to client',
-  'Negotiation / Price Discussion': 'Discussion / Discount pending',
+  'Negotiation / Price Discussion': 'Price & deal discussion',
   'Not Reachable / Busy': 'Callback retries needed',
   'Deal Won': 'Won conversions',
   'Lost to Competitor': 'Closed / Lost leads',

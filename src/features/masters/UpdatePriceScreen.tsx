@@ -26,16 +26,63 @@ import { PriceCard } from './components/PriceCard';
 import { BulkPriceBar } from './components/BulkPriceBar';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { showErrorToast, showNotification, showSuccessToast } from '../../core/utils/toast';
-import { Brand, CarModel, VehicleVariant } from './types';
+import { Brand, CarModel, PRICE_FIELDS, PriceBreakdownRow, PriceFieldKey, VehicleVariant } from './types';
+
+const parseVariantItem = (item: any): VehicleVariant => ({
+  id: Number(item.id),
+  name: item.name || 'Unnamed Trim',
+  brand_id: Number(item.brand_id || item.brand?.id || 1),
+  model_id: Number(item.model_id || item.model?.id || 1),
+  brand: item.brand ? { id: item.brand.id, name: item.brand.name } : undefined,
+  model: item.model ? { id: item.model.id, name: item.model.name } : undefined,
+  price: Number(item.price || item.ex_showroom_price || 0),
+  ex_showroom_price: Number(item.ex_showroom_price || item.price || 0),
+  previous_price: item.previous_price ? Number(item.previous_price) : null,
+  gujarat_rto: Number(item.gujarat_rto ?? 0),
+  bh_rto: Number(item.bh_rto ?? 0),
+  crtm: Number(item.crtm ?? 0),
+  insurance: Number(item.insurance ?? 0),
+  accessories: Number(item.accessories ?? 0),
+  amc: Number(item.amc ?? 0),
+  ms_rewards: Number(item.ms_rewards ?? 0),
+  service_charge: Number(item.service_charge ?? 0),
+  model_difference: Number(item.model_difference ?? 0),
+  transportation: Number(item.transportation ?? 0),
+  on_road_price: item.on_road_price ? Number(item.on_road_price) : null,
+  calculated_on_road_price: item.calculated_on_road_price ? Number(item.calculated_on_road_price) : null,
+  fuel_type: item.fuel_type || 'Petrol',
+  status: item.status || 'Active',
+});
+
+const buildRowFromVariant = (v?: VehicleVariant): PriceBreakdownRow => {
+  const csd = v ? Number(Number(v.ex_showroom_price || 0) > 0 ? v.ex_showroom_price : v.price || 0) : 0;
+  return {
+    csd_price: String(csd),
+    gujarat_rto: String(Number(v?.gujarat_rto ?? 0)),
+    bh_rto: String(Number(v?.bh_rto ?? 0)),
+    crtm: String(Number(v?.crtm ?? 0)),
+    insurance: String(Number(v?.insurance ?? 0)),
+    accessories: String(Number(v?.accessories ?? 0)),
+    amc: String(Number(v?.amc ?? 0)),
+    ms_rewards: String(Number(v?.ms_rewards ?? 0)),
+    service_charge: String(Number(v?.service_charge ?? 0)),
+    model_difference: String(Number(v?.model_difference ?? 0)),
+    transportation: String(Number(v?.transportation ?? 0)),
+  };
+};
+
+const toNumericAmount = (val?: string | number): number => {
+  if (val === '' || val === null || val === undefined) return 0;
+  const num = parseFloat(String(val).replace(/[^0-9.]/g, ''));
+  return isNaN(num) || num < 0 ? 0 : num;
+};
 
 interface UpdatePriceScreenProps {
   onOpenDrawer?: () => void;
   onNavigateQuotation?: () => void;
 }
 
-export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = ({
-  onNavigateQuotation,
-}) => {
+export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = () => {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const flatListRef = useRef<FlatList>(null);
@@ -49,8 +96,8 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = ({
 
   // Pagination states
   const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(10);
-  const [totalPages, setTotalPages] = useState(1);
+  const [perPage] = useState(10);
+  const [, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -60,9 +107,10 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = ({
   const [selectedBrandId, setSelectedBrandId] = useState<number | 'All'>('All');
   const [selectedModelId, setSelectedModelId] = useState<number | 'All'>('All');
 
-  // Inline edit & selection state
-  const [revisedPrices, setRevisedPrices] = useState<Record<number, string>>({});
+  // Inline 11-field breakdown edit & bulk selection state
+  const [priceRows, setPriceRows] = useState<Record<number, PriceBreakdownRow>>({});
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [bulkField, setBulkField] = useState<PriceFieldKey>('csd_price');
   const [batchPrice, setBatchPrice] = useState('');
   const [isBulkSaving, setIsBulkSaving] = useState(false);
   const [savingRowId, setSavingRowId] = useState<number | null>(null);
@@ -118,21 +166,16 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = ({
           (typeof raw?.current_page === 'number' ? raw : null) ||
           (typeof raw?.data?.current_page === 'number' ? raw.data : null);
 
-        const parsed = list.map((item: any) => ({
-          id: Number(item.id),
-          name: item.name || 'Unnamed Trim',
-          brand_id: Number(item.brand_id || item.brand?.id || 1),
-          model_id: Number(item.model_id || item.model?.id || 1),
-          brand: item.brand ? { id: item.brand.id, name: item.brand.name } : undefined,
-          model: item.model ? { id: item.model.id, name: item.model.name } : undefined,
-          price: Number(item.price || item.ex_showroom_price || 0),
-          ex_showroom_price: Number(item.ex_showroom_price || item.price || 0),
-          previous_price: item.previous_price ? Number(item.previous_price) : null,
-          fuel_type: item.fuel_type || 'Petrol',
-          status: item.status || 'Active',
-        }));
+        const parsed: VehicleVariant[] = list.map(parseVariantItem);
 
         setVariants(parsed);
+        setPriceRows((prev) => {
+          const next = { ...prev };
+          parsed.forEach((v: VehicleVariant) => {
+            next[v.id] = buildRowFromVariant(v);
+          });
+          return next;
+        });
 
         setPage(pageNumber);
 
@@ -207,23 +250,20 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = ({
             : Array.isArray(raw)
             ? raw
             : [];
-        const parsed = list.map((item: any) => ({
-          id: Number(item.id),
-          name: item.name || 'Unnamed Trim',
-          brand_id: Number(item.brand_id || item.brand?.id || 1),
-          model_id: Number(item.model_id || item.model?.id || 1),
-          brand: item.brand ? { id: item.brand.id, name: item.brand.name } : undefined,
-          model: item.model ? { id: item.model.id, name: item.model.name } : undefined,
-          price: Number(item.price || item.ex_showroom_price || 0),
-          ex_showroom_price: Number(item.ex_showroom_price || item.price || 0),
-          previous_price: item.previous_price ? Number(item.previous_price) : null,
-          fuel_type: item.fuel_type || 'Petrol',
-          status: item.status || 'Active',
-        }));
+        const parsed: VehicleVariant[] = list.map(parseVariantItem);
         setVariants((prev) => {
           const ids = new Set(prev.map((item) => item.id));
-          const newOnes = parsed.filter((item: any) => !ids.has(item.id));
+          const newOnes = parsed.filter((item) => !ids.has(item.id));
           return [...prev, ...newOnes];
+        });
+        setPriceRows((prev) => {
+          const next = { ...prev };
+          parsed.forEach((v: VehicleVariant) => {
+            if (!next[v.id]) {
+              next[v.id] = buildRowFromVariant(v);
+            }
+          });
+          return next;
         });
         const pagination = raw?.pagination || raw?.data?.pagination;
         if (pagination) {
@@ -285,103 +325,196 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = ({
     setBatchPrice('');
   };
 
-  // Inline Price change handler
-  const handleChangePrice = (id: number, val: string) => {
-    setRevisedPrices((prev) => ({ ...prev, [id]: val }));
+  // Inline breakdown field change handler
+  const handleChangeField = (id: number, field: PriceFieldKey, val: string) => {
+    const targetVariant = variants.find((v) => v.id === id);
+    setPriceRows((prev) => ({
+      ...prev,
+      [id]: {
+        ...(prev[id] || buildRowFromVariant(targetVariant)),
+        [field]: val,
+      },
+    }));
   };
 
-  // Single Save Price
+  const buildPayloadFromRow = (variantId: number, row: PriceBreakdownRow) => {
+    const csdPrice = toNumericAmount(row.csd_price);
+    return {
+      id: variantId,
+      revised_price: csdPrice,
+      gujarat_rto: toNumericAmount(row.gujarat_rto),
+      bh_rto: toNumericAmount(row.bh_rto),
+      crtm: toNumericAmount(row.crtm),
+      insurance: toNumericAmount(row.insurance),
+      accessories: toNumericAmount(row.accessories),
+      amc: toNumericAmount(row.amc),
+      ms_rewards: toNumericAmount(row.ms_rewards),
+      service_charge: toNumericAmount(row.service_charge),
+      model_difference: toNumericAmount(row.model_difference),
+      transportation: toNumericAmount(row.transportation),
+    };
+  };
+
+  const applyUpdatedVariantState = (
+    oldVariant: VehicleVariant,
+    payloadItem: ReturnType<typeof buildPayloadFromRow>,
+    backendItem?: any,
+  ): VehicleVariant => {
+    const oldCsd = Number(Number(oldVariant.ex_showroom_price || 0) > 0 ? oldVariant.ex_showroom_price : oldVariant.price || 0);
+    const nextCsd = payloadItem.revised_price;
+    const nextPrevPrice =
+      backendItem?.previous_price !== undefined
+        ? backendItem.previous_price
+        : oldCsd !== nextCsd && oldCsd > 0
+        ? oldCsd
+        : oldVariant.previous_price;
+
+    return {
+      ...oldVariant,
+      previous_price: nextPrevPrice,
+      price: nextCsd,
+      ex_showroom_price: nextCsd,
+      gujarat_rto: payloadItem.gujarat_rto,
+      bh_rto: payloadItem.bh_rto,
+      crtm: payloadItem.crtm,
+      insurance: payloadItem.insurance,
+      accessories: payloadItem.accessories,
+      amc: payloadItem.amc,
+      ms_rewards: payloadItem.ms_rewards,
+      service_charge: payloadItem.service_charge,
+      model_difference: payloadItem.model_difference,
+      transportation: payloadItem.transportation,
+      on_road_price: backendItem?.on_road_price ?? oldVariant.on_road_price,
+      calculated_on_road_price: backendItem?.calculated_on_road_price ?? oldVariant.calculated_on_road_price,
+    };
+  };
+
+  // Single Save Price (all 11 fields)
   const handleSaveSinglePrice = async (item: VehicleVariant) => {
-    const rawVal = revisedPrices[item.id];
-    const newPrice = parseFloat(rawVal.replace(/[^0-9.]/g, ''));
-    if (isNaN(newPrice) || newPrice <= 0) {
-      Alert.alert('Invalid Price', 'Please enter a valid price amount.');
+    const row = priceRows[item.id] || buildRowFromVariant(item);
+    if (row.csd_price !== '' && (isNaN(Number(row.csd_price)) || Number(row.csd_price) < 0)) {
+      Alert.alert('Invalid Price', 'Please enter a valid CSD price (0 or greater).');
       return;
     }
 
+    const payloadItem = buildPayloadFromRow(item.id, row);
+
     try {
       setSavingRowId(item.id);
-      await priceMasterApi.updateSingleVariantPrice(item.id, newPrice);
+      const res = await priceMasterApi.updateSingleVariantPrice(item.id, payloadItem, {
+        brand_id: item.brand_id || item.brand?.id,
+        model_id: item.model_id || item.model?.id,
+        name: item.name,
+        status: item.status || 'Active',
+      });
+      const backendUpdated = Array.isArray(res?.data) ? res.data[0] : res?.data;
       setVariants((prev) =>
         prev.map((v) =>
-          v.id === item.id
-            ? {
-                ...v,
-                previous_price: v.price,
-                price: newPrice,
-                ex_showroom_price: newPrice,
-              }
-            : v
-        )
+          v.id === item.id ? applyUpdatedVariantState(v, payloadItem, backendUpdated) : v,
+        ),
       );
-      // Clean up edited state for row
-      setRevisedPrices((prev) => {
-        const next = { ...prev };
-        delete next[item.id];
-        return next;
-      });
+      setPriceRows((prev) => ({
+        ...prev,
+        [item.id]: {
+          csd_price: String(payloadItem.revised_price),
+          gujarat_rto: String(payloadItem.gujarat_rto),
+          bh_rto: String(payloadItem.bh_rto),
+          crtm: String(payloadItem.crtm),
+          insurance: String(payloadItem.insurance),
+          accessories: String(payloadItem.accessories),
+          amc: String(payloadItem.amc),
+          ms_rewards: String(payloadItem.ms_rewards),
+          service_charge: String(payloadItem.service_charge),
+          model_difference: String(payloadItem.model_difference),
+          transportation: String(payloadItem.transportation),
+        },
+      }));
       triggerHaptic('notificationSuccess');
-      Alert.alert(
-        'Price Updated',
-        `Ex-showroom rate for "${item.name}" updated to ₹${newPrice.toLocaleString('en-IN')}.`
+      showSuccessToast(
+        'Pricing Saved',
+        `Pricing breakdown for "${item.name}" saved successfully.`,
       );
     } catch (err: any) {
       console.log('Error updating price:', err);
-      Alert.alert('Update Failed', err?.message || 'Unable to update price.');
+      Alert.alert('Update Failed', err?.response?.data?.message || err?.message || 'Unable to update price.');
     } finally {
       setSavingRowId(null);
     }
   };
 
-  // Bulk Save
+  // Bulk Save (selected field + any edited breakdown fields on selected rows)
   const handleSaveBulk = async () => {
+    const hasBatchVal = batchPrice.trim() !== '';
     const rawBatch = parseFloat(batchPrice.replace(/[^0-9.]/g, ''));
-    const itemsToUpdate: { id: number; revised_price: number }[] = [];
+    if (hasBatchVal && (isNaN(rawBatch) || rawBatch < 0)) {
+      Alert.alert('Invalid Amount', 'Please enter a valid non-negative bulk amount.');
+      return;
+    }
+
+    const workingRows = { ...priceRows };
+    const itemsToUpdate: ReturnType<typeof buildPayloadFromRow>[] = [];
 
     for (const id of selectedIds) {
-      const rowVal = parseFloat(
-        (revisedPrices[id] || '').replace(/[^0-9.]/g, '')
-      );
-      const chosenPrice =
-        !isNaN(rawBatch) && rawBatch > 0 ? rawBatch : rowVal;
-      if (!isNaN(chosenPrice) && chosenPrice > 0) {
-        itemsToUpdate.push({ id, revised_price: chosenPrice });
-      }
+      const v = variants.find((item) => item.id === id);
+      if (!v) continue;
+      const baseRow = workingRows[id] || buildRowFromVariant(v);
+      const updatedRow: PriceBreakdownRow = hasBatchVal
+        ? { ...baseRow, [bulkField]: String(rawBatch) }
+        : baseRow;
+      workingRows[id] = updatedRow;
+      itemsToUpdate.push(buildPayloadFromRow(id, updatedRow));
     }
 
     if (itemsToUpdate.length === 0) {
-      Alert.alert('No Price Entered', 'Please enter a valid batch rate or row prices.');
+      Alert.alert('No Selection', 'Please select at least one variant.');
       return;
     }
 
     try {
       setIsBulkSaving(true);
-      await priceMasterApi.bulkUpdatePrices(itemsToUpdate);
+      const res = await priceMasterApi.bulkUpdatePrices(itemsToUpdate);
+      const backendMap = new Map<number, any>();
+      if (Array.isArray(res?.data)) {
+        res.data.forEach((bItem: any) => backendMap.set(Number(bItem.id), bItem));
+      }
+      const payloadMap = new Map(itemsToUpdate.map((u) => [u.id, u]));
+
       setVariants((prev) =>
         prev.map((v) => {
-          const match = itemsToUpdate.find((u) => u.id === v.id);
-          if (match) {
-            return {
-              ...v,
-              previous_price: v.price,
-              price: match.revised_price,
-              ex_showroom_price: match.revised_price,
-            };
-          }
-          return v;
-        })
+          const payloadItem = payloadMap.get(v.id);
+          if (!payloadItem) return v;
+          return applyUpdatedVariantState(v, payloadItem, backendMap.get(v.id));
+        }),
       );
+      setPriceRows((prev) => {
+        const next = { ...prev };
+        itemsToUpdate.forEach((item) => {
+          next[item.id] = {
+            csd_price: String(item.revised_price),
+            gujarat_rto: String(item.gujarat_rto),
+            bh_rto: String(item.bh_rto),
+            crtm: String(item.crtm),
+            insurance: String(item.insurance),
+            accessories: String(item.accessories),
+            amc: String(item.amc),
+            ms_rewards: String(item.ms_rewards),
+            service_charge: String(item.service_charge),
+            model_difference: String(item.model_difference),
+            transportation: String(item.transportation),
+          };
+        });
+        return next;
+      });
       setSelectedIds([]);
       setBatchPrice('');
-      setRevisedPrices({});
       triggerHaptic('notificationSuccess');
-      Alert.alert(
+      showSuccessToast(
         'Bulk Revision Saved',
-        `Successfully updated ex-showroom rates for ${itemsToUpdate.length} vehicles.`
+        `Updated pricing breakdown for ${itemsToUpdate.length} variants.`,
       );
     } catch (err: any) {
       console.log('Error bulk updating:', err);
-      Alert.alert('Bulk Update Failed', err?.message || 'Unable to apply bulk revision.');
+      Alert.alert('Bulk Update Failed', err?.response?.data?.message || err?.message || 'Unable to apply bulk revision.');
     } finally {
       setIsBulkSaving(false);
     }
@@ -395,21 +528,35 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = ({
     setSelectedModelId('All');
   };
 
-  // Export CSV
+  // Export CSV (all 11 fields + On Road)
   const handleExportCSV = async () => {
     triggerHaptic('impactLight');
-    const rows = filteredVariants.map((v) => [
-      v.id,
-      v.name,
-      v.brand?.name || brands.find((b) => b.id === v.brand_id)?.name || 'Unknown',
-      v.model?.name || models.find((m) => m.id === v.model_id)?.name || 'Unknown',
-      v.fuel_type || 'N/A',
-      v.price ?? v.ex_showroom_price ?? 0,
-      v.status || 'Active',
-    ]);
+    const rows = filteredVariants.map((v) => {
+      const r = priceRows[v.id] || buildRowFromVariant(v);
+      const onRoad = PRICE_FIELDS.reduce((sum, f) => sum + toNumericAmount(r[f.key]), 0);
+      return [
+        v.id,
+        v.name,
+        v.brand?.name || brands.find((b) => b.id === v.brand_id)?.name || 'Unknown',
+        v.model?.name || models.find((m) => m.id === v.model_id)?.name || 'Unknown',
+        v.fuel_type || 'N/A',
+        ...PRICE_FIELDS.map((f) => toNumericAmount(r[f.key])),
+        onRoad,
+        v.status || 'Active',
+      ];
+    });
     await exportCsvToFile({
       filename: 'price_master',
-      headers: ['Variant ID', 'Trim Name', 'Brand', 'Model', 'Fuel Type', 'Ex-Showroom Price', 'Status'],
+      headers: [
+        'Variant ID',
+        'Trim Name',
+        'Brand',
+        'Model',
+        'Fuel Type',
+        ...PRICE_FIELDS.map((f) => f.label),
+        'On Road',
+        'Status',
+      ],
       rows,
     });
   };
@@ -430,14 +577,10 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = ({
           <PriceCard
             item={item}
             isSelected={selectedIds.includes(item.id)}
-            revisedPrice={
-              revisedPrices[item.id] !== undefined
-                ? revisedPrices[item.id]
-                : String(item.price || item.ex_showroom_price || '')
-            }
+            rowValues={priceRows[item.id] || buildRowFromVariant(item)}
             isSaving={savingRowId === item.id}
             onToggleSelect={handleToggleSelect}
-            onChangePrice={handleChangePrice}
+            onChangeField={handleChangeField}
             onSavePrice={handleSaveSinglePrice}
           />
         )}
@@ -711,8 +854,10 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = ({
       {/* 3. Bulk Action Floating Bar */}
       <BulkPriceBar
         selectedCount={selectedIds.length}
+        bulkField={bulkField}
         batchPrice={batchPrice}
         isSubmitting={isBulkSaving}
+        onChangeBulkField={setBulkField}
         onChangeBatchPrice={setBatchPrice}
         onSaveBulk={handleSaveBulk}
         onDeselectAll={handleDeselectAll}

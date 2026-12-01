@@ -515,11 +515,7 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
       await followUpService.create(payload);
       Alert.alert(
         'Follow-Up Recorded!',
-        payload.is_discount_requested
-          ? `Follow-up logged and discount approval request (₹${payload.discount_amount?.toLocaleString(
-              'en-IN',
-            )}) dispatched to Sales Manager & Admin!`
-          : `Call interaction with ${payload.customer_name} logged successfully.`,
+        `Call interaction with ${payload.customer_name} logged successfully.`,
       );
       loadFollowUps();
     } catch (err: any) {

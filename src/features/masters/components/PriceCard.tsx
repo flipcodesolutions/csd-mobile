@@ -1,41 +1,77 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Check, CheckSquare, Fuel, Square } from 'lucide-react-native';
+import {
+  Check,
+  CheckSquare,
+  ChevronDown,
+  ChevronUp,
+  Fuel,
+  Square,
+} from 'lucide-react-native';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
-import { VehicleVariant } from '../types';
+import {
+  PRICE_FIELDS,
+  PriceBreakdownRow,
+  PriceFieldKey,
+  VehicleVariant,
+} from '../types';
 import { formatINR } from './VariantCard';
 
 interface PriceCardProps {
   item: VehicleVariant;
   isSelected: boolean;
-  revisedPrice: string;
+  rowValues: PriceBreakdownRow;
   isSaving: boolean;
   onToggleSelect: (id: number) => void;
-  onChangePrice: (id: number, val: string) => void;
+  onChangeField: (id: number, field: PriceFieldKey, val: string) => void;
   onSavePrice: (variant: VehicleVariant) => void;
 }
+
+const getStoredVal = (v: VehicleVariant, key: PriceFieldKey): number => {
+  if (key === 'csd_price') {
+    const ex = Number(v.ex_showroom_price || 0);
+    return ex > 0 ? ex : Number(v.price || 0);
+  }
+  return Number((v as any)[key] ?? 0);
+};
+
+const toNum = (val?: string): number => {
+  const cleaned = String(val || '').replace(/[^0-9.]/g, '');
+  const n = parseFloat(cleaned);
+  return isNaN(n) || n < 0 ? 0 : n;
+};
 
 export const PriceCard: React.FC<PriceCardProps> = ({
   item,
   isSelected,
-  revisedPrice,
+  rowValues,
   isSaving,
   onToggleSelect,
-  onChangePrice,
+  onChangeField,
   onSavePrice,
 }) => {
   const { colors, isDark } = useTheme();
+  const [expanded, setExpanded] = useState(false);
 
-  const originalPrice = Number(item.price || item.ex_showroom_price || 0);
-  const currentVal = parseFloat(revisedPrice.replace(/[^0-9.]/g, '')) || 0;
-  const isChanged = currentVal > 0 && currentVal !== originalPrice;
+  const originalCsd = getStoredVal(item, 'csd_price');
+
+  const isChanged = useMemo(
+    () => PRICE_FIELDS.some((f) => toNum(rowValues[f.key]) !== getStoredVal(item, f.key)),
+    [rowValues, item],
+  );
+
+  const liveOnRoad = useMemo(
+    () => PRICE_FIELDS.reduce((sum, f) => sum + toNum(rowValues[f.key]), 0),
+    [rowValues],
+  );
 
   const brandName = item.brand?.name || 'Generic OEM';
   const modelName = item.model?.name || 'Model';
@@ -66,7 +102,7 @@ export const PriceCard: React.FC<PriceCardProps> = ({
         },
       ]}
     >
-      {/* Header Row: Checkbox + Trim Name + Brand/Model Pill */}
+      {/* Header Row: Checkbox + Trim Name + Brand/Model Pill + Expand Toggle */}
       <View style={styles.topRow}>
         <TouchableOpacity
           style={styles.checkTouch}
@@ -125,9 +161,33 @@ export const PriceCard: React.FC<PriceCardProps> = ({
             {brandName} • {modelName}
           </Text>
         </View>
+
+        <TouchableOpacity
+          style={[
+            styles.expandBtn,
+            {
+              backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+              borderColor: isDark ? '#334155' : '#CBD5E1',
+            },
+          ]}
+          onPress={() => {
+            triggerHaptic('selection');
+            setExpanded((prev) => !prev);
+          }}
+          activeOpacity={0.75}
+        >
+          <Text style={[styles.expandBtnText, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+            {expanded ? 'Hide' : '11 Fields'}
+          </Text>
+          {expanded ? (
+            <ChevronUp size={13} color={isDark ? '#E2E8F0' : '#334155'} />
+          ) : (
+            <ChevronDown size={13} color={isDark ? '#E2E8F0' : '#334155'} />
+          )}
+        </TouchableOpacity>
       </View>
 
-      {/* Inline Price Adjuster Row */}
+      {/* Inline CSD Price Adjuster */}
       <View style={styles.priceRow}>
         <View style={styles.prevPriceBlock}>
           <Text
@@ -136,7 +196,7 @@ export const PriceCard: React.FC<PriceCardProps> = ({
               { color: isDark ? '#64748B' : '#94A3B8' },
             ]}
           >
-            CURRENT
+            CURRENT CSD
           </Text>
           <Text
             style={[
@@ -144,7 +204,7 @@ export const PriceCard: React.FC<PriceCardProps> = ({
               { color: isDark ? '#CBD5E1' : '#475569' },
             ]}
           >
-            {formatINR(originalPrice)}
+            {formatINR(originalCsd)}
           </Text>
         </View>
 
@@ -168,9 +228,9 @@ export const PriceCard: React.FC<PriceCardProps> = ({
                 styles.rateInput,
                 { color: isDark ? '#F8FAFC' : '#0F172A' },
               ]}
-              value={revisedPrice}
-              onChangeText={(val) => onChangePrice(item.id, val)}
-              placeholder={String(originalPrice)}
+              value={rowValues.csd_price}
+              onChangeText={(val) => onChangeField(item.id, 'csd_price', val)}
+              placeholder={String(originalCsd)}
               placeholderTextColor={colors.textMuted}
               keyboardType="numeric"
             />
@@ -187,11 +247,104 @@ export const PriceCard: React.FC<PriceCardProps> = ({
               activeOpacity={0.8}
               hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             >
-              <Check size={14} color="#FFFFFF" strokeWidth={3} />
+              {isSaving ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Check size={14} color="#FFFFFF" strokeWidth={3} />
+              )}
             </TouchableOpacity>
           )}
         </View>
       </View>
+
+      {/* Expandable 11-Field Breakdown Editor */}
+      {expanded && (
+        <View
+          style={[
+            styles.breakdownBox,
+            {
+              borderTopColor: isDark ? '#1E293B' : '#E2E8F0',
+              backgroundColor: isDark ? '#0B111E' : '#F8FAFC',
+            },
+          ]}
+        >
+          <View style={styles.breakdownGrid}>
+            {PRICE_FIELDS.map((field) => {
+              const fieldChanged = toNum(rowValues[field.key]) !== getStoredVal(item, field.key);
+              return (
+                <View key={field.key} style={styles.breakdownCol}>
+                  <Text
+                    style={[
+                      styles.breakdownLabel,
+                      { color: isDark ? '#94A3B8' : '#475569' },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {field.label}
+                  </Text>
+                  <View
+                    style={[
+                      styles.breakdownInputWrap,
+                      {
+                        backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
+                        borderColor: fieldChanged
+                          ? '#EAB308'
+                          : isDark
+                          ? '#334155'
+                          : '#CBD5E1',
+                      },
+                    ]}
+                  >
+                    <Text style={styles.currencyPrefixSmall}>₹</Text>
+                    <TextInput
+                      style={[
+                        styles.breakdownInput,
+                        { color: isDark ? '#F8FAFC' : '#0F172A' },
+                      ]}
+                      value={rowValues[field.key]}
+                      onChangeText={(val) => onChangeField(item.id, field.key, val)}
+                      placeholder="0"
+                      placeholderTextColor={colors.textMuted}
+                      keyboardType="numeric"
+                    />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+
+          <View style={styles.breakdownFooter}>
+            <View>
+              <Text style={[styles.onRoadLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                CALCULATED ON ROAD
+              </Text>
+              <Text style={styles.onRoadTotal}>{formatINR(liveOnRoad)}</Text>
+            </View>
+            <TouchableOpacity
+              style={[
+                styles.saveRowBtn,
+                { backgroundColor: isChanged ? '#EAB308' : colors.primary },
+                isSaving && { opacity: 0.7 },
+              ]}
+              onPress={() => {
+                triggerHaptic('notificationSuccess');
+                onSavePrice(item);
+              }}
+              disabled={isSaving}
+              activeOpacity={0.8}
+            >
+              {isSaving ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Check size={13} color="#FFFFFF" strokeWidth={2.8} />
+                  <Text style={styles.saveRowBtnText}>Save Row</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </View>
   );
 };
@@ -250,6 +403,19 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
+  expandBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  expandBtnText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
   priceRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -307,5 +473,79 @@ const styles = StyleSheet.create({
     backgroundColor: '#EAB308',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  breakdownBox: {
+    marginTop: 10,
+    paddingTop: 10,
+    paddingHorizontal: 8,
+    paddingBottom: 10,
+    borderTopWidth: 1,
+    borderRadius: 8,
+    gap: 10,
+  },
+  breakdownGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  breakdownCol: {
+    width: '48%',
+    gap: 3,
+  },
+  breakdownLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  breakdownInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 32,
+    borderRadius: 6,
+    borderWidth: 1,
+    paddingHorizontal: 7,
+    gap: 2,
+  },
+  currencyPrefixSmall: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#16A34A',
+  },
+  breakdownInput: {
+    flex: 1,
+    fontSize: 11.5,
+    fontWeight: '700',
+    height: '100%',
+    padding: 0,
+  },
+  breakdownFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(148, 163, 184, 0.25)',
+  },
+  onRoadLabel: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  onRoadTotal: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#16A34A',
+  },
+  saveRowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 7,
+  },
+  saveRowBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '800',
   },
 });

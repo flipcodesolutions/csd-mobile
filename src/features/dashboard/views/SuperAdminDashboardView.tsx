@@ -72,10 +72,16 @@ export interface PipelineStage {
 
 export interface PendingApproval {
   id: number | string;
+  deal_id?: number | string;
+  deal_number?: string;
   customer_name: string;
   vehicle_model: string;
-  request_type: 'DISCOUNT' | 'SOURCING';
+  request_type: 'DISCOUNT' | 'SOURCING' | string;
+  cash_discount?: number;
+  accessories_discount?: number;
+  other_discount?: number;
   discount_amount: number;
+  total_amount?: number;
   proposed_price?: number;
   reason: string;
   requested_by: string;
@@ -385,6 +391,8 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
           setApprovals(
             apData.map((item: any) => ({
               id: item.id,
+              deal_id: item.deal_id,
+              deal_number: item.deal_number || item.deal?.deal_number,
               customer_name:
                 item.customer_name ||
                 item.name ||
@@ -402,16 +410,25 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
                 item.badge ||
                 'DISCOUNT'
               ).toUpperCase(),
+              cash_discount: Number(item.cash_discount || 0),
+              accessories_discount: Number(item.accessories_discount || 0),
+              other_discount: Number(item.other_discount || 0),
               discount_amount: Number(
-                item.discount_amount || item.demanded_discount || 0,
+                item.requested_discount ??
+                  item.discount_amount ??
+                  item.demanded_discount ??
+                  0,
               ),
+              total_amount:
+                item.total_amount != null ? Number(item.total_amount) : undefined,
               reason: item.reason || item.notes || 'Approval requested',
               requested_by:
                 item.requested_by_name ||
                 item.requested_by ||
                 item.user?.name ||
                 'Sales Executive',
-              proposed_price: item.proposed_price,
+              proposed_price:
+                item.proposed_price != null ? Number(item.proposed_price) : undefined,
             })),
           );
         }
@@ -442,12 +459,15 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
     setApprovals(prev => prev.filter(a => a.id !== id));
 
     try {
-      await api.post(`/discount-approvals/${id}/action`, { action });
+      const res = await api.post(`/discount-approvals/${id}/action`, { action });
+      const msg =
+        res?.data?.message ||
+        (action === 'approve'
+          ? `Request for ${target?.customer_name || 'customer'} approved — Deal marked Deal Won.`
+          : `Request for ${target?.customer_name || 'customer'} rejected — original price applies.`);
       showSuccessToast(
         action === 'approve' ? 'Approval Approved' : 'Approval Rejected',
-        `Request for ${target?.customer_name || 'customer'} has been ${
-          action === 'approve' ? 'approved' : 'rejected'
-        }.`,
+        msg,
       );
     } catch (err: any) {
       console.log(`Action ${action} error:`, err);
@@ -558,7 +578,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
             style={styles.kpiCardCol}
             onPress={() => {
               triggerHaptic('impactLight');
-              onNavigate('leads', { status: 'All' });
+              onNavigate('leads', { status: 'All', _ts: Date.now() });
             }}
             activeOpacity={0.85}
           >
@@ -592,7 +612,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
             style={styles.kpiCardCol}
             onPress={() => {
               triggerHaptic('impactLight');
-              onNavigate('leads', { status: 'New' });
+              onNavigate('leads', { status: 'New', _ts: Date.now() });
             }}
             activeOpacity={0.85}
           >
@@ -629,7 +649,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
             style={styles.kpiCardCol}
             onPress={() => {
               triggerHaptic('impactLight');
-              onNavigate('follow-ups');
+              onNavigate('leads', { status: 'Follow-up', _ts: Date.now() });
             }}
             activeOpacity={0.85}
           >
@@ -663,7 +683,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
             style={styles.kpiCardCol}
             onPress={() => {
               triggerHaptic('impactLight');
-              onNavigate('leads');
+              onNavigate('leads', { status: 'Quotation Sent', _ts: Date.now() });
             }}
             activeOpacity={0.85}
           >
@@ -698,7 +718,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
             style={styles.kpiCardCol}
             onPress={() => {
               triggerHaptic('impactLight');
-              onNavigate('deals');
+              onNavigate('leads', { status: 'Deal & Booking', _ts: Date.now() });
             }}
             activeOpacity={0.85}
           >
@@ -732,7 +752,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
             style={styles.kpiCardCol}
             onPress={() => {
               triggerHaptic('impactLight');
-              onNavigate('leads');
+              onNavigate('leads', { status: 'Lost', _ts: Date.now() });
             }}
             activeOpacity={0.85}
           >
@@ -853,18 +873,89 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
                   </View>
                   <View style={styles.discountBadge}>
                     <Text style={styles.discountBadgeText}>
-                      {item.request_type}
+                      {item.deal_number
+                        ? `DEAL ${item.deal_number}`
+                        : item.request_type}
                     </Text>
                   </View>
                 </View>
 
-                {/* Middle: Demanded Discount & Executive Reason */}
+                {/* Middle: 3-Discount Breakdown + Total Disc & Net Deal Price */}
+                {((item.cash_discount || 0) > 0 ||
+                  (item.accessories_discount || 0) > 0 ||
+                  (item.other_discount || 0) > 0) && (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      gap: 6,
+                      marginBottom: 6,
+                    }}
+                  >
+                    <View
+                      style={{
+                        flex: 1,
+                        backgroundColor: '#FFFBEB',
+                        borderRadius: 6,
+                        paddingVertical: 4,
+                        paddingHorizontal: 6,
+                      }}
+                    >
+                      <Text style={{ fontSize: 9.5, color: '#B45309', fontWeight: '600' }}>
+                        Cash Disc.
+                      </Text>
+                      <Text style={{ fontSize: 11.5, color: '#78350F', fontWeight: '800' }}>
+                        ₹{(item.cash_discount || 0).toLocaleString('en-IN')}
+                      </Text>
+                    </View>
+                    <View
+                      style={{
+                        flex: 1,
+                        backgroundColor: '#FFFBEB',
+                        borderRadius: 6,
+                        paddingVertical: 4,
+                        paddingHorizontal: 6,
+                      }}
+                    >
+                      <Text style={{ fontSize: 9.5, color: '#B45309', fontWeight: '600' }}>
+                        Accessories Disc.
+                      </Text>
+                      <Text style={{ fontSize: 11.5, color: '#78350F', fontWeight: '800' }}>
+                        ₹{(item.accessories_discount || 0).toLocaleString('en-IN')}
+                      </Text>
+                    </View>
+                    <View
+                      style={{
+                        flex: 1,
+                        backgroundColor: '#FFFBEB',
+                        borderRadius: 6,
+                        paddingVertical: 4,
+                        paddingHorizontal: 6,
+                      }}
+                    >
+                      <Text style={{ fontSize: 9.5, color: '#B45309', fontWeight: '600' }}>
+                        Other Disc.
+                      </Text>
+                      <Text style={{ fontSize: 11.5, color: '#78350F', fontWeight: '800' }}>
+                        ₹{(item.other_discount || 0).toLocaleString('en-IN')}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+
                 <Text style={styles.approvalDetails}>
-                  Demanded Disc:{' '}
+                  Total Disc:{' '}
                   <Text style={styles.approvalAmount}>
                     ₹{item.discount_amount.toLocaleString('en-IN')}
                   </Text>
-                  {' • "' + item.reason + '" '}
+                  {item.proposed_price != null && (
+                    <>
+                      {'  •  Net Deal: '}
+                      <Text style={{ fontWeight: '800', color: '#047857' }}>
+                        ₹{Number(item.proposed_price).toLocaleString('en-IN')}
+                      </Text>
+                    </>
+                  )}
+                  {'\n"' + item.reason + '" '}
                   <Text style={styles.approvalBy}>
                     {'(By: ' + item.requested_by + ')'}
                   </Text>

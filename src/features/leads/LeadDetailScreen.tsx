@@ -131,9 +131,6 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({ leadId, onBack
         next_follow_up_time: followUpData.next_follow_up_date ? followUpData.next_follow_up_time : null,
         status: followUpData.outcome || followUpData.status,
         lead_status_name: followUpData.status || null,
-        is_discount_requested: followUpData.is_discount_requested,
-        discount_amount: followUpData.discount_amount,
-        reason: followUpData.reason,
       };
 
       const res = await salesExecutiveApi.createFollowUp(targetLeadId, payload);
@@ -253,17 +250,10 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({ leadId, onBack
   };
 
   const handleConvertToDeal = async (dealData: any) => {
-    try {
-      await dealApi.create(dealData);
-      setShowDealModal(false);
-      Alert.alert('Deal Created!', 'Lead converted to deal dossier successfully.');
-      fetchDetails();
-    } catch (err: any) {
-      Alert.alert(
-        'Conversion Failed',
-        err?.response?.data?.message || err?.message || 'Failed to convert lead to deal.'
-      );
-    }
+    await dealApi.create(dealData);
+    setShowDealModal(false);
+    Alert.alert('Deal Created!', 'Lead converted to deal dossier successfully.');
+    fetchDetails();
   };
 
   useEffect(() => {
@@ -502,13 +492,24 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({ leadId, onBack
           crtm: String(selectedQuotationForPreview.crtm || ''),
           insurance: String(selectedQuotationForPreview.insurance_charges || ''),
           accessories: String(selectedQuotationForPreview.accessories_charges || ''),
-          warranty: String(
-            selectedQuotationForPreview.warranty ||
+          amc: String(
+            selectedQuotationForPreview.amc ||
+              selectedQuotationForPreview.warranty ||
               selectedQuotationForPreview.extended_warranty ||
               ''
           ),
-          diffAmtCash: String(selectedQuotationForPreview.diff_amt_cash || ''),
-          msReward: String(selectedQuotationForPreview.discount_amount || ''),
+          msReward: String(
+            selectedQuotationForPreview.ms_rewards ||
+              selectedQuotationForPreview.discount_amount ||
+              ''
+          ),
+          serviceCharge: String(selectedQuotationForPreview.service_charge || ''),
+          modelDifference: String(selectedQuotationForPreview.model_difference || ''),
+          transportation: String(
+            selectedQuotationForPreview.transportation ||
+              selectedQuotationForPreview.diff_amt_cash ||
+              ''
+          ),
         },
         grandTotal: Number(
           selectedQuotationForPreview.final_on_road_price ||

@@ -273,6 +273,29 @@ export const DealsScreen: React.FC = () => {
     }
   };
 
+  const handleSaveInlineDiscount = async (
+    deal: Deal,
+    payload: {
+      cash_discount: number;
+      accessories_discount: number;
+      other_discount: number;
+      discount_amount: number;
+    }
+  ) => {
+    try {
+      await dealService.update(deal.id, payload);
+      showSuccessToast('Discount Updated', `Discount breakdown updated for ${deal.deal_number || `DEAL-${deal.id}`}.`);
+      fetchStats();
+      fetchDeals(1, true);
+    } catch (err: any) {
+      showErrorToast(
+        'Update Failed',
+        err?.response?.data?.message || err?.message || 'Could not update discount.'
+      );
+      throw err;
+    }
+  };
+
   const selectedStageLabel =
     DEAL_STAGE_OPTIONS.find((s) => s.key === activeStage)?.label || 'All Stages';
   const selectedPaymentLabel =
@@ -539,7 +562,18 @@ export const DealsScreen: React.FC = () => {
             onCustomerPress={handleCustomerPress}
             onUpdateStage={(d) => setSelectedDealForStage(d)}
             onViewLedger={(d) => setSelectedDealForLedger(d)}
-            onAddInvoice={(d) => setSelectedDealForInvoice(d)}
+            onAddInvoice={(d) => {
+              const appStatus = String(d.discount_approval_status || '').toLowerCase();
+              if (appStatus === 'pending' || String(d.raw_status || '').toLowerCase() === 'discount_pending') {
+                showErrorToast(
+                  'Discount Pending',
+                  'Add Bill is disabled until Admin or Sales Manager approves or rejects the discount.'
+                );
+                return;
+              }
+              setSelectedDealForInvoice(d);
+            }}
+            onSaveDiscount={handleSaveInlineDiscount}
             onRefundCancel={(d) => setSelectedDealForRefundCancel(d)}
             onRestore={handleRestoreDeal}
             onDelete={handleDeleteDeal}

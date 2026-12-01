@@ -11,10 +11,81 @@ import {
   UpdateDealPayload,
 } from './types';
 
+export const normalizeDeal = (d: any): Deal => {
+  if (!d || typeof d !== 'object') return d;
+  const totalAmount = Number(d.total_amount ?? d.total ?? 0);
+  const cashDiscount = Number(d.cash_discount ?? 0);
+  const accessoriesDiscount = Number(d.accessories_discount ?? 0);
+  const otherDiscount = Number(d.other_discount ?? 0);
+  const breakdownSum = cashDiscount + accessoriesDiscount + otherDiscount;
+  const discountAmount =
+    breakdownSum > 0 ? breakdownSum : Number(d.discount_amount ?? 0);
+  const rawStatus = String(
+    d.deal_status || d.stage || d.delivery_stage || ''
+  ).toLowerCase();
+
+  let approvalStatus = String(d.discount_approval_status || '').toLowerCase();
+  if (!approvalStatus) {
+    if (d.latest_discount_approval?.status) {
+      approvalStatus = String(d.latest_discount_approval.status).toLowerCase();
+    } else if (rawStatus === 'discount_pending') {
+      approvalStatus = 'pending';
+    } else if (rawStatus === 'discount_rejected') {
+      approvalStatus = 'rejected';
+    } else if (discountAmount > 0) {
+      approvalStatus = 'approved';
+    } else {
+      approvalStatus = 'none';
+    }
+  }
+
+  const netAmount =
+    d.net_amount !== undefined &&
+    d.net_amount !== null &&
+    approvalStatus !== 'rejected'
+      ? Number(d.net_amount)
+      : Math.max(
+          0,
+          totalAmount - (approvalStatus === 'rejected' ? 0 : discountAmount)
+        );
+
+  const totalPaid = Number(d.total_paid ?? d.paid_amount ?? 0);
+  const balanceDue =
+    d.balance_due !== undefined &&
+    d.balance_due !== null &&
+    approvalStatus !== 'rejected'
+      ? Number(d.balance_due)
+      : Math.max(0, netAmount - totalPaid);
+
+  const normalizedStage =
+    rawStatus === 'discount_pending' || rawStatus === 'discount_rejected'
+      ? 'booking_confirmed'
+      : d.deal_status || d.stage || d.delivery_stage || 'booking_confirmed';
+
+  return {
+    ...d,
+    total_amount: totalAmount,
+    cash_discount: cashDiscount,
+    accessories_discount: accessoriesDiscount,
+    other_discount: otherDiscount,
+    discount_amount: discountAmount,
+    net_amount: netAmount,
+    total_paid: totalPaid,
+    balance_due: balanceDue,
+    deal_status: normalizedStage,
+    delivery_stage: normalizedStage,
+    discount_approval_status: approvalStatus,
+    raw_status: d.deal_status,
+  };
+};
+
 export interface ConvertLeadDealPayload {
   lead_id: number;
   total_amount: number;
   discount_amount?: number;
+  cash_discount?: number;
+  accessories_discount?: number;
+  other_discount?: number;
   color?: string;
   vin_chassis_number?: string;
   expected_delivery_date?: string;
@@ -87,7 +158,17 @@ export const dealApi = {
       if (params?.trash) cleanParams.trash = 1;
 
       const response = await api.get('/deals', { params: cleanParams });
-      return response.data;
+      const resData = response.data;
+      if (resData?.data && Array.isArray(resData.data)) {
+        return { ...resData, data: resData.data.map(normalizeDeal) };
+      }
+      if (resData?.data?.data && Array.isArray(resData.data.data)) {
+        return {
+          ...resData,
+          data: { ...resData.data, data: resData.data.data.map(normalizeDeal) },
+        };
+      }
+      return resData;
     } catch (error: any) {
       console.log('dealApi.getAll error:', error);
       throw error;
@@ -96,7 +177,11 @@ export const dealApi = {
 
   getById: async (id: number): Promise<{ status: boolean; data: Deal }> => {
     const response = await api.get(`/deals/${id}`);
-    return response.data;
+    const resData = response.data;
+    if (resData?.data) {
+      return { ...resData, data: normalizeDeal(resData.data) };
+    }
+    return resData;
   },
 
   create: async (data: ConvertLeadDealPayload) => {
@@ -111,7 +196,11 @@ export const dealApi = {
 
   update: async (id: number, data: UpdateDealPayload): Promise<{ status: boolean; data: Deal; message?: string }> => {
     const response = await api.put(`/deals/${id}`, data);
-    return response.data;
+    const resData = response.data;
+    if (resData?.data) {
+      return { ...resData, data: normalizeDeal(resData.data) };
+    }
+    return resData;
   },
 
   delete: async (id: number): Promise<{ status: boolean; message?: string }> => {

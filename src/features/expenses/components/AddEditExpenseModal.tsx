@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -37,7 +38,7 @@ import {
   ExpenseRecord,
   UpdateExpensePayload,
 } from '../types';
-import { DEFAULT_FALLBACK_CATEGORIES, expenseService } from '../expenseService';
+import { expenseService } from '../expenseService';
 
 interface AddEditExpenseModalProps {
   visible: boolean;
@@ -107,16 +108,15 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
   const [categorySearch, setCategorySearch] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [categoryList, setCategoryList] = useState<ExpenseCategory[]>(
-    categories.length > 0 ? categories : DEFAULT_FALLBACK_CATEGORIES
+    categories.length > 0 ? categories : []
   );
   const [loadingCategories, setLoadingCategories] = useState(false);
 
   // Sync with prop updates
   useEffect(() => {
-    if (categories && categories.length > 0) {
-      setCategoryList(categories);
-    }
+    setCategoryList(categories || []);
   }, [categories]);
 
   // Fetch fresh dynamic categories from backend API whenever modal opens
@@ -126,22 +126,35 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
       expenseService
         .getCategories()
         .then((fresh) => {
-          if (fresh && fresh.length > 0) {
-            setCategoryList(fresh);
-            if (!editingItem && !selectedCatId) {
-              setSelectedCatId(fresh[0].id);
-              setTitle(fresh[0].name || fresh[0].title || '');
+          const nextList = Array.isArray(fresh) ? fresh : [];
+          setCategoryList(nextList);
+          if (!editingItem) {
+            if (nextList.length > 0) {
+              setSelectedCatId((prevId) => {
+                const stillValid = prevId && nextList.some((c) => c.id === prevId);
+                if (stillValid) return prevId;
+                setTitle(nextList[0].name || nextList[0].title || '');
+                return nextList[0].id;
+              });
+            } else {
+              setSelectedCatId(null);
+              setTitle('');
             }
           }
         })
         .catch((err) => {
           console.warn('Failed to load dynamic categories in modal:', err);
+          setCategoryList([]);
+          if (!editingItem) {
+            setSelectedCatId(null);
+            setTitle('');
+          }
         })
         .finally(() => {
           setLoadingCategories(false);
         });
     }
-  }, [visible]);
+  }, [visible, editingItem?.id]);
 
   // Convert "DD/MM/YYYY" to "YYYY-MM-DD"
   const toIsoDate = (dStr: string): string => {
@@ -187,8 +200,8 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
         setExpenseDate(toDisplayDate(editingItem.date || editingItem.expense_date));
       } else {
         const activeList = categoryList.length > 0 ? categoryList : categories;
-        const defaultCat = activeList.length > 0 ? activeList[0] : DEFAULT_FALLBACK_CATEGORIES[0];
-        setSelectedCatId(defaultCat ? defaultCat.id : 1);
+        const defaultCat = activeList.length > 0 ? activeList[0] : null;
+        setSelectedCatId(defaultCat ? defaultCat.id : null);
         setTitle(defaultCat ? (defaultCat.name || defaultCat.title || '') : '');
         setAmount('');
         setInvoiceNo('');
@@ -199,33 +212,53 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
         setRemark('');
         setExpenseDate(toDisplayDate(null));
       }
+      setFormError(null);
       setIsSubmitting(false);
     }
-  }, [visible, editingItem?.id, loggedInUserName, categoryList.length]);
+  }, [visible, editingItem?.id, loggedInUserName]);
+
+  const showValidationError = (msg: string) => {
+    setFormError(msg);
+    showWarningToast('Required Field', msg);
+    Alert.alert('Required Field', msg);
+  };
 
   const handleSave = async () => {
+    setFormError(null);
     if (!title.trim()) {
-      showWarningToast('Required Field', 'Please select an Expense Title from master list.');
+      showValidationError('Please select an Expense Title from master list.');
       return;
     }
-    if (!amount.trim() || Number(amount) <= 0) {
-      showWarningToast('Required Field', 'Please enter a valid expense amount.');
+    const parsedAmount = parseFloat(amount);
+    if (!amount.trim() || isNaN(parsedAmount) || parsedAmount <= 0) {
+      showValidationError('Please enter a valid expense amount.');
       return;
     }
     if (!invoiceNo.trim()) {
-      showWarningToast('Required Field', 'Please enter the invoice or bill number.');
+      showValidationError('Please enter the invoice or bill number.');
       return;
     }
     if (!partyName.trim()) {
-      showWarningToast('Required Field', 'Please enter the party or vendor name.');
+      showValidationError('Please enter the party or vendor name.');
       return;
     }
     if (paymentType === 'Online' && !referenceNo.trim()) {
-      showWarningToast('Required Field', 'Reference No (UTR / Txn ID) is required for Online payment.');
+      showValidationError('Reference No (UTR / Txn ID) is required for Online payment.');
       return;
     }
 
-    const catId = selectedCatId || (categories.length > 0 ? categories[0].id : 1);
+    const matchedCat =
+      categoryList.find((c) => c.id === selectedCatId) ||
+      categoryList.find(
+        (c) =>
+          (c.name || '').toLowerCase() === title.trim().toLowerCase() ||
+          (c.title || '').toLowerCase() === title.trim().toLowerCase()
+      );
+    const catId = matchedCat?.id ?? selectedCatId;
+    if (!catId) {
+      showValidationError('Please select a valid Expense Title from Expense Master.');
+      return;
+    }
     const isoDate = toIsoDate(expenseDate);
 
     // Matches exact description structure from web ERP: "Party Name - Remark / Invoice"
@@ -238,7 +271,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
       category_id: Number(catId),
       title: title.trim(),
       description: descriptionText,
-      amount: parseFloat(amount),
+      amount: parsedAmount,
       payment_method: paymentType === 'Offline' ? 'Cash' : 'Bank Transfer',
       reference_no: paymentType === 'Online' ? referenceNo.trim() : (invoiceNo.trim() || undefined),
       status: 'Paid',
@@ -255,10 +288,13 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
     } catch (err: any) {
       console.error('Submit Expense Error:', err);
       const errMsg =
-        err.response?.data?.message ||
-        (err.response?.data?.errors ? Object.values(err.response.data.errors).flat().join(', ') : null) ||
+        err?.response?.data?.message ||
+        (err?.response?.data?.errors ? Object.values(err.response.data.errors).flat().join(', ') : null) ||
+        err?.message ||
         'Failed to save expense record.';
+      setFormError(errMsg);
       showErrorToast(errMsg);
+      Alert.alert('Save Failed', errMsg);
     } finally {
       setIsSubmitting(false);
     }
@@ -342,6 +378,28 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
+            {formError && (
+              <View
+                style={{
+                  backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2',
+                  borderColor: '#EF4444',
+                  borderWidth: 1,
+                  borderRadius: 10,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                }}
+              >
+                <Text
+                  style={{
+                    color: isDark ? '#FCA5A5' : '#B91C1C',
+                    fontSize: 12.5,
+                    fontWeight: '600',
+                  }}
+                >
+                  {formError}
+                </Text>
+              </View>
+            )}
             {/* Row 1: Expense Title & Amount */}
             <View style={styles.fieldRow}>
               {/* Expense Title (Category Master Dropdown) */}
@@ -905,9 +963,11 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                   </Text>
                 </View>
               ) : filteredCategories.length === 0 ? (
-                <View style={{ paddingVertical: 24, alignItems: 'center' }}>
-                  <Text style={{ fontSize: 13, color: isDark ? '#94A3B8' : '#64748B' }}>
-                    No matching categories found
+                <View style={{ paddingVertical: 24, paddingHorizontal: 18, alignItems: 'center' }}>
+                  <Text style={{ fontSize: 13, color: isDark ? '#94A3B8' : '#64748B', textAlign: 'center' }}>
+                    {categoryList.length === 0
+                      ? 'No expense categories found. Please add categories in Expense Master first.'
+                      : 'No matching categories found'}
                   </Text>
                 </View>
               ) : (

@@ -46,11 +46,11 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
   };
 
   const formatRowVal = (val: number | string | undefined | null) => {
-    if (val === undefined || val === null || val === '') return '-';
+    if (val === undefined || val === null || val === '') return '0';
     const str = String(val).trim();
-    if (str === '-') return '-';
+    if (str === '-' || str === 'N.A') return '0';
     const num = parseFloat(str.replace(/[^0-9.-]+/g, ''));
-    if (isNaN(num)) return str;
+    if (isNaN(num) || num <= 0) return '0';
     return num.toLocaleString('en-IN');
   };
 
@@ -162,10 +162,10 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
                 </View>
               </View>
 
-              {/* Row 3: GJ RTO */}
+              {/* Row 3: GUJARAT RTO */}
               <View style={styles.tableRow}>
                 <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>GJ RTO</Text>
+                  <Text style={styles.rowLabel}>GUJARAT RTO</Text>
                 </View>
                 <View style={[styles.cell, styles.colRight]}>
                   <Text style={styles.rowValue}>{formatRowVal(b.gjRto)}</Text>
@@ -175,7 +175,7 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
               {/* Row 4: BH RTO */}
               <View style={styles.tableRow}>
                 <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>BH RTO * APPOROX</Text>
+                  <Text style={styles.rowLabel}>BH RTO</Text>
                 </View>
                 <View style={[styles.cell, styles.colRight]}>
                   <Text style={styles.rowValue}>{formatRowVal(b.bhRto)}</Text>
@@ -212,40 +212,60 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
                 </View>
               </View>
 
-              {/* Row 8: Warranty */}
+              {/* Row 8: AMC */}
               <View style={styles.tableRow}>
                 <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>WARRANTY</Text>
+                  <Text style={styles.rowLabel}>AMC</Text>
                 </View>
                 <View style={[styles.cell, styles.colRight]}>
-                  <Text style={styles.rowValue}>{formatRowVal(b.warranty)}</Text>
+                  <Text style={styles.rowValue}>{formatRowVal(b.amc)}</Text>
                 </View>
               </View>
 
-              {/* Row 9: M.S Reward / Discount */}
+              {/* Row 9: MS Rewards */}
               <View style={styles.tableRow}>
                 <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>M.S REWORD</Text>
+                  <Text style={styles.rowLabel}>MS REWARDS</Text>
                 </View>
                 <View style={[styles.cell, styles.colRight]}>
                   <Text style={styles.rowValue}>{formatRowVal(b.msReward)}</Text>
                 </View>
               </View>
 
-              {/* Row 10: Difference Amt Cash */}
+              {/* Row 10: Service Charge */}
               <View style={styles.tableRow}>
                 <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>DIFFERENCE AMT CASH</Text>
+                  <Text style={styles.rowLabel}>SERVICE CHARGE</Text>
                 </View>
                 <View style={[styles.cell, styles.colRight]}>
-                  <Text style={styles.rowValue}>{formatRowVal(b.diffAmtCash)}</Text>
+                  <Text style={styles.rowValue}>{formatRowVal(b.serviceCharge)}</Text>
                 </View>
               </View>
 
-              {/* Row 11: Estimated Total Price */}
+              {/* Row 11: Model Difference */}
+              <View style={styles.tableRow}>
+                <View style={[styles.cell, styles.colLeft]}>
+                  <Text style={styles.rowLabel}>MODEL DIFFERENCE</Text>
+                </View>
+                <View style={[styles.cell, styles.colRight]}>
+                  <Text style={styles.rowValue}>{formatRowVal(b.modelDifference)}</Text>
+                </View>
+              </View>
+
+              {/* Row 12: Transportation */}
+              <View style={styles.tableRow}>
+                <View style={[styles.cell, styles.colLeft]}>
+                  <Text style={styles.rowLabel}>TRANSPORTATION</Text>
+                </View>
+                <View style={[styles.cell, styles.colRight]}>
+                  <Text style={styles.rowValue}>{formatRowVal(b.transportation)}</Text>
+                </View>
+              </View>
+
+              {/* Row 13: ON ROAD */}
               <View style={[styles.tableRow, styles.grandTotalRow]}>
                 <View style={[styles.cell, styles.colLeft, styles.grandTotalCell]}>
-                  <Text style={styles.grandTotalLabel}>ESTIMATED ON-ROAD PRICE</Text>
+                  <Text style={styles.grandTotalLabel}>ON ROAD</Text>
                 </View>
                 <View style={[styles.cell, styles.colRight, styles.grandTotalCell]}>
                   <Text style={styles.grandTotalValue}>{formatInr(data.grandTotal)}</Text>

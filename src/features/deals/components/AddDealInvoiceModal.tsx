@@ -142,33 +142,22 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
       const randUtr = `UTR${Math.floor(100000000 + Math.random() * 900000000)}`;
       setTransactionRef(randUtr);
 
-      const net = Number(deal.net_amount || deal.total_amount || 0);
-      const paid = Number(deal.paid_amount || deal.total_paid || 0);
-      const due = Number(
-        deal.balance_due !== undefined
-          ? deal.balance_due
-          : deal.balance_amount !== undefined
-          ? deal.balance_amount
-          : Math.max(0, net - paid)
-      );
-
-      const defaultAmount = due > 0 ? String(due) : '50000';
-      setAmountPaid(defaultAmount);
+      setAmountPaid('');
 
       const vehicleName = deal.model_variant || deal.model_name || 'Vehicle';
       setRemarks(
         `Part Payment payment for Deal ${deal.deal_number || deal.id} - Customer: ${deal.customer_name}`
       );
 
-      // Default item
+      // Default item (amount starts blank until user enters Amount Paid)
       setInvoiceItems([
         {
           description: `Part Payment for ${vehicleName} (${deal.deal_number || `DEAL-${deal.id}`})`,
           hsn_code: '998313',
           hsn: '998313',
           quantity: 1,
-          rate: Number(defaultAmount),
-          amount: Number(defaultAmount),
+          rate: 0,
+          amount: 0,
         },
       ]);
     }

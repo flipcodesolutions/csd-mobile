@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   ActivityIndicator,
   Alert,
@@ -250,12 +251,25 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
   const [activeQuickViewLead, setActiveQuickViewLead] =
     useState<CustomerLead | null>(null);
 
+  const hasMountedRef = useRef(false);
+
   // Initial Data Fetch
   useEffect(() => {
     loadAllData();
   }, []);
 
-  // Handle status filter passed via navigation params (e.g. from Dashboard "NEW LEADS" card)
+  // Refresh leads when screen regains focus (e.g., after assignments or updates)
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasMountedRef.current) {
+        hasMountedRef.current = true;
+        return;
+      }
+      fetchLeads(1, false);
+    }, [isTrashView]),
+  );
+
+  // Handle status filter passed via navigation params (e.g. from Dashboard KPI cards)
   useEffect(() => {
     if (route?.params?.status) {
       const target = route.params.status;
@@ -270,9 +284,17 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
         ].includes(target)
       ) {
         setSelectedStatusTab(target as StatusTabKey);
+        setStageFilter(target);
+        if (target === 'All') {
+          setSegmentFilter('All');
+          setPriorityFilter('All');
+          setBrandFilter('All');
+          setUserFilter(null);
+          setSearch('');
+        }
       }
     }
-  }, [route?.params?.status]);
+  }, [route?.params?.status, route?.params?._ts]);
 
   const loadAllData = async () => {
     try {
@@ -350,21 +372,22 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
         variantApi.getAll(),
         leadSourceApi.getAll(),
         leadStatusApi.getAll(),
-        userApi.getAll(),
+        userApi.getAll({ all: 1, per_page: 200 }),
       ]);
 
-      if (bRes.status === 'fulfilled')
-        setBrands(bRes.value?.data || bRes.value || []);
-      if (mRes.status === 'fulfilled')
-        setModels(mRes.value?.data || mRes.value || []);
-      if (vRes.status === 'fulfilled')
-        setVariants(vRes.value?.data || vRes.value || []);
-      if (sRes.status === 'fulfilled')
-        setSources(sRes.value?.data || sRes.value || []);
-      if (stRes.status === 'fulfilled')
-        setStatuses(stRes.value?.data || stRes.value || []);
-      if (uRes.status === 'fulfilled')
-        setUsersList(uRes.value?.data || uRes.value || []);
+      const extractList = (val: any): any[] => {
+        if (Array.isArray(val)) return val;
+        if (Array.isArray(val?.data)) return val.data;
+        if (Array.isArray(val?.data?.data)) return val.data.data;
+        return [];
+      };
+
+      if (bRes.status === 'fulfilled') setBrands(extractList(bRes.value));
+      if (mRes.status === 'fulfilled') setModels(extractList(mRes.value));
+      if (vRes.status === 'fulfilled') setVariants(extractList(vRes.value));
+      if (sRes.status === 'fulfilled') setSources(extractList(sRes.value));
+      if (stRes.status === 'fulfilled') setStatuses(extractList(stRes.value));
+      if (uRes.status === 'fulfilled') setUsersList(extractList(uRes.value));
     } catch (err) {
       console.log('Error fetching masters:', err);
     }
@@ -485,7 +508,11 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
       }
 
       // 6. User filter
-      if (userFilter !== null && item.assigned_to !== userFilter) {
+      if (
+        userFilter !== null &&
+        Number(item.assigned_to) !== Number(userFilter) &&
+        Number((item as any).assigned_user?.id) !== Number(userFilter)
+      ) {
         return false;
       }
 
@@ -737,8 +764,15 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
     if (!bulkSelectedUser || selectedIds.length === 0) return;
     try {
       setIsBulkExecuting(true);
-      await leadApi.bulkAssign(selectedIds, bulkSelectedUser);
-      const assignedUserObj = usersList.find(u => u.id === bulkSelectedUser);
+      const assignedUserObj = usersList.find(
+        u => Number(u.id) === Number(bulkSelectedUser),
+      );
+      await leadApi.bulkAssign(
+        selectedIds,
+        bulkSelectedUser,
+        undefined,
+        assignedUserObj?.name,
+      );
       setLeads(prev =>
         prev.map(l =>
           selectedIds.includes(l.id)
@@ -746,15 +780,26 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
                 ...l,
                 assigned_to: bulkSelectedUser,
                 assigned_user_name: assignedUserObj?.name,
+                assigned_user: assignedUserObj
+                  ? { id: assignedUserObj.id, name: assignedUserObj.name }
+                  : (l as any).assigned_user,
+                assigned_to_display: assignedUserObj?.name,
               }
             : l,
         ),
       );
       setSelectedIds([]);
       setBulkAssignModal(false);
-      Alert.alert('Success', 'Leads assigned successfully.');
+      Alert.alert(
+        'Success',
+        `Leads assigned to ${assignedUserObj?.name || 'selected user'} successfully.`,
+      );
+      fetchLeads(1, false);
     } catch (err: any) {
-      Alert.alert('Bulk Error', err?.message || 'Failed to bulk assign leads.');
+      Alert.alert(
+        'Bulk Error',
+        err?.response?.data?.message || err?.message || 'Failed to bulk assign leads.',
+      );
     } finally {
       setIsBulkExecuting(false);
     }
@@ -1609,7 +1654,9 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
 
             <ScrollView style={styles.bulkUserList}>
               {usersList.map(u => {
-                const isSelected = bulkSelectedUser === u.id;
+                const isSelected =
+                  bulkSelectedUser !== null &&
+                  Number(bulkSelectedUser) === Number(u.id);
                 return (
                   <TouchableOpacity
                     key={u.id}
@@ -1649,7 +1696,7 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
                         },
                       ]}
                     >
-                      {u.role_name || 'Executive'}
+                      {u.role_name || (u as any).role || 'Executive'}
                     </Text>
                   </TouchableOpacity>
                 );

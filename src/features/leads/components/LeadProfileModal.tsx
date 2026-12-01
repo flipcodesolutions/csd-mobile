@@ -258,7 +258,11 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
     (targetLead as any).vehicle_segment_display === '2W'
       ? '2W'
       : '4W';
-  const assignedRep = targetLead.assigned_user_name || 'Unassigned';
+  const assignedRep =
+    (targetLead as any).assigned_to_display ||
+    (targetLead as any).assigned_user?.name ||
+    targetLead.assigned_user_name ||
+    'Unassigned';
   const budgetText =
     targetLead.budget && targetLead.budget !== 'CSD Entitlement'
       ? typeof targetLead.budget === 'number'

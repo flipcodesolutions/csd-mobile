@@ -89,11 +89,10 @@ export const ExpenseDetailsScreen: React.FC<ExpenseDetailsScreenProps> = ({
   const loadCategories = useCallback(async () => {
     try {
       const res = await expenseService.getCategories();
-      if (res && res.length > 0) {
-        setCategories(res);
-      }
+      setCategories(Array.isArray(res) ? res : []);
     } catch (e) {
       console.warn('Error fetching categories in ExpenseDetailsScreen:', e);
+      setCategories([]);
     }
   }, []);
 
@@ -192,7 +191,7 @@ export const ExpenseDetailsScreen: React.FC<ExpenseDetailsScreenProps> = ({
       await expenseService.createExpense(payload as CreateExpensePayload);
     }
     // Refresh list from page 1
-    fetchExpenses(1, false);
+    await fetchExpenses(1, false);
   };
 
   // Hard Delete confirmation
@@ -306,7 +305,7 @@ export const ExpenseDetailsScreen: React.FC<ExpenseDetailsScreenProps> = ({
                 : isDark
                 ? '#CBD5E1'
                 : '#334155'
-            }
+            } 
           />
           {activeFiltersCount > 0 && (
             <View style={styles.filterBadge}>

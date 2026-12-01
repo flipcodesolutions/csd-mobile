@@ -340,33 +340,43 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
       getVal(['accessories', 'accessory']) ||
       String((q as any).accessories_charges || (q as any).accessories || '');
 
-    const warrantyVal =
-      getVal(['warranty', 'extended']) ||
+    const amcVal =
+      getVal(['amc', 'warranty', 'extended']) ||
       String(
-        (q as any).warranty ||
+        (q as any).amc ||
+          (q as any).warranty ||
           (q as any).extended_warranty ||
           (q as any).warranty_tenure ||
           '',
       );
 
-    const diffAmtCashVal =
+    const msRewardVal =
+      getVal(['ms rewards', 'reword', 'reward', 'm.s']) ||
+      String(
+        (q as any).ms_rewards ||
+          (q as any).ms_reward ||
+          (q as any).ms_reword ||
+          (q as any).discount_amount ||
+          (q as any).discount ||
+          '',
+      );
+
+    const serviceChargeVal =
+      getVal(['service charge']) ||
+      String((q as any).service_charge || '');
+
+    const modelDifferenceVal =
+      getVal(['model difference']) ||
+      String((q as any).model_difference || '');
+
+    const transportationVal =
       getVal([
+        'transportation',
         'difference',
         'cash adjustment',
         'diff_amt_cash',
         'diff',
-        'cash',
-      ]) || String((q as any).diff_amt_cash || '');
-
-    const msRewardVal =
-      getVal(['reword', 'reward', 'discount', 'm.s']) ||
-      String(
-        (q as any).discount_amount ||
-          (q as any).ms_reward ||
-          (q as any).ms_reword ||
-          (q as any).discount ||
-          '',
-      );
+      ]) || String((q as any).transportation || (q as any).diff_amt_cash || '');
 
     return {
       leadId: q.lead_id || null,
@@ -395,9 +405,11 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
         crtm: crtmVal,
         insurance: insuranceVal,
         accessories: accessoriesVal,
-        warranty: warrantyVal,
-        diffAmtCash: diffAmtCashVal,
+        amc: amcVal,
         msReward: msRewardVal,
+        serviceCharge: serviceChargeVal,
+        modelDifference: modelDifferenceVal,
+        transportation: transportationVal,
       },
       grandTotal: Number(
         q.final_on_road_price ||

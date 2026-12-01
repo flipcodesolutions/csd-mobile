@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -33,6 +36,15 @@ interface DealCardProps {
   onRefundCancel?: (deal: Deal) => void;
   onRestore?: (deal: Deal) => void;
   onDelete?: (deal: Deal) => void;
+  onSaveDiscount?: (
+    deal: Deal,
+    payload: {
+      cash_discount: number;
+      accessories_discount: number;
+      other_discount: number;
+      discount_amount: number;
+    }
+  ) => Promise<void>;
 }
 
 export const DealCard: React.FC<DealCardProps> = ({
@@ -45,13 +57,36 @@ export const DealCard: React.FC<DealCardProps> = ({
   onRefundCancel,
   onRestore,
   onDelete,
+  onSaveDiscount,
 }) => {
   const { colors, isDark } = useTheme();
+  const [editingDiscount, setEditingDiscount] = useState(false);
+  const [savingDiscount, setSavingDiscount] = useState(false);
+  const [cashDisc, setCashDisc] = useState(String(Number(deal.cash_discount || 0)));
+  const [accDisc, setAccDisc] = useState(String(Number(deal.accessories_discount || 0)));
+  const [otherDisc, setOtherDisc] = useState(String(Number(deal.other_discount || 0)));
 
   const formatInr = (val?: number | string) => {
     const num = Number(val || 0);
     return '₹' + num.toLocaleString('en-IN');
   };
+
+  const rawStageStr = String(deal.raw_status || deal.delivery_stage || deal.deal_status || '').toLowerCase();
+  const discountApprovalStatus = (() => {
+    if (deal.discount_approval_status) return String(deal.discount_approval_status).toLowerCase();
+    if (rawStageStr === 'discount_pending') return 'pending';
+    if (rawStageStr === 'discount_rejected') return 'rejected';
+    if (Number(deal.discount_amount || 0) > 0) return 'approved';
+    return 'none';
+  })();
+  const isDiscountPending = discountApprovalStatus === 'pending';
+  const isDiscountApproved = discountApprovalStatus === 'approved';
+  const isDiscountRejected = discountApprovalStatus === 'rejected';
+
+  const cashAmt = Number(deal.cash_discount || 0);
+  const accAmt = Number(deal.accessories_discount || 0);
+  const otherAmt = Number(deal.other_discount || 0);
+  const hasBreakdown = cashAmt > 0 || accAmt > 0 || otherAmt > 0;
 
   const netAmount = Number(deal.net_amount || deal.total_amount || 0);
   const paidAmount = Number(deal.paid_amount || deal.total_paid || 0);
@@ -81,9 +116,12 @@ export const DealCard: React.FC<DealCardProps> = ({
         .toUpperCase()
     : 'DL';
 
-  // Delivery Stage Badge Styling (5 Stages)
+  // Delivery Stage Badge Styling (5 Stages, separated from discount approval)
   const getStageBadge = (stage?: string) => {
     const s = (stage || deal.deal_status || 'booking_confirmed').toLowerCase().replace(/_/g, ' ');
+    if (s.includes('discount pending') || s.includes('discount rejected')) {
+      return { bg: '#DBEAFE', text: '#1D4ED8', label: 'Booking Confirmed' };
+    }
     if (s.includes('deliver')) {
       return { bg: '#DCFCE7', text: '#15803D', label: 'Delivered' };
     }
@@ -279,14 +317,17 @@ export const DealCard: React.FC<DealCardProps> = ({
         ]}
       >
         <View style={styles.financialTopRow}>
-          <View>
+          <View style={{ flex: 1, paddingRight: 8 }}>
             <Text style={styles.finLabel}>Deal Value</Text>
             <Text style={[styles.finValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
               {formatInr(netAmount)}
             </Text>
-            {Number(deal.discount_amount || 0) > 0 && (
+            {Number(deal.discount_amount || 0) > 0 && !isDiscountRejected && (
               <Text style={styles.discText}>
                 Incl. {formatInr(deal.discount_amount)} disc.
+                {hasBreakdown
+                  ? ` (C: ${formatInr(cashAmt)} • A: ${formatInr(accAmt)} • O: ${formatInr(otherAmt)})`
+                  : ''}
               </Text>
             )}
           </View>
@@ -309,6 +350,197 @@ export const DealCard: React.FC<DealCardProps> = ({
             </View>
             <Text style={styles.percentText}>{percentPaid}%</Text>
           </View>
+        </View>
+
+        {/* Discount Approval Status Strip (aligned with csd-front 90640f4) */}
+        <View
+          style={{
+            marginTop: 8,
+            marginBottom: 4,
+            paddingTop: 6,
+            borderTopWidth: 1,
+            borderTopColor: isDark ? '#1E293B' : '#E2E8F0',
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {isDiscountPending ? (
+                <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
+                  <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#B45309' }}>
+                    ⏳ Discount Pending Approval
+                  </Text>
+                </View>
+              ) : isDiscountApproved ? (
+                <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
+                  <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#15803D' }}>
+                    ✓ Discount Approved
+                  </Text>
+                </View>
+              ) : isDiscountRejected ? (
+                <View style={{ backgroundColor: '#FEE2E2', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
+                  <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#B91C1C' }}>
+                    ✕ Discount Rejected (Original Price)
+                  </Text>
+                </View>
+              ) : (
+                <View style={{ backgroundColor: isDark ? '#1E293B' : '#E2E8F0', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
+                  <Text style={{ fontSize: 10.5, fontWeight: '600', color: isDark ? '#94A3B8' : '#475569' }}>
+                    No Discount
+                  </Text>
+                </View>
+              )}
+
+              {isDiscountPending && (
+                <Text style={{ fontSize: 10, fontWeight: '600', color: '#D97706' }}>
+                  Add Bill locked
+                </Text>
+              )}
+            </View>
+
+            {isDiscountPending && !isTrashView && !isCancelled && onSaveDiscount && (
+              <TouchableOpacity
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setCashDisc(String(Number(deal.cash_discount || 0)));
+                  setAccDisc(String(Number(deal.accessories_discount || 0)));
+                  setOtherDisc(String(Number(deal.other_discount || 0)));
+                  setEditingDiscount((prev) => !prev);
+                }}
+                style={{
+                  paddingHorizontal: 8,
+                  paddingVertical: 3,
+                  borderRadius: 6,
+                  backgroundColor: isDark ? '#1E293B' : '#EFF6FF',
+                  borderWidth: 1,
+                  borderColor: isDark ? '#334155' : '#BFDBFE',
+                }}
+              >
+                <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#2563EB' }}>
+                  {editingDiscount ? 'Close Edit' : 'Edit Discount'}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {editingDiscount && isDiscountPending && onSaveDiscount && (
+            <View
+              style={{
+                marginTop: 8,
+                padding: 8,
+                borderRadius: 8,
+                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                borderWidth: 1,
+                borderColor: isDark ? '#334155' : '#CBD5E1',
+              }}
+            >
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#64748B', marginBottom: 3 }}>
+                    CASH (₹)
+                  </Text>
+                  <TextInput
+                    style={{
+                      borderWidth: 1,
+                      borderColor: isDark ? '#475569' : '#CBD5E1',
+                      borderRadius: 6,
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      fontSize: 12,
+                      color: isDark ? '#FFFFFF' : '#0F172A',
+                    }}
+                    value={cashDisc}
+                    onChangeText={(t) => setCashDisc(t.replace(/\D/g, ''))}
+                    keyboardType="numeric"
+                    placeholder="0"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#64748B', marginBottom: 3 }}>
+                    ACC. (₹)
+                  </Text>
+                  <TextInput
+                    style={{
+                      borderWidth: 1,
+                      borderColor: isDark ? '#475569' : '#CBD5E1',
+                      borderRadius: 6,
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      fontSize: 12,
+                      color: isDark ? '#FFFFFF' : '#0F172A',
+                    }}
+                    value={accDisc}
+                    onChangeText={(t) => setAccDisc(t.replace(/\D/g, ''))}
+                    keyboardType="numeric"
+                    placeholder="0"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#64748B', marginBottom: 3 }}>
+                    OTHER (₹)
+                  </Text>
+                  <TextInput
+                    style={{
+                      borderWidth: 1,
+                      borderColor: isDark ? '#475569' : '#CBD5E1',
+                      borderRadius: 6,
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      fontSize: 12,
+                      color: isDark ? '#FFFFFF' : '#0F172A',
+                    }}
+                    value={otherDisc}
+                    onChangeText={(t) => setOtherDisc(t.replace(/\D/g, ''))}
+                    keyboardType="numeric"
+                    placeholder="0"
+                  />
+                </View>
+              </View>
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+                <TouchableOpacity
+                  onPress={() => setEditingDiscount(false)}
+                  style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6, backgroundColor: isDark ? '#334155' : '#E2E8F0' }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '600', color: isDark ? '#E2E8F0' : '#334155' }}>
+                    Cancel
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  disabled={savingDiscount}
+                  onPress={async () => {
+                    const c = Math.max(0, Number(cashDisc || 0));
+                    const a = Math.max(0, Number(accDisc || 0));
+                    const o = Math.max(0, Number(otherDisc || 0));
+                    const sum = c + a + o;
+                    if (sum > Number(deal.total_amount || 0)) {
+                      Alert.alert('Invalid Discount', 'Total discount cannot exceed Deal Total Amount.');
+                      return;
+                    }
+                    try {
+                      setSavingDiscount(true);
+                      await onSaveDiscount(deal, {
+                        cash_discount: c,
+                        accessories_discount: a,
+                        other_discount: o,
+                        discount_amount: sum,
+                      });
+                      setEditingDiscount(false);
+                    } finally {
+                      setSavingDiscount(false);
+                    }
+                  }}
+                  style={{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 6, backgroundColor: '#2563EB' }}
+                >
+                  {savingDiscount ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#FFFFFF' }}>
+                      Save Discount
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
         </View>
 
         {/* Progress Bar */}
@@ -366,7 +598,7 @@ export const DealCard: React.FC<DealCardProps> = ({
             >
               <Pencil size={11} color="#1E3A8A" />
               <Text style={[styles.actionBtnText, { color: '#1E3A8A' }]} numberOfLines={1}>
-                Update Stage
+                Update Deal
               </Text>
             </TouchableOpacity>
 
@@ -381,8 +613,8 @@ export const DealCard: React.FC<DealCardProps> = ({
               </Text>
             </TouchableOpacity>
 
-            {/* Task 1 Requirement: Hide Add Bill button when payment is fully paid */}
-            {!isFullyPaid && balanceDue > 0 && (
+            {/* Hide Add Bill button when payment is fully paid OR discount approval is still pending */}
+            {!isFullyPaid && balanceDue > 0 && !isDiscountPending && (
               <TouchableOpacity
                 style={[styles.actionBtn, styles.addBillBtn]}
                 onPress={() => onAddInvoice(deal)}

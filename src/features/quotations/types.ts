@@ -52,10 +52,14 @@ export interface QuotationPriceBreakdown {
   crtm: string;
   insurance: string;
   accessories: string;
-  warranty: string;
-  diffAmtCash: string;
+  amc: string;
   msReward: string;
+  serviceCharge: string;
+  modelDifference: string;
+  transportation: string;
   msReword?: string;
+  warranty?: string;
+  diffAmtCash?: string;
 }
 
 export interface QuotationFormData {

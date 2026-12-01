@@ -8,7 +8,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -23,7 +22,6 @@ import {
   Phone,
   Sparkles,
   Store,
-  Tag,
   User,
   X,
 } from 'lucide-react-native';
@@ -67,9 +65,6 @@ interface FollowUpModalProps {
       next_follow_up_date: string;
       next_follow_up_time: string;
       notes: string;
-      is_discount_requested: boolean;
-      discount_amount: number | null;
-      reason: string;
       customer_name?: string;
       phone?: string;
       status?: string;
@@ -122,11 +117,6 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
   const [timePickerTarget, setTimePickerTarget] = useState<'interaction' | 'nextAction' | null>(null);
   const [datePickerTarget, setDatePickerTarget] = useState<'interaction' | 'nextAction' | null>(null);
 
-  // Discount Request
-  const [isDiscountRequested, setIsDiscountRequested] = useState(false);
-  const [discountAmount, setDiscountAmount] = useState('');
-  const [discountReason, setDiscountReason] = useState('');
-
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -147,9 +137,6 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
       setInteractionType('Phone Call');
       setOutcome('Interested / Call Back');
       setNotes('');
-      setIsDiscountRequested(false);
-      setDiscountAmount('');
-      setDiscountReason('');
     }
   }, [visible, lead]);
 
@@ -167,13 +154,6 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
       Alert.alert('Required Field', 'Please enter call notes & conversation summary.');
       return;
     }
-    if (isDiscountRequested && !discountAmount.trim()) {
-      Alert.alert(
-        'Required Field',
-        'Please enter the requested discount amount in ₹.'
-      );
-      return;
-    }
 
     try {
       setIsSubmitting(true);
@@ -187,11 +167,6 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
         next_follow_up_date: nextActionDate,
         next_follow_up_time: nextActionTime,
         notes: notes.trim(),
-        is_discount_requested: isDiscountRequested,
-        discount_amount: isDiscountRequested
-          ? parseFloat(discountAmount.replace(/,/g, '')) || null
-          : null,
-        reason: discountReason.trim(),
         customer_name: customerName,
         phone,
       });
@@ -610,118 +585,6 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
                 placeholderTextColor={colors.textMuted}
               />
             </View>
-
-            {/* Discount Request Switch Card - only visible when Price Negotiation / Discussion is selected */}
-            {(outcome === 'Price Negotiation' ||
-              outcome === 'Negotiation / Price Discussion' ||
-              outcome.toLowerCase().includes('price') ||
-              outcome.toLowerCase().includes('negotiat')) && (
-              <View
-                style={[
-                  styles.discountBox,
-                  {
-                    backgroundColor: isDiscountRequested
-                      ? isDark
-                        ? 'rgba(234, 179, 8, 0.12)'
-                        : '#FEFCE8'
-                      : isDark
-                      ? '#101726'
-                      : '#F8FAFC',
-                    borderColor: isDiscountRequested
-                      ? isDark
-                        ? '#EAB308'
-                        : '#FDE047'
-                      : isDark
-                      ? '#1E293B'
-                      : '#E2E8F0',
-                  },
-                ]}
-              >
-                <View style={styles.discountSwitchRow}>
-                  <View style={{ flex: 1, paddingRight: 10 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Tag
-                        size={15}
-                        color={isDiscountRequested ? '#EAB308' : colors.textSecondary}
-                        strokeWidth={2}
-                      />
-                      <Text
-                        style={[
-                          styles.discountTitle,
-                          {
-                            color: isDiscountRequested
-                              ? isDark
-                                ? '#FDE047'
-                                : '#854D0E'
-                              : colors.textPrimary,
-                          },
-                        ]}
-                      >
-                        Customer Demanded Discount?
-                      </Text>
-                    </View>
-                    <Text style={[styles.discountSub, { color: colors.textSecondary }]}>
-                      Sends approval notification to Sales Manager & Admin
-                    </Text>
-                  </View>
-                  <Switch
-                    value={isDiscountRequested}
-                    onValueChange={(val) => {
-                      triggerHaptic('selection');
-                      setIsDiscountRequested(val);
-                    }}
-                    trackColor={{ false: '#71717A', true: colors.primary }}
-                    thumbColor="#FFFFFF"
-                  />
-                </View>
-
-                {/* Conditional Discount Fields */}
-                {isDiscountRequested && (
-                  <View style={styles.discountFields}>
-                    <View style={styles.fieldGroup}>
-                      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                        REQUESTED DISCOUNT AMOUNT (₹) <Text style={styles.reqStar}>*</Text>
-                      </Text>
-                      <StartAlignedInput
-                        style={[
-                          styles.input,
-                          {
-                            backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                            borderColor: isDark ? '#1E293B' : '#CBD5E1',
-                            color: colors.textPrimary,
-                          },
-                        ]}
-                        value={discountAmount}
-                        onChangeText={setDiscountAmount}
-                        placeholder="e.g. 15000"
-                        placeholderTextColor={colors.textMuted}
-                        keyboardType="numeric"
-                      />
-                    </View>
-
-                    <View style={styles.fieldGroup}>
-                      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                        DISCOUNT REASON / JUSTIFICATION
-                      </Text>
-                      <StartAlignedInput
-                        style={[
-                          styles.input,
-                          {
-                            backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                            borderColor: isDark ? '#1E293B' : '#CBD5E1',
-                            color: colors.textPrimary,
-                          },
-                        ]}
-                        value={discountReason}
-                        onChangeText={setDiscountReason}
-                        placeholder="e.g. Closing today if ₹15k dealer discount given"
-                        placeholderTextColor={colors.textMuted}
-                      />
-                    </View>
-                  </View>
-                )}
-              </View>
-            )}
           </ScrollView>
 
           {/* Footer */}
