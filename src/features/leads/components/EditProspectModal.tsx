@@ -20,6 +20,7 @@ import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { StartAlignedInput } from '../../../shared';
 import { leadApi } from '../leadService';
+import { modelApi, variantApi } from '../../masters/masterService';
 import { DatePickerModal } from './DatePickerModal';
 import { DuplicateLeadInfo, DuplicateLeadModal } from './DuplicateLeadModal';
 import {
@@ -111,13 +112,82 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [duplicateLeadInfo, setDuplicateLeadInfo] = useState<DuplicateLeadInfo | null>(null);
   const [confirmedDuplicatePhone, setConfirmedDuplicatePhone] = useState('');
+  const [dynamicModels, setDynamicModels] = useState<ModelItem[]>([]);
+  const [dynamicVariants, setDynamicVariants] = useState<VariantItem[]>([]);
+  const [isLoadingVariants, setIsLoadingVariants] = useState(false);
+
+  // Merge preloaded props with dynamically fetched models/variants
+  const mergedModels = React.useMemo(() => {
+    const map = new Map<number, ModelItem>();
+    [...models, ...dynamicModels].forEach((m) => {
+      if (m && m.id != null) map.set(Number(m.id), m);
+    });
+    return Array.from(map.values());
+  }, [models, dynamicModels]);
+
+  const mergedVariants = React.useMemo(() => {
+    const map = new Map<number, VariantItem>();
+    [...variants, ...dynamicVariants].forEach((v) => {
+      if (v && v.id != null) map.set(Number(v.id), v);
+    });
+    return Array.from(map.values());
+  }, [variants, dynamicVariants]);
+
+  // Fetch brand models on demand if missing from props
+  useEffect(() => {
+    if (!visible || !brandId) return;
+    const hasLocal = models.some((m) => Number(m.brand_id) === Number(brandId));
+    if (hasLocal) return;
+    let active = true;
+    modelApi
+      .getAll({ brand_id: brandId, all: 1, per_page: 200 })
+      .then((res: any) => {
+        if (!active) return;
+        const list = Array.isArray(res) ? res : res?.data || res?.data?.data || [];
+        if (Array.isArray(list) && list.length > 0) {
+          setDynamicModels(list);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [visible, brandId, models]);
+
+  // Fetch model variants on demand whenever model changes or variants prop is empty
+  useEffect(() => {
+    if (!visible) return;
+    if (!modelId && variants.length > 0) return;
+    let active = true;
+    setIsLoadingVariants(true);
+    variantApi
+      .getAll(
+        modelId
+          ? { model_id: modelId, all: 1, per_page: 200 }
+          : { all: 1, per_page: 500 },
+      )
+      .then((res: any) => {
+        if (!active) return;
+        const list = Array.isArray(res) ? res : res?.data || res?.data?.data || [];
+        if (Array.isArray(list) && list.length > 0) {
+          setDynamicVariants(list);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setIsLoadingVariants(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [visible, modelId, variants.length]);
 
   // Filter models and variants dynamically
-  const filteredModels = models.filter((m) =>
-    brandId ? m.brand_id === brandId : true
+  const filteredModels = mergedModels.filter((m) =>
+    brandId ? Number(m.brand_id) === Number(brandId) : true
   );
-  const filteredVariants = variants.filter((v) =>
-    modelId ? v.model_id === modelId : true
+  const filteredVariants = mergedVariants.filter((v) =>
+    modelId ? Number(v.model_id) === Number(modelId) : true
   );
   useEffect(() => {
     if (lead) {
@@ -194,9 +264,9 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
   const executeSubmit = async () => {
     try {
       setIsSubmitting(true);
-      const selectedBrand = brands.find((b) => b.id === brandId);
-      const selectedModel = models.find((m) => m.id === modelId);
-      const selectedVariant = variants.find((v) => v.id === variantId);
+      const selectedBrand = brands.find((b) => Number(b.id) === Number(brandId));
+      const selectedModel = mergedModels.find((m) => Number(m.id) === Number(modelId));
+      const selectedVariant = mergedVariants.find((v) => Number(v.id) === Number(variantId));
 
       const matchedStatus = statuses.find(
         (s) => s.name?.toLowerCase() === statusName.toLowerCase()
@@ -743,7 +813,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                   contentContainerStyle={styles.chipsScroll}
                 >
                   {brands.map((b) => {
-                    const isSel = brandId === b.id;
+                    const isSel = Number(brandId) === Number(b.id);
                     return (
                       <TouchableOpacity
                         key={b.id}
@@ -801,7 +871,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                     contentContainerStyle={styles.chipsScroll}
                   >
                     {filteredModels.map((m) => {
-                      const isSel = modelId === m.id;
+                      const isSel = Number(modelId) === Number(m.id);
                       return (
                         <TouchableOpacity
                           key={m.id}
@@ -848,60 +918,73 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
               )}
 
               {/* Variant Selection Chips */}
-              {filteredVariants.length > 0 && (
+              {(filteredVariants.length > 0 || modelId !== null || isLoadingVariants) && (
                 <View style={styles.fieldGroup}>
                   <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
                     VARIANT
                   </Text>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.chipsScroll}
-                  >
-                    {filteredVariants.map((v) => {
-                      const isSel = variantId === v.id;
-                      return (
-                        <TouchableOpacity
-                          key={v.id}
-                          style={[
-                            styles.chipBtn,
-                            {
-                              backgroundColor: isSel
-                                ? colors.primary
-                                : isDark
-                                  ? '#131B2E'
-                                  : '#F1F5F9',
-                              borderColor: isSel
-                                ? colors.primaryDark
-                                : isDark
-                                  ? '#1E293B'
-                                  : '#CBD5E1',
-                            },
-                          ]}
-                          onPress={() => {
-                            setVariantId(v.id);
-                            const vPrice = v.price || (v as any).on_road_price || '';
-                            setVariantPrice(vPrice ? String(vPrice) : '');
-                          }}
-                        >
-                          <Text
+                  {isLoadingVariants && filteredVariants.length === 0 ? (
+                    <View style={{ paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <ActivityIndicator size="small" color={colors.primary} />
+                      <Text style={{ fontSize: 12, color: colors.textSecondary }}>
+                        Loading variants...
+                      </Text>
+                    </View>
+                  ) : filteredVariants.length === 0 ? (
+                    <Text style={{ fontSize: 12, color: colors.textMuted, paddingVertical: 4 }}>
+                      No variants available for selected model.
+                    </Text>
+                  ) : (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.chipsScroll}
+                    >
+                      {filteredVariants.map((v) => {
+                        const isSel = Number(variantId) === Number(v.id);
+                        return (
+                          <TouchableOpacity
+                            key={v.id}
                             style={[
-                              styles.chipText,
+                              styles.chipBtn,
                               {
-                                color: isSel
-                                  ? '#FFFFFF'
+                                backgroundColor: isSel
+                                  ? colors.primary
                                   : isDark
-                                    ? '#94A3B8'
-                                    : '#475569',
+                                    ? '#131B2E'
+                                    : '#F1F5F9',
+                                borderColor: isSel
+                                  ? colors.primaryDark
+                                  : isDark
+                                    ? '#1E293B'
+                                    : '#CBD5E1',
                               },
                             ]}
+                            onPress={() => {
+                              setVariantId(v.id);
+                              const vPrice = v.price || (v as any).on_road_price || '';
+                              setVariantPrice(vPrice ? String(vPrice) : '');
+                            }}
                           >
-                            {v.name}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
+                            <Text
+                              style={[
+                                styles.chipText,
+                                {
+                                  color: isSel
+                                    ? '#FFFFFF'
+                                    : isDark
+                                      ? '#94A3B8'
+                                      : '#475569',
+                                },
+                              ]}
+                            >
+                              {v.name}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  )}
                 </View>
               )}
 

@@ -22,6 +22,7 @@ export interface BrandFilterParams {
   per_page?: number;
   search?: string;
   vehicle_type?: string;
+  all?: boolean | number;
 }
 
 export interface ModelFilterParams {
@@ -30,6 +31,7 @@ export interface ModelFilterParams {
   search?: string;
   vehicle_segment?: string;
   brand_id?: number | string;
+  all?: boolean | number;
 }
 
 export interface VariantFilterParams {
@@ -38,6 +40,7 @@ export interface VariantFilterParams {
   search?: string;
   brand_id?: number | string;
   model_id?: number | string;
+  all?: boolean | number;
 }
 
 export interface ExpenseCategoryFilterParams {
@@ -80,6 +83,7 @@ export const brandApi = {
     if (params?.per_page) cleanParams.per_page = params.per_page;
     if (params?.search && params.search.trim()) cleanParams.search = params.search.trim();
     if (params?.vehicle_type && params.vehicle_type !== 'All') cleanParams.vehicle_type = params.vehicle_type;
+    if (params?.all) cleanParams.all = 1;
 
     const response = await api.get('/brands', { params: cleanParams });
     return response.data;
@@ -172,6 +176,7 @@ export const modelApi = {
     if (params?.search && params.search.trim()) cleanParams.search = params.search.trim();
     if (params?.vehicle_segment && params.vehicle_segment !== 'All') cleanParams.vehicle_segment = params.vehicle_segment;
     if (params?.brand_id) cleanParams.brand_id = params.brand_id;
+    if (params?.all) cleanParams.all = 1;
 
     const response = await api.get('/models', { params: cleanParams });
     return response.data;
@@ -218,6 +223,7 @@ export const variantApi = {
     if (params?.search && params.search.trim()) cleanParams.search = params.search.trim();
     if (params?.brand_id) cleanParams.brand_id = params.brand_id;
     if (params?.model_id) cleanParams.model_id = params.model_id;
+    if (params?.all) cleanParams.all = 1;
 
     const response = await api.get('/variants', { params: cleanParams });
     return response.data;

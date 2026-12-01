@@ -162,12 +162,12 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
   const loadInitialMasters = useCallback(async () => {
     try {
       const [bRes, mRes, vRes, sRes, stRes, uRes] = await Promise.allSettled([
-        brandApi.getAll(),
-        modelApi.getAll(),
-        variantApi.getAll(),
-        leadSourceApi.getAll(),
+        brandApi.getAll({ all: 1, per_page: 500 }),
+        modelApi.getAll({ all: 1, per_page: 500 }),
+        variantApi.getAll({ all: 1, per_page: 500 }),
+        leadSourceApi.getAll({ all: true, per_page: 200 }),
         leadStatusApi.getAll(),
-        userApi.getAll(),
+        userApi.getAll({ all: 1, per_page: 200 }),
       ]);
 
       const rawBrands = bRes.status === 'fulfilled' ? parseList(bRes.value) : [];
@@ -282,7 +282,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
     // 2. Fallback to API if not present in allModels
     setIsLoadingModels(true);
     try {
-      const res = await modelApi.getAll({ brand_id: brand.id, per_page: 100 });
+      const res = await modelApi.getAll({ brand_id: brand.id, all: 1, per_page: 200 });
       const rawModels = parseList(res);
       setModels(
         rawModels.map((m: any) => ({
@@ -316,7 +316,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
     // 2. Fallback to API if not present in allVariants
     setIsLoadingVariants(true);
     try {
-      const res = await variantApi.getAll({ model_id: model.id, per_page: 100 });
+      const res = await variantApi.getAll({ model_id: model.id, all: 1, per_page: 200 });
       const rawVariants = parseList(res);
       setVariants(
         rawVariants.map((v: any) => ({

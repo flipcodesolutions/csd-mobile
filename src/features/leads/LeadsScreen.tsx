@@ -188,7 +188,7 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
             : profile.role?.title || profile.role?.name || '';
         setStoredRole(rawRole);
       }
-    }).catch(() => {});
+    }).catch(() => { });
   }, [userRole]);
 
   const isSuperAdmin = useMemo(
@@ -405,10 +405,10 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
   const fetchMasters = async () => {
     try {
       const [bRes, mRes, vRes, sRes, stRes, uRes] = await Promise.allSettled([
-        brandApi.getAll(),
-        modelApi.getAll(),
-        variantApi.getAll(),
-        leadSourceApi.getAll(),
+        brandApi.getAll({ all: 1, per_page: 500 }),
+        modelApi.getAll({ all: 1, per_page: 500 }),
+        variantApi.getAll({ all: 1, per_page: 500 }),
+        leadSourceApi.getAll({ all: true, per_page: 200 }),
         leadStatusApi.getAll(),
         userApi.getAll({ all: 1, per_page: 200 }),
       ]);
@@ -457,20 +457,20 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
 
     leads.forEach(l => {
       const clean = getCleanLeadStatus(l, statuses);
-      if (clean === 'Booking Done') {
-        counts['Booking Done']++;
-      } else if (clean === 'Drop') {
-        counts.Drop++;
-      } else if (clean === 'Lost') {
-        counts.Lost++;
-      } else if (clean === 'Follow-up') {
-        counts['Follow-up']++;
-      } else if (clean === 'Quotation Sent') {
-        counts['Quotation Sent']++;
-      } else {
-        counts.New++;
-      }
-    });
+        if (clean === 'Booking Done') {
+          counts['Booking Done']++;
+        } else if (clean === 'Drop') {
+          counts.Drop++;
+        } else if (clean === 'Lost') {
+          counts.Lost++;
+        } else if (clean === 'Follow-up') {
+          counts['Follow-up']++;
+        } else if (clean === 'Quotation Sent') {
+          counts['Quotation Sent']++;
+        } else {
+          counts.New++;
+        }
+      });
 
     return counts;
   }, [leads, statuses]);
@@ -775,11 +775,11 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
       prev.map(l =>
         l.id === dealData.lead_id
           ? {
-              ...l,
-              is_converted: true,
-              status_name: 'Booking Done',
-              lead_status: 'Booking Done',
-            }
+            ...l,
+            is_converted: true,
+            status_name: 'Booking Done',
+            lead_status: 'Booking Done',
+          }
           : l,
       ),
     );
@@ -822,14 +822,14 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
         prev.map(l =>
           selectedIds.includes(l.id)
             ? {
-                ...l,
-                assigned_to: bulkSelectedUser,
-                assigned_user_name: assignedUserObj?.name,
-                assigned_user: assignedUserObj
-                  ? { id: assignedUserObj.id, name: assignedUserObj.name }
-                  : (l as any).assigned_user,
-                assigned_to_display: assignedUserObj?.name,
-              }
+              ...l,
+              assigned_to: bulkSelectedUser,
+              assigned_user_name: assignedUserObj?.name,
+              assigned_user: assignedUserObj
+                ? { id: assignedUserObj.id, name: assignedUserObj.name }
+                : (l as any).assigned_user,
+              assigned_to_display: assignedUserObj?.name,
+            }
             : l,
         ),
       );
@@ -866,11 +866,11 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
         prev.map(l =>
           selectedIds.includes(l.id)
             ? {
-                ...l,
-                status_id: matchedStatus?.id || l.status_id,
-                status_name: bulkSelectedStatusName,
-                lead_status: bulkSelectedStatusName,
-              }
+              ...l,
+              status_id: matchedStatus?.id || l.status_id,
+              status_name: bulkSelectedStatusName,
+              lead_status: bulkSelectedStatusName,
+            }
             : l,
         ),
       );
@@ -896,9 +896,9 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
         prev.map(l =>
           selectedIds.includes(l.id)
             ? {
-                ...l,
-                priority: bulkSelectedPriority,
-              }
+              ...l,
+              priority: bulkSelectedPriority,
+            }
             : l,
         ),
       );
@@ -1103,14 +1103,14 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
                       activeFiltersCount > 0
                         ? colors.primary
                         : isDark
-                        ? '#131B2E'
-                        : '#FFFFFF',
+                          ? '#131B2E'
+                          : '#FFFFFF',
                     borderColor:
                       activeFiltersCount > 0
                         ? colors.primaryDark
                         : isDark
-                        ? '#1E293B'
-                        : '#CBD5E1',
+                          ? '#1E293B'
+                          : '#CBD5E1',
                   },
                 ]}
                 onPress={() => {
@@ -1151,13 +1151,13 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
                       backgroundColor: isTrashView
                         ? '#EF4444'
                         : isDark
-                        ? '#131B2E'
-                        : '#FFFFFF',
+                          ? '#131B2E'
+                          : '#FFFFFF',
                       borderColor: isTrashView
                         ? '#DC2626'
                         : isDark
-                        ? '#1E293B'
-                        : '#CBD5E1',
+                          ? '#1E293B'
+                          : '#CBD5E1',
                     },
                   ]}
                   onPress={() => {
@@ -1393,14 +1393,14 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
                           selectedIds.length > 0
                             ? colors.primary
                             : isDark
-                            ? '#334155'
-                            : '#CBD5E1',
+                              ? '#334155'
+                              : '#CBD5E1',
                         backgroundColor:
                           selectedIds.length > 0
                             ? colors.primary
                             : isDark
-                            ? '#101726'
-                            : '#FFFFFF',
+                              ? '#101726'
+                              : '#FFFFFF',
                       },
                     ]}
                   >
@@ -1660,8 +1660,8 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
         onDeleteLead={
           isSuperAdmin
             ? ld => {
-                handleDeleteLead(ld.id, ld.name);
-              }
+              handleDeleteLead(ld.id, ld.name);
+            }
             : undefined
         }
       />
@@ -1721,13 +1721,13 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
                         backgroundColor: isSelected
                           ? colors.primary
                           : isDark
-                          ? '#101726'
-                          : '#F8FAFC',
+                            ? '#101726'
+                            : '#F8FAFC',
                         borderColor: isSelected
                           ? colors.primaryDark
                           : isDark
-                          ? '#1E293B'
-                          : '#E2E8F0',
+                            ? '#1E293B'
+                            : '#E2E8F0',
                       },
                     ]}
                     onPress={() => setBulkSelectedUser(u.id)}
@@ -1838,13 +1838,13 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
                         backgroundColor: isSelected
                           ? colors.primary
                           : isDark
-                          ? '#101726'
-                          : '#F8FAFC',
+                            ? '#101726'
+                            : '#F8FAFC',
                         borderColor: isSelected
                           ? colors.primaryDark
                           : isDark
-                          ? '#1E293B'
-                          : '#E2E8F0',
+                            ? '#1E293B'
+                            : '#E2E8F0',
                       },
                     ]}
                     onPress={() => setBulkSelectedStatusName(sName)}
@@ -1939,8 +1939,8 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
                   p === 'Hot'
                     ? '#EF4444'
                     : p === 'Warm'
-                    ? '#F59E0B'
-                    : '#3B82F6';
+                      ? '#F59E0B'
+                      : '#3B82F6';
                 return (
                   <TouchableOpacity
                     key={p}
@@ -1950,13 +1950,13 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
                         backgroundColor: isSelected
                           ? pColor
                           : isDark
-                          ? '#101726'
-                          : '#F8FAFC',
+                            ? '#101726'
+                            : '#F8FAFC',
                         borderColor: isSelected
                           ? pColor
                           : isDark
-                          ? '#1E293B'
-                          : '#E2E8F0',
+                            ? '#1E293B'
+                            : '#E2E8F0',
                         marginBottom: 8,
                       },
                     ]}
@@ -1974,8 +1974,8 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
                       {p === 'Hot'
                         ? '🔥 Hot'
                         : p === 'Warm'
-                        ? '⚡ Warm'
-                        : '❄️ Cold'}
+                          ? '⚡ Warm'
+                          : '❄️ Cold'}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -2033,9 +2033,9 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
         secondaryAction={
           isSuperAdmin
             ? {
-                label: 'Download CSV',
-                onPress: handleExportCSV,
-              }
+              label: 'Download CSV',
+              onPress: handleExportCSV,
+            }
             : undefined
         }
       />
