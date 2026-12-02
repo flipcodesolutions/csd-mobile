@@ -366,9 +366,9 @@ export const LeadCard: React.FC<LeadCardProps> = React.memo(({
       {/* ROW 4: Meta & Assignment (Assigned To & Created Date)        */}
       {/* ----------------------------------------------------------- */}
       <View style={styles.row4Meta}>
-        <View style={styles.metaItem}>
+        <View style={[styles.metaItem, styles.metaItemAssigned]}>
           <User size={12} color={THEME.textSecondary} strokeWidth={2} />
-          <Text style={styles.metaText} numberOfLines={1}>
+          <Text style={[styles.metaText, styles.metaTextFlex]} numberOfLines={1}>
             Assigned:{' '}
             <Text style={styles.metaTextHighlight}>
               {(item as any).assigned_to_display ||
@@ -381,7 +381,7 @@ export const LeadCard: React.FC<LeadCardProps> = React.memo(({
 
         <Text style={styles.dotDivider}>•</Text>
 
-        <View style={styles.metaItem}>
+        <View style={[styles.metaItem, styles.metaItemDate]}>
           <Calendar size={12} color={THEME.textSecondary} strokeWidth={2} />
           <Text style={styles.metaText}>{formattedDate}</Text>
         </View>
@@ -595,16 +595,28 @@ const styles = StyleSheet.create({
   row4Meta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    flexWrap: 'wrap',
+    rowGap: 4,
+    columnGap: 6,
   },
   metaItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    maxWidth: '100%',
+  },
+  metaItemAssigned: {
+    flexShrink: 1,
+  },
+  metaItemDate: {
+    flexShrink: 0,
   },
   metaText: {
     fontSize: 12,
     color: THEME.textSecondary,
+  },
+  metaTextFlex: {
+    flexShrink: 1,
   },
   metaTextHighlight: {
     fontWeight: '700',
