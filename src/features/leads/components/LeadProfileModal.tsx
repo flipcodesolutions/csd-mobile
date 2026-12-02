@@ -48,6 +48,14 @@ import { leadApi } from '../leadService';
 import { quotationApi, quotationService } from '../../quotations/quotationService';
 import followUpService from '../../followups/followUpService';
 import { isValidFollowUpOutcome, normalizeOutcome } from '../../followups/types';
+import { PrintableInvoiceModal } from '../../invoices/components/PrintableInvoiceModal';
+import { buildInvoiceRecordFromPayment } from '../../invoices/invoiceService';
+import { InvoiceRecord } from '../../invoices/types';
+import {
+  filterInsurancesForLead,
+  getLeadInsurancePolicies,
+  getPolicyDisplayFields,
+} from '../../insurance/insuranceService';
 
 interface LeadProfileModalProps {
   visible: boolean;
@@ -114,10 +122,12 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
   const [followUps, setFollowUps] = useState<any[]>([]);
   const [quotations, setQuotations] = useState<any[]>([]);
   const [assignments, setAssignments] = useState<any[]>([]);
+  const [fetchedInsurances, setFetchedInsurances] = useState<any[]>([]);
   const [isLoadingSubData, setIsLoadingSubData] = useState(false);
   const [downloadingPdfId, setDownloadingPdfId] = useState<number | null>(null);
   const [isDeletingFollowUpId, setIsDeletingFollowUpId] = useState<number | null>(null);
   const [isDeletingQuotationId, setIsDeletingQuotationId] = useState<number | null>(null);
+  const [selectedInvoiceForBill, setSelectedInvoiceForBill] = useState<InvoiceRecord | null>(null);
 
   const formatFollowUpDateTime = (item: any) => {
     if (item.created_at) {
@@ -138,16 +148,15 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
   };
 
   const handleViewInvoiceBill = (inv: any) => {
-    Alert.alert(
-      `Invoice #${inv.receipt_number || inv.invoice_number || inv.id}`,
-      `Date: ${inv.payment_date || (inv.created_at ? inv.created_at.split('T')[0] : '-')}\n` +
-      `Payment Type: ${inv.payment_type || inv.type || 'Payment'}\n` +
-      `Payment Mode: ${inv.payment_mode || inv.mode || 'UPI'}\n` +
-      `Reference / UTR: ${inv.transaction_reference || inv.utr_number || inv.reference || '-'}\n` +
-      `Amount Paid: ₹${Number(inv.amount || 0).toLocaleString('en-IN')}\n` +
-      `Status: ${inv.status || 'Paid'}\n` +
-      (inv.notes ? `Notes: ${inv.notes}` : ''),
-      [{ text: 'Close', style: 'cancel' }]
+    triggerHaptic('selection');
+    const resolvedLead = fullLead || lead;
+    const resolvedDeal =
+      resolvedLead?.latest_deal ||
+      (Array.isArray(resolvedLead?.deals) && resolvedLead.deals.length > 0
+        ? resolvedLead.deals[0]
+        : null);
+    setSelectedInvoiceForBill(
+      buildInvoiceRecordFromPayment(inv, resolvedDeal, resolvedLead),
     );
   };
 
@@ -205,7 +214,7 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
     );
   };
 
-  const fetchProfileDetails = useCallback(async (leadId: number) => {
+  const fetchProfileDetails = useCallback(async (leadId: number, fallbackLead?: CustomerLead | null) => {
     setIsLoadingSubData(true);
     try {
       const [fullLeadRes, fuRes, qRes, aRes] = await Promise.allSettled([
@@ -215,9 +224,11 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
         leadApi.getAssignmentHistory(leadId),
       ]);
 
+      let resolvedLead: any = fallbackLead || null;
       if (fullLeadRes.status === 'fulfilled' && fullLeadRes.value) {
         const leadObj = fullLeadRes.value.data || fullLeadRes.value;
         setFullLead(leadObj);
+        resolvedLead = leadObj;
       }
       if (fuRes.status === 'fulfilled') {
         const rawList = Array.isArray(fuRes.value)
@@ -237,6 +248,13 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
           : aRes.value?.data || [];
         setAssignments(aList);
       }
+
+      if (resolvedLead) {
+        const policies = await getLeadInsurancePolicies(resolvedLead);
+        setFetchedInsurances(policies);
+      } else {
+        setFetchedInsurances([]);
+      }
     } catch (err) {
       console.log('Error loading lead profile subdata:', err);
     } finally {
@@ -246,7 +264,8 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
 
   useEffect(() => {
     if (visible && lead) {
-      fetchProfileDetails(lead.id);
+      setFetchedInsurances([]);
+      fetchProfileDetails(lead.id, lead);
     }
   }, [visible, lead, fetchProfileDetails]);
 
@@ -266,11 +285,7 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
   if (!visible || !lead) return null;
 
   const targetLead = fullLead || lead;
-  const insurancePolicies = Array.isArray(targetLead?.insurances)
-    ? targetLead.insurances
-    : Array.isArray(targetLead?.latest_deal?.insurances)
-    ? targetLead.latest_deal.insurances
-    : [];
+  const insurancePolicies = filterInsurancesForLead(fetchedInsurances, targetLead);
 
   const activeDeal =
     targetLead?.latest_deal ||
@@ -335,12 +350,13 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
   }
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
+    <>
+      <Modal
+        visible={visible && !selectedInvoiceForBill}
+        transparent
+        animationType="slide"
+        onRequestClose={onClose}
+      >
       <View style={styles.modalOverlay}>
         <TouchableOpacity
           style={StyleSheet.absoluteFill}
@@ -1234,102 +1250,96 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
                     </View>
                   ) : (
                     <View style={{ gap: 8, marginTop: 4 }}>
-                      {insurancePolicies.map((pol: any, idx: number) => (
-                        <View
-                          key={pol.id || idx}
-                          style={[
-                            styles.policyCard,
-                            {
-                              backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                              borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                            },
-                          ]}
-                        >
-                          <View style={styles.policyCardHeader}>
-                            <View
-                              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
-                            >
-                              <Text
-                                style={[
-                                  styles.policyProviderName,
-                                  { color: colors.textPrimary },
-                                ]}
-                              >
-                                {pol.provider_name ||
-                                  pol.company_name ||
-                                  pol.insurance_company?.name ||
-                                  'Insurance'}
-                              </Text>
-                              <Text style={styles.policyNumber}>
-                                #{pol.policy_number || 'POL-PENDING'}
-                              </Text>
-                            </View>
-                            <View style={styles.policyStatusBadge}>
-                              <Text style={styles.policyStatusText}>
-                                {pol.status || 'Active'}
-                              </Text>
-                            </View>
-                          </View>
-
+                      {insurancePolicies.map((pol: any, idx: number) => {
+                        const info = getPolicyDisplayFields(pol, targetLead);
+                        return (
                           <View
+                            key={pol.id || idx}
                             style={[
-                              styles.policyMetaGrid,
-                              { borderTopColor: isDark ? '#1E293B' : '#F1F5F9' },
+                              styles.policyCard,
+                              {
+                                backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
+                                borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                              },
                             ]}
                           >
-                            <View style={styles.policyMetaItem}>
-                              <Text style={styles.policyMetaLabel}>Plan / Type</Text>
-                              <Text
-                                style={[
-                                  styles.policyMetaVal,
-                                  { color: colors.textPrimary },
-                                ]}
+                            <View style={styles.policyCardHeader}>
+                              <View
+                                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, flexWrap: 'wrap' }}
                               >
-                                {pol.plan_type || pol.insurance_plan || 'Comprehensive'}
-                              </Text>
+                                <Text
+                                  style={[
+                                    styles.policyProviderName,
+                                    { color: colors.textPrimary },
+                                  ]}
+                                >
+                                  {info.companyName}
+                                </Text>
+                                <Text style={styles.policyNumber}>
+                                  #{info.policyNumber}
+                                </Text>
+                              </View>
+                              <View style={styles.policyStatusBadge}>
+                                <Text style={styles.policyStatusText}>
+                                  {info.statusLabel}
+                                </Text>
+                              </View>
                             </View>
-                            <View style={styles.policyMetaItem}>
-                              <Text style={styles.policyMetaLabel}>Chassis / Reg</Text>
-                              <Text
-                                style={[
-                                  styles.policyMetaVal,
-                                  { color: colors.textPrimary },
-                                ]}
-                              >
-                                {pol.vehicle_reg_no ||
-                                  pol.chassis_no ||
-                                  targetLead?.chassis_number ||
-                                  '-'}
-                              </Text>
-                            </View>
-                            <View style={styles.policyMetaItem}>
-                              <Text style={styles.policyMetaLabel}>Validity</Text>
-                              <Text
-                                style={[
-                                  styles.policyMetaVal,
-                                  { color: colors.textPrimary },
-                                ]}
-                              >
-                                {pol.policy_start_date || 'Start'} →{' '}
-                                {pol.policy_expiry_date || 'Expiry'}
-                              </Text>
-                            </View>
-                            <View style={styles.policyMetaItem}>
-                              <Text style={styles.policyMetaLabel}>Premium Amount</Text>
-                              <Text
-                                style={[
-                                  styles.policyMetaVal,
-                                  { color: '#059669', fontWeight: '700' },
-                                ]}
-                              >
-                                {pol.premium_amount
-                                  ? `₹${Number(pol.premium_amount).toLocaleString('en-IN')}`
-                                  : '-'}
-                              </Text>
+
+                            <View
+                              style={[
+                                styles.policyMetaGrid,
+                                { borderTopColor: isDark ? '#1E293B' : '#F1F5F9' },
+                              ]}
+                            >
+                              <View style={styles.policyMetaItem}>
+                                <Text style={styles.policyMetaLabel}>Plan / Type</Text>
+                                <Text
+                                  style={[
+                                    styles.policyMetaVal,
+                                    { color: colors.textPrimary },
+                                  ]}
+                                >
+                                  {info.planType}
+                                </Text>
+                              </View>
+                              <View style={styles.policyMetaItem}>
+                                <Text style={styles.policyMetaLabel}>Chassis / Reg</Text>
+                                <Text
+                                  style={[
+                                    styles.policyMetaVal,
+                                    { color: colors.textPrimary },
+                                  ]}
+                                >
+                                  {info.vehicleRef}
+                                </Text>
+                              </View>
+                              <View style={styles.policyMetaItem}>
+                                <Text style={styles.policyMetaLabel}>Validity</Text>
+                                <Text
+                                  style={[
+                                    styles.policyMetaVal,
+                                    { color: colors.textPrimary },
+                                  ]}
+                                >
+                                  {info.startDate} → {info.expiryDate}
+                                </Text>
+                              </View>
+                              <View style={styles.policyMetaItem}>
+                                <Text style={styles.policyMetaLabel}>Premium Amount</Text>
+                                <Text
+                                  style={[
+                                    styles.policyMetaVal,
+                                    { color: '#059669', fontWeight: '700' },
+                                  ]}
+                                >
+                                  {info.premiumFormatted}
+                                </Text>
+                              </View>
                             </View>
                           </View>
-                        </View>
-                      ))}
+                        );
+                      })}
                     </View>
                   )}
                 </View>
@@ -1748,7 +1758,14 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
           </ScrollView>
         </View>
       </View>
-    </Modal>
+      </Modal>
+
+      <PrintableInvoiceModal
+        visible={selectedInvoiceForBill !== null}
+        invoice={selectedInvoiceForBill}
+        onClose={() => setSelectedInvoiceForBill(null)}
+      />
+    </>
   );
 };
 

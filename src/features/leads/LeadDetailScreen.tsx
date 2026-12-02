@@ -54,6 +54,14 @@ import { ConvertToDealModal } from './components/ConvertToDealModal';
 import { FollowUpModal } from './components/FollowUpModal';
 import { QuotationSheetView } from '../quotations/components/QuotationSheetView';
 import { QuotationFormData } from '../quotations/types';
+import { PrintableInvoiceModal } from '../invoices/components/PrintableInvoiceModal';
+import { buildInvoiceRecordFromPayment } from '../invoices/invoiceService';
+import { InvoiceRecord } from '../invoices/types';
+import {
+  filterInsurancesForLead,
+  getLeadInsurancePolicies,
+  getPolicyDisplayFields,
+} from '../insurance/insuranceService';
 import { SourceItem, StatusItem, UserItem } from './types';
 
 interface Props {
@@ -97,11 +105,13 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
   const [lead, setLead] = useState<any>(null);
   const [followUps, setFollowUps] = useState<any[]>([]);
   const [quotations, setQuotations] = useState<any[]>([]);
+  const [fetchedInsurances, setFetchedInsurances] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [showFollowUpModal, setShowFollowUpModal] = useState(false);
   const [showQuotationModal, setShowQuotationModal] = useState(false);
   const [selectedQuotationForPreview, setSelectedQuotationForPreview] = useState<any | null>(null);
+  const [selectedInvoiceForBill, setSelectedInvoiceForBill] = useState<InvoiceRecord | null>(null);
   const [isDownloadingPdfId, setIsDownloadingPdfId] = useState<number | null>(null);
   const [isDeletingQuotationId, setIsDeletingQuotationId] = useState<number | null>(null);
   const [brandsList, setBrandsList] = useState<any[]>([]);
@@ -133,17 +143,11 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
   };
 
   const handleViewInvoiceBill = (inv: any) => {
-    Alert.alert(
-      `Invoice #${inv.receipt_number || inv.invoice_number || inv.id}`,
-      `Date: ${inv.payment_date || (inv.created_at ? inv.created_at.split('T')[0] : '-')}\n` +
-      `Payment Type: ${inv.payment_type || inv.type || 'Payment'}\n` +
-      `Payment Mode: ${inv.payment_mode || inv.mode || 'UPI'}\n` +
-      `Reference / UTR: ${inv.transaction_reference || inv.utr_number || inv.reference || '-'}\n` +
-      `Amount Paid: ₹${Number(inv.amount || 0).toLocaleString('en-IN')}\n` +
-      `Status: ${inv.status || 'Paid'}\n` +
-      (inv.notes ? `Notes: ${inv.notes}` : ''),
-      [{ text: 'Close', style: 'cancel' }]
-    );
+    triggerHaptic('selection');
+    const dealObj =
+      lead?.latest_deal ||
+      (Array.isArray(lead?.deals) && lead.deals.length > 0 ? lead.deals[0] : null);
+    setSelectedInvoiceForBill(buildInvoiceRecordFromPayment(inv, dealObj, lead));
   };
 
   const handleSaveFollowUpModal = async (
@@ -219,7 +223,11 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
       if (leadData && (leadData.id || leadRes?.status)) {
         setLead(leadData);
         setFormLeadStatus(leadData.status_name || 'In Follow-Up');
+        getLeadInsurancePolicies(leadData)
+          .then((policies) => setFetchedInsurances(policies))
+          .catch(() => setFetchedInsurances([]));
       } else {
+        setFetchedInsurances([]);
         Alert.alert('Error', 'Lead not found or access denied.', [{ text: 'OK', onPress: onBack }]);
       }
 
@@ -590,11 +598,7 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
       }
     : null;
 
-  const insurancePolicies = Array.isArray(lead?.insurances)
-    ? lead.insurances
-    : Array.isArray(lead?.latest_deal?.insurances)
-    ? lead.latest_deal.insurances
-    : [];
+  const insurancePolicies = filterInsurancesForLead(fetchedInsurances, lead);
 
   const activeDeal =
     lead?.latest_deal ||
@@ -1065,44 +1069,47 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
             </View>
           ) : (
             <View style={{ gap: 10 }}>
-              {insurancePolicies.map((pol: any, idx: number) => (
-                <View key={pol.id || idx} style={styles.policyCard}>
-                  <View style={styles.policyCardHeader}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={styles.policyProviderName}>
-                        {pol.provider_name || pol.company_name || pol.insurance_company?.name || 'Insurance'}
-                      </Text>
-                      <Text style={styles.policyNumber}>#{pol.policy_number || 'POL-PENDING'}</Text>
+              {insurancePolicies.map((pol: any, idx: number) => {
+                const info = getPolicyDisplayFields(pol, lead);
+                return (
+                  <View key={pol.id || idx} style={styles.policyCard}>
+                    <View style={styles.policyCardHeader}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, flexWrap: 'wrap' }}>
+                        <Text style={styles.policyProviderName}>
+                          {info.companyName}
+                        </Text>
+                        <Text style={styles.policyNumber}>#{info.policyNumber}</Text>
+                      </View>
+                      <View style={styles.policyStatusBadge}>
+                        <Text style={styles.policyStatusText}>{info.statusLabel}</Text>
+                      </View>
                     </View>
-                    <View style={styles.policyStatusBadge}>
-                      <Text style={styles.policyStatusText}>{pol.status || 'Active'}</Text>
-                    </View>
-                  </View>
 
-                  <View style={styles.policyMetaGrid}>
-                    <View style={styles.policyMetaItem}>
-                      <Text style={styles.policyMetaLabel}>Plan / Type</Text>
-                      <Text style={styles.policyMetaVal}>{pol.plan_type || pol.insurance_plan || 'Comprehensive'}</Text>
-                    </View>
-                    <View style={styles.policyMetaItem}>
-                      <Text style={styles.policyMetaLabel}>Chassis / Reg</Text>
-                      <Text style={styles.policyMetaVal}>{pol.vehicle_reg_no || pol.chassis_no || lead?.chassis_number || '-'}</Text>
-                    </View>
-                    <View style={styles.policyMetaItem}>
-                      <Text style={styles.policyMetaLabel}>Validity</Text>
-                      <Text style={styles.policyMetaVal}>
-                        {pol.policy_start_date || 'Start'} → {pol.policy_expiry_date || 'Expiry'}
-                      </Text>
-                    </View>
-                    <View style={styles.policyMetaItem}>
-                      <Text style={styles.policyMetaLabel}>Premium Amount</Text>
-                      <Text style={[styles.policyMetaVal, { color: '#059669', fontWeight: '700' }]}>
-                        {pol.premium_amount ? `₹${Number(pol.premium_amount).toLocaleString('en-IN')}` : '-'}
-                      </Text>
+                    <View style={styles.policyMetaGrid}>
+                      <View style={styles.policyMetaItem}>
+                        <Text style={styles.policyMetaLabel}>Plan / Type</Text>
+                        <Text style={styles.policyMetaVal}>{info.planType}</Text>
+                      </View>
+                      <View style={styles.policyMetaItem}>
+                        <Text style={styles.policyMetaLabel}>Chassis / Reg</Text>
+                        <Text style={styles.policyMetaVal}>{info.vehicleRef}</Text>
+                      </View>
+                      <View style={styles.policyMetaItem}>
+                        <Text style={styles.policyMetaLabel}>Validity</Text>
+                        <Text style={styles.policyMetaVal}>
+                          {info.startDate} → {info.expiryDate}
+                        </Text>
+                      </View>
+                      <View style={styles.policyMetaItem}>
+                        <Text style={styles.policyMetaLabel}>Premium Amount</Text>
+                        <Text style={[styles.policyMetaVal, { color: '#059669', fontWeight: '700' }]}>
+                          {info.premiumFormatted}
+                        </Text>
+                      </View>
                     </View>
                   </View>
-                </View>
-              ))}
+                );
+              })}
             </View>
           )}
         </View>
@@ -1532,6 +1539,13 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
         lead={lead}
         onClose={() => setShowFollowUpModal(false)}
         onSubmit={handleSaveFollowUpModal}
+      />
+
+      {/* Single Invoice / Payment Bill Preview Modal */}
+      <PrintableInvoiceModal
+        visible={selectedInvoiceForBill !== null}
+        invoice={selectedInvoiceForBill}
+        onClose={() => setSelectedInvoiceForBill(null)}
       />
     </View>
   );

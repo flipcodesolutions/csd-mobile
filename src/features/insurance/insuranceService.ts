@@ -520,3 +520,160 @@ export const insuranceService = {
     }
   },
 };
+
+const normalizeDigits = (val: any): string => {
+  const digits = String(val || '').replace(/\D/g, '');
+  return digits.length > 10 ? digits.slice(-10) : digits;
+};
+
+/**
+ * Matches insurance policies belonging to a lead (by lead/customer ID, deal IDs/numbers,
+ * phone + name fallback, plus any insurances directly nested on the lead or its deals).
+ */
+export function filterInsurancesForLead(list: any[], leadData: any): any[] {
+  if (!leadData) return [];
+
+  const leadId = leadData.id != null ? String(leadData.id) : '';
+  const leadPhone = String(leadData.phone || '').trim();
+  const leadPhoneDigits = normalizeDigits(leadPhone);
+  const leadName = String(leadData.name || '').trim().toLowerCase();
+
+  const leadDeals: any[] = [
+    ...(Array.isArray(leadData.deals) ? leadData.deals : []),
+    ...(leadData.latest_deal ? [leadData.latest_deal] : []),
+  ];
+
+  const matched = (Array.isArray(list) ? list : []).filter((ins) => {
+    if (!ins) return false;
+
+    // 1. Direct lead_id or customer_id matching
+    if (
+      leadId &&
+      ((ins.customer_id != null && String(ins.customer_id) === leadId) ||
+        (ins.lead_id != null && String(ins.lead_id) === leadId))
+    ) {
+      return true;
+    }
+
+    // 2. Deal ID / deal_number matching with this lead's deals
+    const insDealId = ins.deal_id != null ? String(ins.deal_id) : '';
+    const insNestedDealId = ins.deal?.id != null ? String(ins.deal.id) : '';
+    const insNestedDealNum = ins.deal?.deal_number ? String(ins.deal.deal_number) : '';
+    if (leadDeals.length > 0 && (insDealId || insNestedDealId || insNestedDealNum)) {
+      const matchDeal = leadDeals.some((d) => {
+        const dId = d?.id != null ? String(d.id) : '';
+        const dNum = d?.deal_number ? String(d.deal_number) : '';
+        return (
+          (dId && (dId === insDealId || dId === insNestedDealId)) ||
+          (dNum && (dNum === insDealId || dNum === insNestedDealNum))
+        );
+      });
+      if (matchDeal) return true;
+    }
+
+    // 3. Fallback: Phone matching ONLY if customer name also matches (prevents shared dummy phone leakage)
+    const insPhoneRaw = String(ins.customer_number || ins.customer_phone || '').trim();
+    const insPhoneDigits = normalizeDigits(insPhoneRaw);
+    const insName = String(ins.customer_name || '').trim().toLowerCase();
+    const phoneMatches =
+      (leadPhone && insPhoneRaw === leadPhone) ||
+      (leadPhoneDigits.length >= 10 && insPhoneDigits === leadPhoneDigits);
+    if (phoneMatches && leadName && insName === leadName) {
+      return true;
+    }
+
+    return false;
+  });
+
+  const result: any[] = [];
+  const seenKeys = new Set<string>();
+  const appendUnique = (items?: any[]) => {
+    if (!Array.isArray(items)) return;
+    items.forEach((item) => {
+      if (!item) return;
+      const key =
+        item.id != null
+          ? `id:${String(item.id)}`
+          : `pol:${String(item.policy_number || '')}:${String(item.deal_id || '')}:${String(item.policy_start_date || item.start_date || '')}`;
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        result.push(item);
+      }
+    });
+  };
+
+  appendUnique(matched);
+  appendUnique(leadData.insurances);
+  appendUnique(leadData.insurance_policies);
+  appendUnique(leadData.latest_deal?.insurances);
+  if (Array.isArray(leadData.deals)) {
+    leadData.deals.forEach((d: any) => appendUnique(d?.insurances));
+  }
+
+  return result;
+}
+
+/**
+ * Fetches `/insurances?all=1&status=all` (matching web LeadDetailPage) and filters
+ * policies for the given lead object, always incorporating any nested policies.
+ */
+export async function getLeadInsurancePolicies(leadData: any): Promise<any[]> {
+  if (!leadData) return [];
+  try {
+    const res = await api.get('/insurances', {
+      params: { all: 1, status: 'all' },
+    });
+    const raw = res?.data;
+    const list = Array.isArray(raw) ? raw : Array.isArray(raw?.data) ? raw.data : [];
+    return filterInsurancesForLead(list, leadData);
+  } catch (err) {
+    console.warn('getLeadInsurancePolicies error:', err);
+    return filterInsurancesForLead([], leadData);
+  }
+}
+
+/**
+ * Normalizes display fields across `/insurances`, `/insurance-records`, and nested deal policies.
+ */
+export function getPolicyDisplayFields(pol: any, leadFallback?: any) {
+  const companyName =
+    (typeof pol?.insurance_company === 'string'
+      ? pol.insurance_company
+      : pol?.insurance_company?.name) ||
+    pol?.provider_name ||
+    pol?.company_name ||
+    pol?.company ||
+    'Insurance';
+
+  const statusRaw = String(pol?.status || '').toLowerCase();
+  const statusLabel =
+    statusRaw === 'expired'
+      ? 'Expired'
+      : statusRaw === 'expiring_soon'
+        ? 'Expiring Soon'
+        : pol?.status || 'Active Policy';
+
+  return {
+    companyName,
+    policyNumber: pol?.policy_number || 'POL-RECORD',
+    statusLabel,
+    isExpired: statusRaw === 'expired',
+    isExpiringSoon: statusRaw === 'expiring_soon',
+    planType: pol?.insurance_type || pol?.plan_type || pol?.insurance_plan || 'Comprehensive',
+    vehicleRef:
+      pol?.vehicle_number ||
+      pol?.registration_number ||
+      pol?.vehicle_registration_number ||
+      pol?.vehicle_reg_no ||
+      pol?.vin_chassis_number ||
+      pol?.chassis_no ||
+      leadFallback?.chassis_number ||
+      '-',
+    startDate: pol?.policy_start_date || pol?.start_date || 'Start',
+    expiryDate:
+      pol?.policy_expiry_date || pol?.insurance_expire_date || pol?.expiry_date || 'Expiry',
+    premiumFormatted: pol?.premium_amount
+      ? `₹${Number(pol.premium_amount).toLocaleString('en-IN')}`
+      : '-',
+  };
+}

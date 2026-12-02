@@ -32,51 +32,6 @@ import { FabSpeedDial } from '../../shared/FabSpeedDial';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 
-const DEFAULT_SEED_EXPENSES: ExpenseCategory[] = [
-  {
-    id: 1,
-    title: 'Office Rent',
-    name: 'Office Rent',
-    description: 'Monthly dealership showroom and office rent',
-    status: 'Active',
-  },
-  {
-    id: 2,
-    title: 'Electricity Bill',
-    name: 'Electricity Bill',
-    description: 'Showroom light, power, and AC monthly billing',
-    status: 'Active',
-  },
-  {
-    id: 3,
-    title: 'Staff Welfare & Food',
-    name: 'Staff Welfare & Food',
-    description: 'Tea, refreshments, snacks, and team lunch expenses',
-    status: 'Active',
-  },
-  {
-    id: 4,
-    title: 'Showroom Maintenance',
-    name: 'Showroom Maintenance',
-    description: 'Housekeeping, facility repairs, and sanitization',
-    status: 'Active',
-  },
-  {
-    id: 5,
-    title: 'Internet & Telephony',
-    name: 'Internet & Telephony',
-    description: 'Broadband, VoIP calling desk, and cellular bills',
-    status: 'Active',
-  },
-  {
-    id: 6,
-    title: 'Printing & Stationary',
-    name: 'Printing & Stationary',
-    description: 'Brochures, quotation print pads, and office supplies',
-    status: 'Active',
-  },
-];
-
 interface ExpenseMasterScreenProps {
   onOpenDrawer?: () => void;
 }
@@ -87,9 +42,7 @@ export const ExpenseMasterScreen: React.FC<ExpenseMasterScreenProps> = () => {
   const flatListRef = useRef<FlatList>(null);
 
   // Data states
-  const [categories, setCategories] = useState<ExpenseCategory[]>(
-    DEFAULT_SEED_EXPENSES,
-  );
+  const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -162,11 +115,7 @@ export const ExpenseMasterScreen: React.FC<ExpenseMasterScreenProps> = () => {
         created_at: c.created_at,
       }));
 
-      if (parsed.length > 0 || currentSearch) {
-        setCategories(parsed);
-      } else if (categories.length === 0) {
-        setCategories(DEFAULT_SEED_EXPENSES);
-      }
+      setCategories(parsed);
 
       setPage(pageNumber);
 
@@ -190,7 +139,10 @@ export const ExpenseMasterScreen: React.FC<ExpenseMasterScreenProps> = () => {
       }
     } catch (err: any) {
       console.log('Error fetching expense categories:', err);
-      if (categories.length === 0) setCategories(DEFAULT_SEED_EXPENSES);
+      showErrorToast(
+        'Load Failed',
+        err?.response?.data?.message || 'Unable to load expense categories.',
+      );
     } finally {
       setIsLoading(false);
       setIsLoadingMore(false);

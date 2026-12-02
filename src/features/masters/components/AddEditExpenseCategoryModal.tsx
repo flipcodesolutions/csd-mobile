@@ -29,7 +29,7 @@ interface AddEditExpenseCategoryModalProps {
   editingItem: ExpenseCategory | null;
   onClose: () => void;
   onSubmit: (
-    payload: CreateExpenseCategoryPayload | UpdateExpenseCategoryPayload
+    payload: CreateExpenseCategoryPayload | UpdateExpenseCategoryPayload,
   ) => Promise<void>;
 }
 
@@ -48,11 +48,11 @@ export const AddEditExpenseCategoryModal: React.FC<
   useEffect(() => {
     const showSub = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      () => setKeyboardVisible(true)
+      () => setKeyboardVisible(true),
     );
     const hideSub = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => setKeyboardVisible(false)
+      () => setKeyboardVisible(false),
     );
     return () => {
       showSub.remove();
@@ -65,9 +65,7 @@ export const AddEditExpenseCategoryModal: React.FC<
       setTitle(editingItem.title || editingItem.name || '');
       setDescription(editingItem.description || '');
       setStatus(
-        editingItem.status === 'Inactive' || editingItem.status === 0
-          ? 0
-          : 1
+        editingItem.status === 'Inactive' || editingItem.status === 0 ? 0 : 1,
       );
     } else {
       setTitle('');
@@ -88,13 +86,17 @@ export const AddEditExpenseCategoryModal: React.FC<
       setIsSubmitting(true);
       await onSubmit({
         name: trimmedTitle,
-        description: description.trim() || 'General dealership showroom expense',
+        description:
+          description.trim() || 'General dealership showroom expense',
         status,
       });
       onClose();
     } catch (err: any) {
       console.log('Error saving expense category:', err);
-      showErrorToast('Save Failed', err?.message || 'Unable to save expense category.');
+      showErrorToast(
+        'Save Failed',
+        err?.message || 'Unable to save expense category.',
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -147,7 +149,9 @@ export const AddEditExpenseCategoryModal: React.FC<
                     { color: isDark ? '#F8FAFC' : '#0F172A' },
                   ]}
                 >
-                  {editingItem ? 'Edit Expense Category' : 'Add Expense Category'}
+                  {editingItem
+                    ? 'Edit Expense Category'
+                    : 'Add Expense Category'}
                 </Text>
                 <Text
                   style={[
@@ -168,14 +172,21 @@ export const AddEditExpenseCategoryModal: React.FC<
               ]}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <X size={16} color={isDark ? '#CBD5E1' : '#64748B'} strokeWidth={2.4} />
+              <X
+                size={16}
+                color={isDark ? '#CBD5E1' : '#64748B'}
+                strokeWidth={2.4}
+              />
             </TouchableOpacity>
           </View>
 
           {/* Form Scroll */}
           <ScrollView
             style={[styles.formScroll, { flexShrink: 1 }]}
-            contentContainerStyle={[styles.formContent, keyboardVisible ? { paddingBottom: 60 } : undefined]}
+            contentContainerStyle={[
+              styles.formContent,
+              keyboardVisible ? { paddingBottom: 60 } : undefined,
+            ]}
             keyboardShouldPersistTaps="handled"
           >
             {/* 1. Title Input */}
@@ -199,7 +210,7 @@ export const AddEditExpenseCategoryModal: React.FC<
                 ]}
                 value={title}
                 onChangeText={setTitle}
-                placeholder="e.g. Office Rent, Electricity Bill, Staff Refreshments..."
+                placeholder="e.g. Office Rent, Electricity Bill ... "
                 placeholderTextColor={colors.textMuted}
                 autoCapitalize="words"
               />
@@ -359,7 +370,9 @@ export const AddEditExpenseCategoryModal: React.FC<
               {
                 borderTopColor: isDark ? '#1E293B' : '#F1F5F9',
                 backgroundColor: isDark ? '#101726' : '#FFFFFF',
-                paddingBottom: keyboardVisible ? 12 : Math.max(insets.bottom, 16),
+                paddingBottom: keyboardVisible
+                  ? 12
+                  : Math.max(insets.bottom, 16),
               },
             ]}
           >

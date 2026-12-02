@@ -71,3 +71,91 @@ export const invoiceService = {
   },
 };
 
+/**
+ * Converts a deal payment + parent deal + lead record into the canonical InvoiceRecord
+ * expected by PrintableInvoiceModal.
+ */
+export function buildInvoiceRecordFromPayment(
+  p: any,
+  activeDeal: any,
+  lead?: any,
+): InvoiceRecord {
+  const amt = Number(p?.amount || 0);
+  const invDate =
+    p?.payment_date ||
+    (p?.created_at ? String(p.created_at).split('T')[0] : new Date().toISOString().split('T')[0]);
+  const invNo =
+    p?.receipt_number ||
+    p?.invoice_number ||
+    p?.invoice_no ||
+    `DAL-INV-${p?.id || Date.now()}`;
+  const dealId = Number(p?.deal_id || activeDeal?.id || 0);
+  const dealTotal = Number(activeDeal?.net_amount || activeDeal?.total_amount || amt);
+  const dealPaid = Number(activeDeal?.total_paid ?? activeDeal?.paid_amount ?? amt);
+  const dealBalance = Number(
+    activeDeal?.balance_due !== undefined
+      ? activeDeal.balance_due
+      : Math.max(0, dealTotal - dealPaid),
+  );
+  const vehicleModel =
+    activeDeal?.vehicle_name ||
+    activeDeal?.model_variant ||
+    activeDeal?.model_name ||
+    lead?.model_variant ||
+    `${lead?.brand_name || ''} ${lead?.model_name || ''}`.trim() ||
+    'Vehicle';
+  const installmentTitle =
+    p?.payment_type || p?.type || 'Installment Payment';
+
+  return {
+    id: p?.id || invNo,
+    payment_id: p?.id,
+    deal_id: dealId,
+    deal_number: activeDeal?.deal_number || `DEAL-${dealId}`,
+    invoice_no: invNo,
+    payment_date: invDate,
+    time: p?.created_at
+      ? new Date(p.created_at).toLocaleTimeString('en-US', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })
+      : '',
+    created_at: p?.created_at,
+    payment_type: installmentTitle,
+    payment_mode: String(p?.payment_mode || p?.mode || 'UPI').toUpperCase(),
+    transaction_reference:
+      p?.transaction_reference || p?.utr_number || p?.reference || p?.reference_no || '',
+    bank_name: p?.bank_name || '',
+    received_by: p?.received_by || '',
+    amount: amt,
+    status: p?.status === 'cleared' ? 'Paid' : p?.status || 'Paid',
+    notes: p?.notes,
+    customer_name: activeDeal?.customer_name || lead?.name || 'Customer',
+    customer_phone: activeDeal?.customer_phone || lead?.phone || '',
+    customer_email: activeDeal?.customer_email || lead?.email || '',
+    customer_city:
+      activeDeal?.customer_city || activeDeal?.city || lead?.home_town || lead?.city || '',
+    vehicle_model: vehicleModel,
+    color: activeDeal?.color || 'Standard',
+    vin: activeDeal?.vin_chassis_number || activeDeal?.vin || '',
+    registration_number: activeDeal?.registration_number || '',
+    has_insurance: activeDeal?.has_insurance,
+    deal_status: activeDeal?.deal_status || activeDeal?.status,
+    deal_total_amount: dealTotal,
+    deal_paid_amount: dealPaid,
+    deal_balance_due: dealBalance,
+    items: [
+      {
+        description: vehicleModel
+          ? `${installmentTitle} for ${vehicleModel}`
+          : installmentTitle,
+        hsn: '998313',
+        quantity: 1,
+        rate: amt,
+        amount: amt,
+      },
+    ],
+    parent_deal: activeDeal || undefined,
+  };
+}
+
