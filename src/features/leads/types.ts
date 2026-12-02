@@ -81,12 +81,54 @@ export const REMINDER_DAYS_OPTIONS = [
 export interface BrandItem {
   id: number;
   name: string;
+  vehicle_type?: string | string[];
+  vehicle_segment?: string | string[];
+  segment?: string | string[];
 }
 
 export interface ModelItem {
   id: number;
   brand_id: number;
   name: string;
+  vehicle_type?: string | string[];
+  vehicle_segment?: string | string[];
+  segment?: string | string[];
+}
+
+/**
+ * Matches a brand or model against the chosen vehicle segment ('2 Wheeler' | '4 Wheeler').
+ * Returns true if the item has no segment metadata attached.
+ */
+export function matchesVehicleSegment(
+  item: { vehicle_type?: any; vehicle_segment?: any; segment?: any } | null | undefined,
+  segment?: string | null,
+): boolean {
+  if (!segment || !item) return true;
+  let vt = item.vehicle_type ?? item.vehicle_segment ?? item.segment;
+  if (!vt || (Array.isArray(vt) && vt.length === 0)) return true;
+
+  if (typeof vt === 'string' && vt.trim().startsWith('[')) {
+    try {
+      vt = JSON.parse(vt);
+    } catch {
+      // Keep raw string
+    }
+  }
+
+  const segNormalized = String(segment).toLowerCase().trim();
+  const isTwo = segNormalized.includes('2') || segNormalized.includes('bike');
+  const isFour = segNormalized.includes('4') || segNormalized.includes('car');
+
+  const checkToken = (token: any): boolean => {
+    const s = String(token || '').toLowerCase().trim();
+    if (!s) return false;
+    if (s === segNormalized) return true;
+    if (isTwo && (s.includes('2') || s.includes('bike'))) return true;
+    if (isFour && (s.includes('4') || s.includes('car'))) return true;
+    return false;
+  };
+
+  return Array.isArray(vt) ? vt.some(checkToken) : checkToken(vt);
 }
 
 export interface VariantItem {

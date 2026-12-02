@@ -32,7 +32,7 @@ import { triggerHaptic } from '../../core/utils/haptics';
 import { api } from '../../core/api/client';
 import { leadApi } from './leadService';
 import { brandApi, modelApi, variantApi, leadSourceApi, leadStatusApi, userApi } from '../masters/masterService';
-import { BrandItem, LEAD_STATUS_OPTIONS, ModelItem, SourceItem, StatusItem, UserItem, VariantItem } from './types';
+import { BrandItem, LEAD_STATUS_OPTIONS, matchesVehicleSegment, ModelItem, SourceItem, StatusItem, UserItem, VariantItem } from './types';
 import { DatePickerModal } from './components/DatePickerModal';
 import { DuplicateLeadInfo, DuplicateLeadModal } from './components/DuplicateLeadModal';
 
@@ -239,27 +239,10 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
     loadInitialMasters();
   }, [loadInitialMasters]);
 
-  // Filtered brands by segment
+  // Filtered brands strictly matching selected Vehicle Segment
   const displayedBrands = useMemo(() => {
     if (!brands || brands.length === 0) return [];
-    const filtered = brands.filter((b: any) => {
-      if (!b.vehicle_type) return true;
-      let vt = b.vehicle_type;
-      if (typeof vt === 'string') {
-        try {
-          vt = JSON.parse(vt);
-        } catch {
-          vt = [vt];
-        }
-      }
-      if (!Array.isArray(vt)) vt = [vt];
-      if (segment === '4 Wheeler') {
-        return vt.some((t: string) => /4[_\s-]?wheeler|car/i.test(String(t)));
-      } else {
-        return vt.some((t: string) => /2[_\s-]?wheeler|bike/i.test(String(t)));
-      }
-    });
-    return filtered.length > 0 ? filtered : brands;
+    return brands.filter((b) => matchesVehicleSegment(b, segment));
   }, [brands, segment]);
 
   // ----------------------------------------------------
@@ -273,7 +256,11 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
     setVariants([]);
 
     // 1. Immediately filter from preloaded allModels
-    const localMatches = allModels.filter((m) => m.brand_id === brand.id);
+    const localMatches = allModels.filter(
+      (m) =>
+        Number(m.brand_id) === Number(brand.id) &&
+        matchesVehicleSegment(m, segment)
+    );
     if (localMatches.length > 0) {
       setModels(localMatches);
       return;
@@ -285,11 +272,14 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
       const res = await modelApi.getAll({ brand_id: brand.id, all: 1, per_page: 200 });
       const rawModels = parseList(res);
       setModels(
-        rawModels.map((m: any) => ({
-          id: m.id,
-          brand_id: brand.id,
-          name: m.name,
-        }))
+        rawModels
+          .map((m: any) => ({
+            id: m.id,
+            brand_id: brand.id,
+            name: m.name,
+            vehicle_segment: m.vehicle_segment,
+          }))
+          .filter((m: ModelItem) => matchesVehicleSegment(m, segment))
       );
     } catch (err) {
       console.log('Error loading models for brand:', err);
@@ -307,7 +297,9 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
     setVariantPrice('');
 
     // 1. Immediately filter from preloaded allVariants
-    const localMatches = allVariants.filter((v) => v.model_id === model.id);
+    const localMatches = allVariants.filter(
+      (v) => Number(v.model_id) === Number(model.id)
+    );
     if (localMatches.length > 0) {
       setVariants(localMatches);
       return;
@@ -705,6 +697,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                       setSelectedBrand(null);
                       setSelectedModel(null);
                       setSelectedVariant(null);
+                      setVariantPrice('');
                       setModels([]);
                       setVariants([]);
                     }}
@@ -751,7 +744,10 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                   models.length > 0
                     ? models
                     : allModels.filter((m) =>
-                      selectedBrand ? m.brand_id === selectedBrand.id : true
+                      selectedBrand
+                        ? Number(m.brand_id) === Number(selectedBrand.id) &&
+                          matchesVehicleSegment(m, segment)
+                        : false
                     );
                 openPicker(
                   'Select Model',
@@ -791,7 +787,9 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                   variants.length > 0
                     ? variants
                     : allVariants.filter((v) =>
-                      selectedModel ? v.model_id === selectedModel.id : true
+                      selectedModel
+                        ? Number(v.model_id) === Number(selectedModel.id)
+                        : false
                     );
                 openPicker(
                   'Select Variant',

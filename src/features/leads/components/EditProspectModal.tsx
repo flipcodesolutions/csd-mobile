@@ -27,6 +27,7 @@ import {
   BrandItem,
   CustomerLead,
   LEAD_STATUS_OPTIONS,
+  matchesVehicleSegment,
   ModelItem,
   SourceItem,
   StatusItem,
@@ -133,9 +134,12 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
     return Array.from(map.values());
   }, [variants, dynamicVariants]);
 
-  // Fetch brand models on demand if missing from props
+  // Fetch brand models on demand whenever brand changes or models for brand are missing
   useEffect(() => {
-    if (!visible || !brandId) return;
+    if (!visible || !brandId) {
+      setDynamicModels([]);
+      return;
+    }
     const hasLocal = models.some((m) => Number(m.brand_id) === Number(brandId));
     if (hasLocal) return;
     let active = true;
@@ -154,24 +158,21 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
     };
   }, [visible, brandId, models]);
 
-  // Fetch model variants on demand whenever model changes or variants prop is empty
+  // Fetch model variants on demand strictly after a model is selected
   useEffect(() => {
-    if (!visible) return;
-    if (!modelId && variants.length > 0) return;
+    if (!visible || !modelId) {
+      setDynamicVariants([]);
+      setIsLoadingVariants(false);
+      return;
+    }
     let active = true;
     setIsLoadingVariants(true);
     variantApi
-      .getAll(
-        modelId
-          ? { model_id: modelId, all: 1, per_page: 200 }
-          : { all: 1, per_page: 500 },
-      )
+      .getAll({ model_id: modelId, all: 1, per_page: 200 })
       .then((res: any) => {
         if (!active) return;
         const list = Array.isArray(res) ? res : res?.data || res?.data?.data || [];
-        if (Array.isArray(list) && list.length > 0) {
-          setDynamicVariants(list);
-        }
+        setDynamicVariants(Array.isArray(list) ? list : []);
       })
       .catch(() => {})
       .finally(() => {
@@ -180,15 +181,29 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
     return () => {
       active = false;
     };
-  }, [visible, modelId, variants.length]);
+  }, [visible, modelId]);
 
-  // Filter models and variants dynamically
-  const filteredModels = mergedModels.filter((m) =>
-    brandId ? Number(m.brand_id) === Number(brandId) : true
-  );
-  const filteredVariants = mergedVariants.filter((v) =>
-    modelId ? Number(v.model_id) === Number(modelId) : true
-  );
+  // Strict cascading filters: Segment -> Brand -> Model -> Variant
+  const filteredBrands = brands.filter((b) => matchesVehicleSegment(b, segment));
+  const filteredModels = brandId
+    ? mergedModels.filter(
+        (m) =>
+          Number(m.brand_id) === Number(brandId) &&
+          matchesVehicleSegment(m, segment)
+      )
+    : [];
+  const filteredVariants = modelId
+    ? mergedVariants.filter((v) => Number(v.model_id) === Number(modelId))
+    : [];
+
+  const handleSelectSegment = (nextSegment: '4 Wheeler' | '2 Wheeler') => {
+    if (nextSegment === segment) return;
+    setSegment(nextSegment);
+    setBrandId(null);
+    setModelId(null);
+    setVariantId(null);
+    setVariantPrice('');
+  };
   useEffect(() => {
     if (lead) {
       setName(lead.name || '');
@@ -245,7 +260,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
       setBirthDate('');
       setAnniversaryDate('');
       setSegment('4 Wheeler');
-      setBrandId(brands[0]?.id || null);
+      setBrandId(null);
       setModelId(null);
       setVariantId(null);
       setPriority('Hot');
@@ -756,7 +771,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                         { backgroundColor: colors.primary },
                       ],
                     ]}
-                    onPress={() => setSegment('4 Wheeler')}
+                    onPress={() => handleSelectSegment('4 Wheeler')}
                   >
                     <Text style={styles.segIcon}>🚗</Text>
                     <Text
@@ -782,7 +797,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                         { backgroundColor: colors.primary },
                       ],
                     ]}
-                    onPress={() => setSegment('2 Wheeler')}
+                    onPress={() => handleSelectSegment('2 Wheeler')}
                   >
                     <Text style={styles.segIcon}>🏍️</Text>
                     <Text
@@ -802,79 +817,26 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                 </View>
               </View>
 
-              {/* Brand Selection Chips */}
+              {/* Brand Selection Chips (Filtered by Selected Segment) */}
               <View style={styles.fieldGroup}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
                   BRAND NAME <Text style={styles.reqStar}>*</Text>
                 </Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.chipsScroll}
-                >
-                  {brands.map((b) => {
-                    const isSel = Number(brandId) === Number(b.id);
-                    return (
-                      <TouchableOpacity
-                        key={b.id}
-                        style={[
-                          styles.chipBtn,
-                          {
-                            backgroundColor: isSel
-                              ? colors.primary
-                              : isDark
-                                ? '#131B2E'
-                                : '#F1F5F9',
-                            borderColor: isSel
-                              ? colors.primaryDark
-                              : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
-                          },
-                        ]}
-                        onPress={() => {
-                          setBrandId(b.id);
-                          setModelId(null);
-                          setVariantId(null);
-                          setVariantPrice('');
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.chipText,
-                            {
-                              color: isSel
-                                ? '#FFFFFF'
-                                : isDark
-                                  ? '#94A3B8'
-                                  : '#475569',
-                            },
-                          ]}
-                        >
-                          {b.name}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-
-              {/* Model Selection Chips */}
-              {filteredModels.length > 0 && (
-                <View style={styles.fieldGroup}>
-                  <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                    MODEL
+                {filteredBrands.length === 0 ? (
+                  <Text style={{ fontSize: 12, color: colors.textMuted, paddingVertical: 4 }}>
+                    No brands available for {segment}.
                   </Text>
+                ) : (
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.chipsScroll}
                   >
-                    {filteredModels.map((m) => {
-                      const isSel = Number(modelId) === Number(m.id);
+                    {filteredBrands.map((b) => {
+                      const isSel = Number(brandId) === Number(b.id);
                       return (
                         <TouchableOpacity
-                          key={m.id}
+                          key={b.id}
                           style={[
                             styles.chipBtn,
                             {
@@ -891,7 +853,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                             },
                           ]}
                           onPress={() => {
-                            setModelId(m.id);
+                            setBrandId(b.id);
+                            setModelId(null);
                             setVariantId(null);
                             setVariantPrice('');
                           }}
@@ -908,17 +871,81 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                               },
                             ]}
                           >
-                            {m.name}
+                            {b.name}
                           </Text>
                         </TouchableOpacity>
                       );
                     })}
                   </ScrollView>
+                )}
+              </View>
+
+              {/* Model Selection Chips (Only after Brand is selected) */}
+              {brandId !== null && (
+                <View style={styles.fieldGroup}>
+                  <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                    MODEL
+                  </Text>
+                  {filteredModels.length === 0 ? (
+                    <Text style={{ fontSize: 12, color: colors.textMuted, paddingVertical: 4 }}>
+                      No models available for selected brand.
+                    </Text>
+                  ) : (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.chipsScroll}
+                    >
+                      {filteredModels.map((m) => {
+                        const isSel = Number(modelId) === Number(m.id);
+                        return (
+                          <TouchableOpacity
+                            key={m.id}
+                            style={[
+                              styles.chipBtn,
+                              {
+                                backgroundColor: isSel
+                                  ? colors.primary
+                                  : isDark
+                                    ? '#131B2E'
+                                    : '#F1F5F9',
+                                borderColor: isSel
+                                  ? colors.primaryDark
+                                  : isDark
+                                    ? '#1E293B'
+                                    : '#CBD5E1',
+                              },
+                            ]}
+                            onPress={() => {
+                              setModelId(m.id);
+                              setVariantId(null);
+                              setVariantPrice('');
+                            }}
+                          >
+                            <Text
+                              style={[
+                                styles.chipText,
+                                {
+                                  color: isSel
+                                    ? '#FFFFFF'
+                                    : isDark
+                                      ? '#94A3B8'
+                                      : '#475569',
+                                },
+                              ]}
+                            >
+                              {m.name}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  )}
                 </View>
               )}
 
-              {/* Variant Selection Chips */}
-              {(filteredVariants.length > 0 || modelId !== null || isLoadingVariants) && (
+              {/* Variant Selection Chips (Only after Model is selected) */}
+              {modelId !== null && (
                 <View style={styles.fieldGroup}>
                   <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
                     VARIANT

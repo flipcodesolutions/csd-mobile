@@ -281,14 +281,14 @@ export const ExpenseDetailsScreen: React.FC<ExpenseDetailsScreenProps> = ({
                 activeFiltersCount > 0
                   ? colors.primary
                   : isDark
-                  ? '#0F172A'
-                  : '#F8FAFC',
+                    ? '#0F172A'
+                    : '#F8FAFC',
               borderColor:
                 activeFiltersCount > 0
                   ? colors.primaryHover
                   : isDark
-                  ? '#334155'
-                  : '#CBD5E1',
+                    ? '#334155'
+                    : '#CBD5E1',
             },
           ]}
           onPress={() => {
@@ -303,9 +303,9 @@ export const ExpenseDetailsScreen: React.FC<ExpenseDetailsScreenProps> = ({
               activeFiltersCount > 0
                 ? '#FFFFFF'
                 : isDark
-                ? '#CBD5E1'
-                : '#334155'
-            } 
+                  ? '#CBD5E1'
+                  : '#334155'
+            }
           />
           {activeFiltersCount > 0 && (
             <View style={styles.filterBadge}>
