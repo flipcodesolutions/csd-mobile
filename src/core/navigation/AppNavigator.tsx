@@ -422,6 +422,7 @@ export function AppNavigator({
             <SalesExecutiveLeadDetailScreen
               leadId={route.params?.leadId}
               onBack={() => navigation.goBack()}
+              userRole={userRole}
             />
           )}
         </Stack.Screen>

@@ -1617,6 +1617,14 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
           setDetailModalVisible(false);
           handleOpenEdit(ld);
         }}
+        onDeleteLead={
+          isSuperAdmin
+            ? ld => {
+                handleDeleteLead(ld.id, ld.name);
+              }
+            : undefined
+        }
+        userRole={userRole || storedRole}
       />
 
       {/* 7. Follow-Up Modal */}

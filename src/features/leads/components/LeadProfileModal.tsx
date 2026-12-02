@@ -41,6 +41,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
+import { appStorage } from '../../../core/storage/storage';
+import { isSuperAdminRole } from '../../../core/utils/roleUtils';
 import { CustomerLead } from '../types';
 import { leadApi } from '../leadService';
 import { quotationApi, quotationService } from '../../quotations/quotationService';
@@ -56,6 +58,8 @@ interface LeadProfileModalProps {
   onLogFollowUp?: (lead: CustomerLead) => void;
   onSendQuotation?: (lead: CustomerLead) => void;
   onEditLead?: (lead: CustomerLead) => void;
+  onDeleteLead?: (lead: CustomerLead) => void;
+  userRole?: string;
 }
 
 export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
@@ -67,10 +71,34 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
   onLogFollowUp,
   onSendQuotation,
   onEditLead,
+  onDeleteLead,
+  userRole,
 }) => {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
+  const [storedRole, setStoredRole] = useState<string>(userRole || '');
+
+  useEffect(() => {
+    if (userRole) {
+      setStoredRole(userRole);
+      return;
+    }
+    appStorage
+      .getUserProfile()
+      .then((profile) => {
+        if (profile?.role) {
+          const rawRole =
+            typeof profile.role === 'string'
+              ? profile.role
+              : profile.role?.title || profile.role?.name || '';
+          setStoredRole(rawRole);
+        }
+      })
+      .catch(() => {});
+  }, [userRole]);
+
+  const isSuperAdmin = isSuperAdminRole(userRole || storedRole);
 
   // Full Lead details from GET /api/leads/:id
   const [fullLead, setFullLead] = useState<any>(null);
@@ -493,6 +521,50 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
                 <Eye size={12} color="#FFFFFF" strokeWidth={2.2} />
                 <Text style={styles.actionBtnHeaderText}>Full Detail View</Text>
               </TouchableOpacity>
+
+              {/* Delete Lead Button (Super Admin Only) */}
+              {isSuperAdmin && (
+                <TouchableOpacity
+                  style={[styles.actionBtnHeader, { backgroundColor: '#DC2626' }]}
+                  onPress={() => {
+                    triggerHaptic('notificationWarning');
+                    if (onDeleteLead) {
+                      onClose();
+                      onDeleteLead(lead);
+                      return;
+                    }
+                    Alert.alert(
+                      'Delete Lead',
+                      `Are you sure you want to delete lead #${lead.id} (${lead.name})?`,
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Delete',
+                          style: 'destructive',
+                          onPress: async () => {
+                            try {
+                              await leadApi.delete(lead.id);
+                              triggerHaptic('notificationSuccess');
+                              onClose();
+                              Alert.alert('Deleted', 'Lead deleted successfully.');
+                            } catch (err: any) {
+                              Alert.alert(
+                                'Error',
+                                err?.response?.data?.message ||
+                                  err?.message ||
+                                  'Failed to delete lead.'
+                              );
+                            }
+                          },
+                        },
+                      ]
+                    );
+                  }}
+                >
+                  <Trash2 size={12} color="#FFFFFF" strokeWidth={2.2} />
+                  <Text style={styles.actionBtnHeaderText}>Delete Lead</Text>
+                </TouchableOpacity>
+              )}
             </ScrollView>
           </View>
 

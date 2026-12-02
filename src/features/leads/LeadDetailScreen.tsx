@@ -46,6 +46,8 @@ import {
   variantApi,
 } from '../masters/masterService';
 import { triggerHaptic } from '../../core/utils/haptics';
+import { appStorage } from '../../core/storage/storage';
+import { isSuperAdminRole } from '../../core/utils/roleUtils';
 import { SendQuotationModal } from './components/SendQuotationModal';
 import { EditProspectModal } from './components/EditProspectModal';
 import { ConvertToDealModal } from './components/ConvertToDealModal';
@@ -57,13 +59,41 @@ import { SourceItem, StatusItem, UserItem } from './types';
 interface Props {
   leadId: number;
   onBack: () => void;
+  userRole?: string;
 }
 
 const FOLLOW_UP_TYPES = ['Call', 'Meeting', 'WhatsApp', 'Email', 'Visit', 'Other'];
 const STATUS_OPTIONS = ['Completed', 'Pending', 'Cancelled'];
 
-export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({ leadId, onBack }) => {
+export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
+  leadId,
+  onBack,
+  userRole,
+}) => {
   const navigation = useNavigation<any>();
+  const [storedRole, setStoredRole] = useState<string>(userRole || '');
+  const [isDeletingLead, setIsDeletingLead] = useState(false);
+
+  useEffect(() => {
+    if (userRole) {
+      setStoredRole(userRole);
+      return;
+    }
+    appStorage
+      .getUserProfile()
+      .then((profile) => {
+        if (profile?.role) {
+          const rawRole =
+            typeof profile.role === 'string'
+              ? profile.role
+              : profile.role?.title || profile.role?.name || '';
+          setStoredRole(rawRole);
+        }
+      })
+      .catch(() => {});
+  }, [userRole]);
+
+  const isSuperAdmin = isSuperAdminRole(userRole || storedRole);
   const [lead, setLead] = useState<any>(null);
   const [followUps, setFollowUps] = useState<any[]>([]);
   const [quotations, setQuotations] = useState<any[]>([]);
@@ -317,6 +347,39 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({ leadId, onBack
     }
   };
 
+  const handleDeleteLead = () => {
+    if (!lead || !isSuperAdmin || isDeletingLead) return;
+    triggerHaptic('notificationWarning');
+    Alert.alert(
+      'Delete Lead',
+      `Are you sure you want to delete lead #${lead.id} (${lead.name})?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setIsDeletingLead(true);
+              await leadApi.delete(lead.id);
+              triggerHaptic('notificationSuccess');
+              Alert.alert('Deleted', 'Lead deleted successfully.', [
+                { text: 'OK', onPress: onBack },
+              ]);
+            } catch (err: any) {
+              Alert.alert(
+                'Delete Error',
+                err?.response?.data?.message || err?.message || 'Failed to delete lead.'
+              );
+            } finally {
+              setIsDeletingLead(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const handleDeleteFollowUp = (item: any) => {
     Alert.alert(
       'Delete Follow-Up',
@@ -547,7 +610,12 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({ leadId, onBack
           <Text style={styles.backLabel}>My Leads</Text>
         </TouchableOpacity>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexShrink: 1, marginLeft: 8 }}
+          contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+        >
           <View style={styles.leadIdBadge}>
             <Text style={styles.leadIdText}>Lead #{lead.id}</Text>
           </View>
@@ -564,14 +632,33 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({ leadId, onBack
 
           {/* Convert to Deal Button next to Edit Lead */}
           <TouchableOpacity
-            style={[styles.editLeadTopBtn, { backgroundColor: '#16A34A' }]}
+            style={[styles.editLeadTopBtn, { backgroundColor: '#16A34A', borderColor: '#15803D' }]}
             onPress={() => setShowDealModal(true)}
             activeOpacity={0.8}
           >
             <Award size={13} color="#FFFFFF" strokeWidth={2.4} />
             <Text style={styles.editLeadTopBtnText}>Convert to Deal</Text>
           </TouchableOpacity>
-        </View>
+
+          {/* Delete Lead Button (Super Admin Only) */}
+          {isSuperAdmin && (
+            <TouchableOpacity
+              style={[styles.editLeadTopBtn, { backgroundColor: '#DC2626', borderColor: '#B91C1C' }]}
+              onPress={handleDeleteLead}
+              disabled={isDeletingLead}
+              activeOpacity={0.8}
+            >
+              {isDeletingLead ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Trash2 size={13} color="#FFFFFF" strokeWidth={2.4} />
+                  <Text style={styles.editLeadTopBtnText}>Delete Lead</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
+        </ScrollView>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
