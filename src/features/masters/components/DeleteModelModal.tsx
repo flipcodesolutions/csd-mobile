@@ -15,6 +15,7 @@ interface DeleteModelModalProps {
   visible: boolean;
   targetModel: CarModel | null;
   isDeleting: boolean;
+  errorMessage?: string | null;
   onClose: () => void;
   onConfirm: () => Promise<void>;
 }
@@ -23,6 +24,7 @@ export const DeleteModelModal: React.FC<DeleteModelModalProps> = ({
   visible,
   targetModel,
   isDeleting,
+  errorMessage,
   onClose,
   onConfirm,
 }) => {
@@ -74,47 +76,81 @@ export const DeleteModelModal: React.FC<DeleteModelModalProps> = ({
             Delete Model
           </Text>
 
-          <Text
-            style={[
-              styles.body,
-              { color: isDark ? '#94A3B8' : '#475569' },
-            ]}
-          >
-            Are you sure you want to delete model{' '}
-            <Text
-              style={{
-                fontWeight: '800',
-                color: isDark ? '#FFFFFF' : '#0F172A',
-              }}
-            >
-              "{targetModel.name}"
-            </Text>
-            ?
-          </Text>
-
-          {/* Warning Callout Box */}
-          <View
-            style={[
-              styles.warningBox,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(239, 68, 68, 0.12)'
-                  : '#FEF2F2',
-                borderColor: isDark ? '#7F1D1D' : '#FEE2E2',
-              },
-            ]}
-          >
-            <Text
+          {errorMessage ? (
+            <View
               style={[
-                styles.warningText,
-                { color: isDark ? '#FCA5A5' : '#B91C1C' },
+                styles.warningBox,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(239, 68, 68, 0.14)'
+                    : '#FEF2F2',
+                  borderColor: isDark ? '#7F1D1D' : '#FECACA',
+                  marginTop: 4,
+                },
               ]}
             >
-              ⚠️ Deleting this vehicle model will cascade and unbind all
-              underlying trims and quotation rates from the active showroom
-              catalog.
-            </Text>
-          </View>
+              <Text
+                style={[
+                  styles.errorTitleText,
+                  { color: isDark ? '#FCA5A5' : '#991B1B' },
+                ]}
+              >
+                Deletion Restricted
+              </Text>
+              <Text
+                style={[
+                  styles.warningText,
+                  { color: isDark ? '#FCA5A5' : '#B91C1C' },
+                ]}
+              >
+                {errorMessage}
+              </Text>
+            </View>
+          ) : (
+            <>
+              <Text
+                style={[
+                  styles.body,
+                  { color: isDark ? '#94A3B8' : '#475569' },
+                ]}
+              >
+                Are you sure you want to delete model{' '}
+                <Text
+                  style={{
+                    fontWeight: '800',
+                    color: isDark ? '#FFFFFF' : '#0F172A',
+                  }}
+                >
+                  "{targetModel.name}"
+                </Text>
+                ?
+              </Text>
+
+              {/* Warning Callout Box */}
+              <View
+                style={[
+                  styles.warningBox,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(239, 68, 68, 0.12)'
+                      : '#FEF2F2',
+                    borderColor: isDark ? '#7F1D1D' : '#FEE2E2',
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.warningText,
+                    { color: isDark ? '#FCA5A5' : '#B91C1C' },
+                  ]}
+                >
+                  ⚠️ Deleting this vehicle model will cascade and unbind all
+                  underlying trims and quotation rates from the active showroom
+                  catalog.
+                </Text>
+              </View>
+            </>
+          )}
 
           {/* Action Buttons */}
           <View style={styles.actionRow}>
@@ -135,28 +171,30 @@ export const DeleteModelModal: React.FC<DeleteModelModalProps> = ({
                   { color: isDark ? '#CBD5E1' : '#475569' },
                 ]}
               >
-                Cancel
+                {errorMessage ? 'Close' : 'Cancel'}
               </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[
-                styles.confirmBtn,
-                isDeleting && { opacity: 0.7 },
-              ]}
-              onPress={onConfirm}
-              disabled={isDeleting}
-              activeOpacity={0.85}
-            >
-              {isDeleting ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <Trash2 size={15} color="#FFFFFF" strokeWidth={2.4} />
-                  <Text style={styles.confirmBtnText}>Confirm Delete</Text>
-                </>
-              )}
-            </TouchableOpacity>
+            {!errorMessage && (
+              <TouchableOpacity
+                style={[
+                  styles.confirmBtn,
+                  isDeleting && { opacity: 0.7 },
+                ]}
+                onPress={onConfirm}
+                disabled={isDeleting}
+                activeOpacity={0.85}
+              >
+                {isDeleting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Trash2 size={15} color="#FFFFFF" strokeWidth={2.4} />
+                    <Text style={styles.confirmBtnText}>Delete Model</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </View>
@@ -225,6 +263,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     fontWeight: '600',
+  },
+  errorTitleText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    marginBottom: 4,
   },
   actionRow: {
     flexDirection: 'row',

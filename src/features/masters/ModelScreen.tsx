@@ -37,106 +37,6 @@ import { FabSpeedDial } from '../../shared/FabSpeedDial';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 
-// Resilient default seed models if backend database is fresh/empty
-const DEFAULT_SEED_MODELS: CarModel[] = [
-  {
-    id: 1,
-    name: 'Brezza',
-    brand_id: 1,
-    brand_name: 'Maruti Suzuki',
-    vehicle_segment: '4 Wheeler',
-    status: 'Active',
-  },
-  {
-    id: 2,
-    name: 'Swift',
-    brand_id: 1,
-    brand_name: 'Maruti Suzuki',
-    vehicle_segment: '4 Wheeler',
-    status: 'Active',
-  },
-  {
-    id: 3,
-    name: 'Grand Vitara',
-    brand_id: 1,
-    brand_name: 'Maruti Suzuki',
-    vehicle_segment: '4 Wheeler',
-    status: 'Active',
-  },
-  {
-    id: 4,
-    name: 'Nexon',
-    brand_id: 2,
-    brand_name: 'Tata Motors',
-    vehicle_segment: '4 Wheeler',
-    status: 'Active',
-  },
-  {
-    id: 5,
-    name: 'Punch',
-    brand_id: 2,
-    brand_name: 'Tata Motors',
-    vehicle_segment: '4 Wheeler',
-    status: 'Active',
-  },
-  {
-    id: 6,
-    name: 'Harrier',
-    brand_id: 2,
-    brand_name: 'Tata Motors',
-    vehicle_segment: '4 Wheeler',
-    status: 'Active',
-  },
-  {
-    id: 7,
-    name: 'Thar',
-    brand_id: 3,
-    brand_name: 'Mahindra & Mahindra',
-    vehicle_segment: '4 Wheeler',
-    status: 'Active',
-  },
-  {
-    id: 8,
-    name: 'Scorpio-N',
-    brand_id: 3,
-    brand_name: 'Mahindra & Mahindra',
-    vehicle_segment: '4 Wheeler',
-    status: 'Active',
-  },
-  {
-    id: 9,
-    name: 'Creta',
-    brand_id: 4,
-    brand_name: 'Hyundai Motor India',
-    vehicle_segment: '4 Wheeler',
-    status: 'Active',
-  },
-  {
-    id: 10,
-    name: 'Classic 350',
-    brand_id: 8,
-    brand_name: 'Royal Enfield',
-    vehicle_segment: '2 Wheeler',
-    status: 'Active',
-  },
-  {
-    id: 11,
-    name: 'Hunter 350',
-    brand_id: 8,
-    brand_name: 'Royal Enfield',
-    vehicle_segment: '2 Wheeler',
-    status: 'Active',
-  },
-  {
-    id: 12,
-    name: 'Pulsar NS200',
-    brand_id: 9,
-    brand_name: 'Bajaj Auto',
-    vehicle_segment: '2 Wheeler',
-    status: 'Active',
-  },
-];
-
 interface ModelScreenProps {
   onOpenDrawer?: () => void;
 }
@@ -147,7 +47,7 @@ export const ModelScreen: React.FC<ModelScreenProps> = () => {
   const flatListRef = useRef<FlatList>(null);
 
   // Data states
-  const [models, setModels] = useState<CarModel[]>(DEFAULT_SEED_MODELS);
+  const [models, setModels] = useState<CarModel[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [stats, setStats] = useState<ModelStats>({
     total_models: 0,
@@ -178,6 +78,7 @@ export const ModelScreen: React.FC<ModelScreenProps> = () => {
   // Delete modal states
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<CarModel | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   // 1. Fetch Stats API
@@ -317,9 +218,6 @@ export const ModelScreen: React.FC<ModelScreenProps> = () => {
       }
     } catch (err: any) {
       console.log('Error fetching model master data:', err);
-      if (models.length === 0) {
-        setModels(DEFAULT_SEED_MODELS);
-      }
     } finally {
       setIsLoading(false);
       setIsLoadingMore(false);
@@ -505,32 +403,44 @@ export const ModelScreen: React.FC<ModelScreenProps> = () => {
   // Handlers for Delete
   const handleOpenDelete = (model: CarModel) => {
     setDeleteTarget(model);
+    setDeleteError(null);
     setDeleteModalVisible(true);
   };
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
+    const target = deleteTarget;
+
+    setIsDeleting(true);
+    setDeleteError(null);
     try {
-      setIsDeleting(true);
-      await modelApi.delete(deleteTarget.id);
-      setModels(prev => prev.filter(m => m.id !== deleteTarget.id));
+      const res = await modelApi.delete(target.id);
+      if (res && res.status === false) {
+        const msg = res.message || 'Failed to delete model.';
+        setDeleteError(msg);
+        triggerHaptic('notificationError');
+        showErrorToast('Delete Failed', msg);
+        return;
+      }
+
+      setModels(prev => prev.filter(m => m.id !== target.id));
       triggerHaptic('notificationSuccess');
+      showSuccessToast('Model Deleted', `Model "${target.name}" deleted!`);
       setDeleteModalVisible(false);
       setDeleteTarget(null);
-      showSuccessToast(
-        'Model Deleted',
-        `Model "${deleteTarget.name}" removed from local list.`,
-      );
+      setDeleteError(null);
+      fetchStats();
+      fetchData(1, false, perPage);
     } catch (err: any) {
       console.log('Error deleting model:', err);
-      // Optimistic delete on demo
-      setModels(prev => prev.filter(m => m.id !== deleteTarget.id));
-      setDeleteModalVisible(false);
-      setDeleteTarget(null);
-      showSuccessToast(
-        'Model Deleted',
-        `Model "${deleteTarget.name}" removed from local list.`,
-      );
+      const msg =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.message ||
+        'Failed to delete model.';
+      setDeleteError(msg);
+      triggerHaptic('notificationError');
+      showErrorToast('Delete Failed', msg);
     } finally {
       setIsDeleting(false);
     }
@@ -906,9 +816,11 @@ export const ModelScreen: React.FC<ModelScreenProps> = () => {
         visible={deleteModalVisible}
         targetModel={deleteTarget}
         isDeleting={isDeleting}
+        errorMessage={deleteError}
         onClose={() => {
           setDeleteModalVisible(false);
           setDeleteTarget(null);
+          setDeleteError(null);
         }}
         onConfirm={handleConfirmDelete}
       />

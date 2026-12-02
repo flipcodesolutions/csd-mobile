@@ -25,7 +25,6 @@ import {
   Brand,
   BrandStats,
   BrandVehicleTypeFilter,
-  PRESET_OEM_BRANDS,
 } from './types';
 import { BrandKpiDeck } from './components/BrandKpiDeck';
 import { BrandCard } from './components/BrandCard';
@@ -34,15 +33,6 @@ import { DeleteBrandModal } from './components/DeleteBrandModal';
 import { FabSpeedDial } from '../../shared/FabSpeedDial';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
-
-// Resilient default seed data if database is fresh / empty
-const DEFAULT_SEED_BRANDS: Brand[] = PRESET_OEM_BRANDS.map((p, idx) => ({
-  id: idx + 1,
-  name: p.name,
-  vehicle_type: p.types,
-  status: 'Active',
-  logo: p.logo,
-}));
 
 interface BrandScreenProps {
   onOpenDrawer?: () => void;
@@ -54,7 +44,7 @@ export const BrandScreen: React.FC<BrandScreenProps> = () => {
   const flatListRef = useRef<FlatList>(null);
 
   // Data states
-  const [brands, setBrands] = useState<Brand[]>(DEFAULT_SEED_BRANDS);
+  const [brands, setBrands] = useState<Brand[]>([]);
   const [stats, setStats] = useState<BrandStats>({
     total_brands: 0,
     four_wheeler_brands: 0,
@@ -83,6 +73,7 @@ export const BrandScreen: React.FC<BrandScreenProps> = () => {
   // Delete modal states
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Brand | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   // 1. Fetch Stats API
@@ -141,31 +132,27 @@ export const BrandScreen: React.FC<BrandScreenProps> = () => {
         (typeof raw?.current_page === 'number' ? raw : null) ||
         (typeof raw?.data?.current_page === 'number' ? raw.data : null);
 
-      if (rawList.length > 0) {
-        const parsedBrands: Brand[] = rawList.map((b: any) => {
-          let vt = b.vehicle_type;
-          if (typeof vt === 'string') {
-            try {
-              vt = JSON.parse(vt);
-            } catch {
-              vt = [vt];
-            }
+      const parsedBrands: Brand[] = rawList.map((b: any) => {
+        let vt = b.vehicle_type;
+        if (typeof vt === 'string') {
+          try {
+            vt = JSON.parse(vt);
+          } catch {
+            vt = [vt];
           }
-          if (!Array.isArray(vt)) {
-            vt = ['4 Wheeler'];
-          }
-          return {
-            id: Number(b.id),
-            name: b.name || 'Unknown Brand',
-            vehicle_type: vt,
-            status: b.status || 'Active',
-            logo: b.logo || null,
-          };
-        });
-        setBrands(parsedBrands);
-      } else if (brands.length === 0) {
-        setBrands(DEFAULT_SEED_BRANDS);
-      }
+        }
+        if (!Array.isArray(vt)) {
+          vt = ['4 Wheeler'];
+        }
+        return {
+          id: Number(b.id),
+          name: b.name || 'Unknown Brand',
+          vehicle_type: vt,
+          status: b.status || 'Active',
+          logo: b.logo || null,
+        };
+      });
+      setBrands(parsedBrands);
 
       setPage(pageNumber);
 
@@ -189,9 +176,6 @@ export const BrandScreen: React.FC<BrandScreenProps> = () => {
       }
     } catch (error: any) {
       console.log('Error fetching brands list:', error);
-      if (brands.length === 0) {
-        setBrands(DEFAULT_SEED_BRANDS);
-      }
     } finally {
       setIsLoading(false);
       setIsLoadingMore(false);
@@ -412,34 +396,44 @@ export const BrandScreen: React.FC<BrandScreenProps> = () => {
   const handleOpenDelete = (brand: Brand) => {
     triggerHaptic('impactLight');
     setDeleteTarget(brand);
+    setDeleteError(null);
     setDeleteModalVisible(true);
   };
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
+    const target = deleteTarget;
 
     setIsDeleting(true);
+    setDeleteError(null);
     try {
-      await brandApi.delete(deleteTarget.id);
-      setBrands(prev => prev.filter(b => b.id !== deleteTarget.id));
+      const res = await brandApi.delete(target.id);
+      if (res && res.status === false) {
+        const msg = res.message || 'Failed to delete brand.';
+        setDeleteError(msg);
+        triggerHaptic('notificationError');
+        showErrorToast('Delete Failed', msg);
+        return;
+      }
+
+      setBrands(prev => prev.filter(b => b.id !== target.id));
       triggerHaptic('notificationSuccess');
-      showSuccessToast(
-        'Brand Deleted',
-        `Brand "${deleteTarget.name}" has been removed from catalog.`,
-      );
+      showSuccessToast('Brand Deleted', `Brand "${target.name}" deleted!`);
       setDeleteModalVisible(false);
       setDeleteTarget(null);
+      setDeleteError(null);
       fetchStats();
+      fetchBrands(1, false, perPage);
     } catch (err: any) {
       console.log('Error deleting brand:', err);
-      // Optimistic delete on mobile
-      setBrands(prev => prev.filter(b => b.id !== deleteTarget.id));
-      setDeleteModalVisible(false);
-      setDeleteTarget(null);
-      showSuccessToast(
-        'Brand Deleted',
-        `Brand "${deleteTarget.name}" removed from local list.`,
-      );
+      const msg =
+        err?.response?.data?.message ||
+        err?.response?.data?.error ||
+        err?.message ||
+        'Failed to delete brand.';
+      setDeleteError(msg);
+      triggerHaptic('notificationError');
+      showErrorToast('Delete Failed', msg);
     } finally {
       setIsDeleting(false);
     }
@@ -746,9 +740,11 @@ export const BrandScreen: React.FC<BrandScreenProps> = () => {
         visible={deleteModalVisible}
         item={deleteTarget}
         isDeleting={isDeleting}
+        errorMessage={deleteError}
         onClose={() => {
           setDeleteModalVisible(false);
           setDeleteTarget(null);
+          setDeleteError(null);
         }}
         onConfirm={handleConfirmDelete}
       />

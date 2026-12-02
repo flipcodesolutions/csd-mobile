@@ -17,6 +17,7 @@ interface DeleteBrandModalProps {
   visible: boolean;
   item: Brand | null;
   isDeleting: boolean;
+  errorMessage?: string | null;
   onClose: () => void;
   onConfirm: () => void;
 }
@@ -25,6 +26,7 @@ export const DeleteBrandModal: React.FC<DeleteBrandModalProps> = ({
   visible,
   item,
   isDeleting,
+  errorMessage,
   onClose,
   onConfirm,
 }) => {
@@ -101,34 +103,54 @@ export const DeleteBrandModal: React.FC<DeleteBrandModalProps> = ({
             Delete Brand
           </Text>
 
-          <Text
-            style={[
-              styles.bodyText,
-              { color: isDark ? '#CBD5E1' : '#475569' },
-            ]}
-          >
-            Are you sure you want to delete brand{' '}
-            <Text style={{ fontWeight: '800', color: isDark ? '#FFFFFF' : '#0F172A' }}>
-              "{item.name}"
-            </Text>
-            ?
-          </Text>
+          {errorMessage ? (
+            <View
+              style={[
+                styles.warningCallout,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(239, 68, 68, 0.14)'
+                    : '#FEF2F2',
+                  borderColor: isDark ? '#991B1B' : '#FECACA',
+                  marginTop: 4,
+                },
+              ]}
+            >
+              <Text style={styles.errorTitleText}>Deletion Restricted</Text>
+              <Text style={styles.warningCalloutText}>{errorMessage}</Text>
+            </View>
+          ) : (
+            <>
+              <Text
+                style={[
+                  styles.bodyText,
+                  { color: isDark ? '#CBD5E1' : '#475569' },
+                ]}
+              >
+                Are you sure you want to delete brand{' '}
+                <Text style={{ fontWeight: '800', color: isDark ? '#FFFFFF' : '#0F172A' }}>
+                  "{item.name}"
+                </Text>
+                ?
+              </Text>
 
-          <View
-            style={[
-              styles.warningCallout,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(239, 68, 68, 0.1)'
-                  : '#FFF1F2',
-                borderColor: isDark ? '#991B1B' : '#FECDD3',
-              },
-            ]}
-          >
-            <Text style={styles.warningCalloutText}>
-              ⚠️ Deleting this brand will unbind all associated vehicle models and variant pricing from active showroom quotations.
-            </Text>
-          </View>
+              <View
+                style={[
+                  styles.warningCallout,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(239, 68, 68, 0.1)'
+                      : '#FFF1F2',
+                    borderColor: isDark ? '#991B1B' : '#FECDD3',
+                  },
+                ]}
+              >
+                <Text style={styles.warningCalloutText}>
+                  ⚠️ Deleting this brand will unbind all associated vehicle models and variant pricing from active showroom quotations.
+                </Text>
+              </View>
+            </>
+          )}
 
           {/* Action Buttons */}
           <View style={styles.btnRow}>
@@ -149,30 +171,32 @@ export const DeleteBrandModal: React.FC<DeleteBrandModalProps> = ({
                   { color: isDark ? '#CBD5E1' : '#475569' },
                 ]}
               >
-                Cancel
+                {errorMessage ? 'Close' : 'Cancel'}
               </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[
-                styles.deleteBtn,
-                isDeleting && styles.deleteBtnDisabled,
-              ]}
-              onPress={() => {
-                triggerHaptic('notificationWarning');
-                onConfirm();
-              }}
-              disabled={isDeleting}
-            >
-              {isDeleting ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <Trash2 size={15} color="#FFFFFF" strokeWidth={2.2} />
-                  <Text style={styles.deleteBtnText}>Confirm Delete</Text>
-                </>
-              )}
-            </TouchableOpacity>
+            {!errorMessage && (
+              <TouchableOpacity
+                style={[
+                  styles.deleteBtn,
+                  isDeleting && styles.deleteBtnDisabled,
+                ]}
+                onPress={() => {
+                  triggerHaptic('notificationWarning');
+                  onConfirm();
+                }}
+                disabled={isDeleting}
+              >
+                {isDeleting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Trash2 size={15} color="#FFFFFF" strokeWidth={2.2} />
+                    <Text style={styles.deleteBtnText}>Delete Brand</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </View>
@@ -243,6 +267,12 @@ const styles = StyleSheet.create({
     color: '#DC2626',
     lineHeight: 16,
     fontWeight: '500',
+  },
+  errorTitleText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#991B1B',
+    marginBottom: 4,
   },
   btnRow: {
     flexDirection: 'row',
