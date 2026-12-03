@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 import { api } from '../../core/api/client';
 import {
   BrandStats,
@@ -476,11 +475,21 @@ export const leadStatusApi = {
 // 8. User Master API
 // --------------------------------------------------------------------------
 export const userApi = {
-  getAll: async (params?: { all?: boolean | number; per_page?: number; page?: number }) => {
+  getAll: async (params?: {
+    all?: boolean | number;
+    per_page?: number;
+    page?: number;
+    status?: string;
+    search?: string;
+    role?: string;
+  }) => {
     const cleanParams: Record<string, any> = {};
     if (params?.all) cleanParams.all = 1;
     if (params?.per_page) cleanParams.per_page = params.per_page;
     if (params?.page) cleanParams.page = params.page;
+    if (params?.status) cleanParams.status = params.status;
+    if (params?.search) cleanParams.search = params.search;
+    if (params?.role) cleanParams.role = params.role;
     const response = await api.get('/users', { params: cleanParams });
     return response.data;
   },
@@ -510,6 +519,14 @@ export const userApi = {
   },
   delete: async (id: number) => {
     const response = await api.delete(`/users/${id}`);
+    return response.data;
+  },
+  restore: async (id: number) => {
+    const response = await api.post(`/users/${id}/restore`);
+    return response.data;
+  },
+  forceDelete: async (id: number) => {
+    const response = await api.delete(`/users/${id}/force`);
     return response.data;
   },
 };

@@ -34,6 +34,15 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
+import {
+  extractApiErrorMessage,
+  formatAccessoriesDisplay,
+  getLoggedInUserReceivedBy,
+  hasAccessoriesValue,
+  normalizeAccessoriesDiscount,
+  parseAccessoriesNumeric,
+} from '../../../core/utils/followUpOptions';
+import { showErrorToast } from '../../../core/utils/toast';
 import { StartAlignedInput } from '../../../shared';
 import { CustomerLead, INSURANCE_TYPE_OPTIONS, REMINDER_DAYS_OPTIONS } from '../types';
 import { ConvertLeadDealPayload } from '../../deals/dealService';
@@ -92,7 +101,7 @@ export function formatIndianCurrency(val: string | number): string {
   return `₹${num.toLocaleString('en-IN')}`;
 }
 
-export const PAYMENT_TYPES = ['Token Advance', 'Down Payment', 'Part Payment'] as const;
+export const PAYMENT_TYPES = ['Booking Amount', 'Down Payment', 'Part Payment'] as const;
 export const PAYMENT_MODES = ['UPI / QR Code', 'NEFT / RTGS', 'Cash', 'Cheque'] as const;
 export const TOP_INSURERS = ['HDFC ERGO', 'ICICI Lombard', 'Tata AIG', 'SBI General', 'Bajaj Allianz', 'New India Assurance'];
 
@@ -148,9 +157,9 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
   const [deliveryDate, setDeliveryDate] = useState('');
   const [showDeliveryDatePicker, setShowDeliveryDatePicker] = useState(false);
 
-  // Section 3: Initial Payment (Token Advance)
+  // Section 3: Initial Payment (Booking Amount)
   const [advanceAmount, setAdvanceAmount] = useState('');
-  const [paymentType, setPaymentType] = useState<string>('Token Advance');
+  const [paymentType, setPaymentType] = useState<string>('Booking Amount');
   const [paymentMode, setPaymentMode] = useState<string>('UPI / QR Code');
   const [transactionRef, setTransactionRef] = useState('');
   const [bankName, setBankName] = useState('');
@@ -179,7 +188,9 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
   };
   const totalNum = toNonNegInt(totalAmount);
   const cashNum = toNonNegInt(cashDiscount);
-  const accNum = toNonNegInt(accessoriesDiscount);
+  const accRaw = normalizeAccessoriesDiscount(accessoriesDiscount);
+  const accNum = parseAccessoriesNumeric(accRaw);
+  const hasAccDiscount = hasAccessoriesValue(accRaw);
   const otherNum = toNonNegInt(otherDiscount);
   const discountNum = cashNum + accNum + otherNum;
   const netPayable = Math.max(0, totalNum - discountNum);
@@ -222,17 +233,17 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
       setVinChassis('');
       setHasInsurance('No');
       setAdvanceAmount('');
-      setPaymentType('Token Advance');
+      setPaymentType('Booking Amount');
       setPaymentMode('UPI / QR Code');
       setTransactionRef('');
       setBankName('');
-      if (lead.assigned_user_name) {
-        setReceivedBy(lead.assigned_user_name);
-      } else {
-        appStorage.getUserProfile().then((u) => {
-          if (u?.name) setReceivedBy(u.name);
-        }).catch(() => {});
-      }
+      getLoggedInUserReceivedBy()
+        .then((formatted) => {
+          setReceivedBy(formatted || lead.assigned_user_name || '');
+        })
+        .catch(() => {
+          setReceivedBy(lead.assigned_user_name || '');
+        });
       setPaymentNotes('');
 
       // Initial insurance default dates
@@ -317,6 +328,13 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
       );
       return false;
     }
+    if (mapPaymentMode(paymentMode) === 'cash' && !receivedBy.trim()) {
+      Alert.alert(
+        'Required Field',
+        'Please enter who received the cash booking payment.'
+      );
+      return false;
+    }
     return true;
   };
 
@@ -340,7 +358,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
         quotation_id: selectedQuotationId || undefined,
         total_amount: totalNum,
         cash_discount: cashNum,
-        accessories_discount: accNum,
+        accessories_discount: accRaw,
         other_discount: otherNum,
         discount_amount: discountNum,
         color: vehicleColor.trim(),
@@ -349,17 +367,22 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
         has_insurance: hasInsurance,
         initial_payment: {
           amount: advanceNum,
-          payment_type: paymentType.toLowerCase().replace(/\s+/g, '_'),
+          payment_type:
+            paymentType.toLowerCase().includes('booking') ||
+            paymentType.toLowerCase().includes('token')
+              ? 'token_advance'
+              : paymentType.toLowerCase().replace(/\s+/g, '_'),
           payment_mode: normalizedMode,
           transaction_reference: normalizedMode === 'cash' ? undefined : transactionRef,
           bank_name: normalizedMode === 'cash' ? undefined : bankName,
+          received_by: normalizedMode === 'cash' ? receivedBy.trim() : '',
           notes: paymentNotes,
         },
         advance_amount: advanceNum,
         balance_amount: pendingBalance,
         deal_title: `DEAL-${lead.id}-${(lead.name || 'CUSTOMER').replace(/\s+/g, '').toUpperCase()}`,
         deal_stage: 'Booked',
-        notes: `Converted to deal by ${receivedBy}. Advance Token: ₹${advanceNum}`,
+        notes: `Converted to booking${normalizedMode === 'cash' && receivedBy.trim() ? ` by ${receivedBy.trim()}` : ''}. Booking Amount: ₹${advanceNum}`,
       };
 
       if (hasInsurance === 'Yes' && insuranceDetails) {
@@ -370,13 +393,8 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
       setInsuranceModalVisible(false);
       onClose();
     } catch (err: any) {
-      const apiMsg =
-        err?.response?.data?.message ||
-        (err?.response?.data?.errors
-          ? Object.values(err.response.data.errors).flat().join(', ')
-          : null) ||
-        err?.message ||
-        'Failed to convert lead to deal.';
+      const apiMsg = extractApiErrorMessage(err, 'Failed to convert lead to booking.');
+      showErrorToast('Conversion Failed', apiMsg);
       Alert.alert('Conversion Failed', apiMsg);
     } finally {
       setIsSubmitting(false);
@@ -463,11 +481,11 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Award size={18} color="#16A34A" strokeWidth={2.5} />
                 <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
-                  Convert Lead to Deal & Booking
+                  Convert Lead to Booking
                 </Text>
               </View>
               <Text style={[styles.headerSub, { color: colors.textSecondary }]}>
-                Lock vehicle booking, generate deal contract & record advance token
+                Lock vehicle booking, generate contract & record booking amount
               </Text>
             </View>
 
@@ -680,10 +698,9 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                         },
                       ]}
                       value={accessoriesDiscount}
-                      onChangeText={(t) => setAccessoriesDiscount(t.replace(/\D/g, ''))}
-                      placeholder="0"
+                      onChangeText={setAccessoriesDiscount}
+                      placeholder="0 or items"
                       placeholderTextColor={colors.textMuted}
-                      keyboardType="numeric"
                     />
                   </View>
 
@@ -709,7 +726,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                   </View>
                 </View>
 
-                {discountNum > 0 && (
+                {(discountNum > 0 || hasAccDiscount) && (
                   <View
                     style={{
                       marginTop: 8,
@@ -729,7 +746,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                       </Text>
                     </View>
                     <Text style={{ fontSize: 11, marginTop: 3, color: isDark ? '#FDE68A' : '#B45309' }}>
-                      Cash ₹{cashNum.toLocaleString('en-IN')} • Accessories ₹{accNum.toLocaleString('en-IN')} • Other ₹{otherNum.toLocaleString('en-IN')}
+                      Cash ₹{cashNum.toLocaleString('en-IN')} • Accessories {formatAccessoriesDisplay(accRaw)} • Other ₹{otherNum.toLocaleString('en-IN')}
                     </Text>
                     <Text style={{ fontSize: 10.5, marginTop: 4, color: isDark ? '#FBBF24' : '#92400E' }}>
                       ⏳ Discount request will be sent to Admin & Sales Manager Dashboard. Deal will become Booking Done only after approval.
@@ -873,7 +890,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
               <View style={styles.sectionTitleRow}>
                 <View style={[styles.sectionIndicator, { backgroundColor: '#10B981' }]} />
                 <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-                  3. Initial Payment (Token Advance)
+                  3. Initial Payment (Booking Amount)
                 </Text>
               </View>
 
@@ -1042,26 +1059,28 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                 </>
               )}
 
-              {/* Received By */}
-              <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  RECEIVED BY (PERSON NAME)
-                </Text>
-                <StartAlignedInput
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#CBD5E1',
-                      color: colors.textPrimary,
-                    },
-                  ]}
-                  value={receivedBy}
-                  onChangeText={setReceivedBy}
-                  placeholder="Executive Name"
-                  placeholderTextColor={colors.textMuted}
-                />
-              </View>
+              {/* Received By (Only required/shown in Cash mode) */}
+              {paymentMode === 'Cash' && (
+                <View style={styles.fieldGroup}>
+                  <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+                    RECEIVED BY (PERSON NAME) <Text style={styles.reqStar}>*</Text>
+                  </Text>
+                  <StartAlignedInput
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
+                        borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                        color: colors.textPrimary,
+                      },
+                    ]}
+                    value={receivedBy}
+                    onChangeText={setReceivedBy}
+                    placeholder="Executive Name (Role)"
+                    placeholderTextColor={colors.textMuted}
+                  />
+                </View>
+              )}
 
               {/* Payment Notes */}
               <View style={styles.fieldGroup}>
@@ -1156,7 +1175,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                 <Text style={styles.submitBtnText}>
                   {hasInsurance === 'Yes'
                     ? 'Proceed to Insurance Policy ➔'
-                    : 'Confirm & Convert Deal'}
+                    : 'Confirm & Convert Booking'}
                 </Text>
               )}
             </TouchableOpacity>
@@ -1595,7 +1614,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <Text style={styles.submitBtnText}>
-                    Save Policy & Convert Deal
+                    Save Policy & Convert Booking
                   </Text>
                 )}
               </TouchableOpacity>

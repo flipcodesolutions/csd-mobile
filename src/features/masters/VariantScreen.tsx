@@ -36,6 +36,7 @@ import { DeleteVariantModal } from './components/DeleteVariantModal';
 import { FabSpeedDial } from '../../shared/FabSpeedDial';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 
 // Resilient default seed data if database is fresh
 const DEFAULT_SEED_VARIANTS: VehicleVariant[] = [
@@ -157,6 +158,7 @@ export const VariantScreen: React.FC<VariantScreenProps> = () => {
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<VehicleVariant | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // 1. Fetch Stats API
   const fetchStats = async () => {
@@ -461,7 +463,9 @@ export const VariantScreen: React.FC<VariantScreenProps> = () => {
       const mObj = models.find(m => m.id === payload.model_id);
 
       if (editingItem) {
-        await variantApi.update(editingItem.id, payload);
+        const res = await variantApi.update(editingItem.id, payload);
+        const apiErr = getApiResponseError(res, 'Unable to update variant.');
+        if (apiErr) throw new Error(apiErr);
         setVariants(prev =>
           prev.map(v =>
             v.id === editingItem.id
@@ -483,11 +487,13 @@ export const VariantScreen: React.FC<VariantScreenProps> = () => {
         triggerHaptic('notificationSuccess');
         showSuccessToast(
           'Trim Updated',
-          `Variant "${payload.name}" updated successfully.`,
+          res?.message || `Variant "${payload.name}" updated successfully.`,
         );
       } else {
         const createData = payload as CreateVariantPayload;
         const res = await variantApi.create(createData);
+        const apiErr = getApiResponseError(res, 'Unable to save variant.');
+        if (apiErr) throw new Error(apiErr);
         const newId =
           res?.data?.id ||
           (variants.length > 0 ? Math.max(...variants.map(v => v.id)) + 1 : 1);
@@ -507,7 +513,7 @@ export const VariantScreen: React.FC<VariantScreenProps> = () => {
         triggerHaptic('notificationSuccess');
         showSuccessToast(
           'Trim Saved',
-          `Variant "${payload.name}" added to catalog.`,
+          res?.message || `Variant "${payload.name}" added to catalog.`,
         );
       }
     } catch (err: any) {
@@ -519,32 +525,42 @@ export const VariantScreen: React.FC<VariantScreenProps> = () => {
   // Delete Handlers
   const handleOpenDelete = (variant: VehicleVariant) => {
     setDeleteTarget(variant);
+    setDeleteError(null);
     setDeleteModalVisible(true);
   };
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
+    const target = deleteTarget;
+    setIsDeleting(true);
+    setDeleteError(null);
     try {
-      setIsDeleting(true);
-      await variantApi.delete(deleteTarget.id);
-      setVariants(prev => prev.filter(v => v.id !== deleteTarget.id));
+      const res = await variantApi.delete(target.id);
+      const apiErr = getApiResponseError(res, 'Failed to delete variant.');
+      if (apiErr) {
+        setDeleteError(apiErr);
+        triggerHaptic('notificationError');
+        showErrorToast('Delete Failed', apiErr);
+        return;
+      }
+
+      setVariants(prev => prev.filter(v => v.id !== target.id));
       triggerHaptic('notificationSuccess');
-      setDeleteModalVisible(false);
-      setDeleteTarget(null);
       showSuccessToast(
         'Variant Deleted',
-        `Trim "${deleteTarget.name}" removed from local list.`,
+        res?.message || `Trim "${target.name}" deleted!`,
       );
+      setDeleteModalVisible(false);
+      setDeleteTarget(null);
+      setDeleteError(null);
+      fetchStats();
+      fetchData(1, false, perPage);
     } catch (err: any) {
       console.log('Error deleting variant:', err);
-      // Demo optimistic delete
-      setVariants(prev => prev.filter(v => v.id !== deleteTarget.id));
-      setDeleteModalVisible(false);
-      setDeleteTarget(null);
-      showSuccessToast(
-        'Variant Deleted',
-        `Trim "${deleteTarget.name}" removed from local list.`,
-      );
+      const msg = extractApiErrorMessage(err, 'Failed to delete variant.');
+      setDeleteError(msg);
+      triggerHaptic('notificationError');
+      showErrorToast('Delete Failed', msg);
     } finally {
       setIsDeleting(false);
     }
@@ -889,9 +905,11 @@ export const VariantScreen: React.FC<VariantScreenProps> = () => {
         visible={deleteModalVisible}
         targetVariant={deleteTarget}
         isDeleting={isDeleting}
+        errorMessage={deleteError}
         onClose={() => {
           setDeleteModalVisible(false);
           setDeleteTarget(null);
+          setDeleteError(null);
         }}
         onConfirm={handleConfirmDelete}
       />

@@ -9,11 +9,11 @@ import {
 import {
   CheckCheck,
   FileCheck,
-  FileText,
   PhoneCall,
   PhoneOff,
   Tag,
   Trophy,
+  Truck,
   XCircle,
 } from 'lucide-react-native';
 import { useTheme } from '../../../core/theme/ThemeContext';
@@ -57,11 +57,11 @@ export const FollowUpStatusDeck: React.FC<FollowUpStatusDeckProps> = ({
       icon: PhoneCall,
     },
     {
-      id: 'Quotation Requested',
-      title: 'Quotation Requested',
-      subtitle: OUTCOME_SUBTITLES['Quotation Requested'],
+      id: 'Delivered',
+      title: 'Delivered',
+      subtitle: OUTCOME_SUBTITLES.Delivered,
       accentColor: '#D97706',
-      icon: FileText,
+      icon: Truck,
     },
     {
       id: 'Quotation Sent',

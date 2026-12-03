@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Keyboard,
   KeyboardAvoidingView,
@@ -18,7 +17,9 @@ import { Calendar, Lock } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
-import { StartAlignedInput } from '../../../shared';
+import { extractApiErrorMessage } from '../../../core/utils/followUpOptions';
+import { showErrorToast } from '../../../core/utils/toast';
+import { FieldValidationTip, StartAlignedInput } from '../../../shared';
 import { leadApi } from '../leadService';
 import { modelApi, variantApi } from '../../masters/masterService';
 import { DatePickerModal } from './DatePickerModal';
@@ -65,9 +66,12 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
   const insets = useSafeAreaInsets();
 
   const isEdit = !!lead;
+  const scrollRef = useRef<any>(null);
 
   // Keyboard avoidance tracking
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     const showSub = Keyboard.addListener(
@@ -207,7 +211,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
   useEffect(() => {
     if (lead) {
       setName(lead.name || '');
-      setPhone(lead.phone || '');
+      const rawPhoneDigits = String(lead.phone || '').replace(/\D/g, '');
+      setPhone(rawPhoneDigits.length > 10 ? rawPhoneDigits.slice(-10) : rawPhoneDigits);
       setEmail(lead.email || '');
       setHomeTown(lead.home_town || lead.city || '');
       setPosting(lead.posting || '');
@@ -274,11 +279,14 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
     }
     setDuplicateLeadInfo(null);
     setConfirmedDuplicatePhone('');
+    setFieldErrors({});
+    setSubmitError(null);
   }, [lead, visible, brands, sources, statuses, users]);
 
   const executeSubmit = async () => {
     try {
       setIsSubmitting(true);
+      setSubmitError(null);
       const selectedBrand = brands.find((b) => Number(b.id) === Number(brandId));
       const selectedModel = mergedModels.find((m) => Number(m.id) === Number(modelId));
       const selectedVariant = mergedVariants.find((v) => Number(v.id) === Number(variantId));
@@ -326,24 +334,50 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
       await onSubmit(payload);
       setDuplicateLeadInfo(null);
       setConfirmedDuplicatePhone('');
+      setFieldErrors({});
+      setSubmitError(null);
       onClose();
     } catch (err: any) {
-      Alert.alert('Submission Error', err?.message || 'Failed to save lead information.');
+      const msg = extractApiErrorMessage(err, 'Failed to save lead information.');
+      setSubmitError(msg);
+      showErrorToast('Save Failed', msg);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleSubmit = async () => {
-    if (!name.trim()) {
-      Alert.alert('Required Field', 'Please enter customer name.');
-      return;
-    }
+    setSubmitError(null);
+    const nextErrors: Record<string, string> = {};
     const cleanPhone = phone.replace(/\D/g, '');
-    if (!cleanPhone || cleanPhone.length < 10) {
-      Alert.alert('Required Field', 'Please enter a valid 10-digit phone number.');
+
+    if (!name.trim()) {
+      nextErrors.name = 'Please fill in this field.';
+    }
+    if (!cleanPhone) {
+      nextErrors.phone = 'Please fill in this field.';
+    } else if (cleanPhone.length !== 10) {
+      nextErrors.phone = 'Enter 10-digit number.';
+    }
+    if (!brandId) {
+      nextErrors.brand = 'Please select a brand.';
+    } else if (!modelId) {
+      nextErrors.model = 'Please select a model.';
+    } else if (!variantId) {
+      nextErrors.variant = 'Please select a variant.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      triggerHaptic('notificationWarning');
+      if (nextErrors.name || nextErrors.phone) {
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
+      } else {
+        scrollRef.current?.scrollTo({ y: 320, animated: true });
+      }
       return;
     }
+    setFieldErrors({});
 
     if (!isEdit && cleanPhone.length === 10 && confirmedDuplicatePhone !== cleanPhone) {
       try {
@@ -486,6 +520,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
 
           {/* Scrollable Form */}
           <ScrollView
+            ref={scrollRef}
             style={styles.formScroll}
             contentContainerStyle={[
               styles.formContent,
@@ -524,15 +559,25 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                     styles.input,
                     {
                       backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                      borderColor: fieldErrors.name
+                        ? '#EA580C'
+                        : isDark
+                        ? '#1E293B'
+                        : '#CBD5E1',
                       color: colors.textPrimary,
                     },
                   ]}
                   value={name}
-                  onChangeText={setName}
+                  onChangeText={(val) => {
+                    setName(val);
+                    if (fieldErrors.name) {
+                      setFieldErrors((prev) => ({ ...prev, name: '' }));
+                    }
+                  }}
                   placeholder="e.g. Maj. Rohit Sharma / Jinal Pujara"
                   placeholderTextColor={colors.textMuted}
                 />
+                <FieldValidationTip message={fieldErrors.name} />
               </View>
 
               {/* Phone & Email Row */}
@@ -547,7 +592,11 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                         styles.phonePrefix,
                         {
                           backgroundColor: isDark ? '#162030' : '#F1F5F9',
-                          borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                          borderColor: fieldErrors.phone
+                            ? '#EA580C'
+                            : isDark
+                            ? '#1E293B'
+                            : '#CBD5E1',
                         },
                       ]}
                     >
@@ -560,17 +609,28 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                         styles.phoneInput,
                         {
                           backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                          borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                          borderColor: fieldErrors.phone
+                            ? '#EA580C'
+                            : isDark
+                            ? '#1E293B'
+                            : '#CBD5E1',
                           color: colors.textPrimary,
                         },
                       ]}
                       value={phone}
-                      onChangeText={setPhone}
+                      onChangeText={(val) => {
+                        setPhone(val.replace(/\D/g, '').slice(0, 10));
+                        if (fieldErrors.phone) {
+                          setFieldErrors((prev) => ({ ...prev, phone: '' }));
+                        }
+                      }}
                       placeholder="9876543210"
                       placeholderTextColor={colors.textMuted}
                       keyboardType="phone-pad"
+                      maxLength={10}
                     />
                   </View>
+                  <FieldValidationTip message={fieldErrors.phone} />
                 </View>
 
                 <View style={styles.colCell}>
@@ -857,6 +917,14 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                             setModelId(null);
                             setVariantId(null);
                             setVariantPrice('');
+                            if (fieldErrors.brand || fieldErrors.model || fieldErrors.variant) {
+                              setFieldErrors((prev) => ({
+                                ...prev,
+                                brand: '',
+                                model: '',
+                                variant: '',
+                              }));
+                            }
                           }}
                         >
                           <Text
@@ -878,13 +946,14 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                     })}
                   </ScrollView>
                 )}
+                <FieldValidationTip message={fieldErrors.brand} />
               </View>
 
               {/* Model Selection Chips (Only after Brand is selected) */}
               {brandId !== null && (
                 <View style={styles.fieldGroup}>
                   <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                    MODEL
+                    MODEL <Text style={styles.reqStar}>*</Text>
                   </Text>
                   {filteredModels.length === 0 ? (
                     <Text style={{ fontSize: 12, color: colors.textMuted, paddingVertical: 4 }}>
@@ -920,6 +989,13 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                               setModelId(m.id);
                               setVariantId(null);
                               setVariantPrice('');
+                              if (fieldErrors.model || fieldErrors.variant) {
+                                setFieldErrors((prev) => ({
+                                  ...prev,
+                                  model: '',
+                                  variant: '',
+                                }));
+                              }
                             }}
                           >
                             <Text
@@ -941,6 +1017,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                       })}
                     </ScrollView>
                   )}
+                  <FieldValidationTip message={fieldErrors.model} />
                 </View>
               )}
 
@@ -948,7 +1025,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
               {modelId !== null && (
                 <View style={styles.fieldGroup}>
                   <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                    VARIANT
+                    VARIANT <Text style={styles.reqStar}>*</Text>
                   </Text>
                   {isLoadingVariants && filteredVariants.length === 0 ? (
                     <View style={{ paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -991,6 +1068,9 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                               setVariantId(v.id);
                               const vPrice = v.price || (v as any).on_road_price || '';
                               setVariantPrice(vPrice ? String(vPrice) : '');
+                              if (fieldErrors.variant) {
+                                setFieldErrors((prev) => ({ ...prev, variant: '' }));
+                              }
                             }}
                           >
                             <Text
@@ -1012,6 +1092,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                       })}
                     </ScrollView>
                   )}
+                  <FieldValidationTip message={fieldErrors.variant} />
                 </View>
               )}
 
@@ -1376,6 +1457,14 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
               </View>
             </View>
           </ScrollView>
+
+          {!!submitError && (
+            <View style={{ paddingHorizontal: 18, paddingVertical: 8, backgroundColor: isDark ? '#450A0A' : '#FEF2F2', borderTopWidth: 1, borderTopColor: isDark ? '#7F1D1D' : '#FECACA' }}>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: isDark ? '#FCA5A5' : '#991B1B' }}>
+                {submitError}
+              </Text>
+            </View>
+          )}
 
           {/* Action Footer */}
           <View

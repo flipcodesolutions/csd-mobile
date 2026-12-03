@@ -29,9 +29,13 @@ import {
 import { CreateDealPaymentPayload, Deal, DealItem } from '../types';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
+import {
+  extractApiErrorMessage,
+  getApiResponseError,
+  getLoggedInUserReceivedBy,
+} from '../../../core/utils/followUpOptions';
 import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
 import { dealService } from '../dealService';
-import { appStorage } from '../../../core/storage/storage';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 
 interface AddDealInvoiceModalProps {
@@ -42,11 +46,9 @@ interface AddDealInvoiceModalProps {
 }
 
 export const PAYMENT_TYPE_OPTIONS = [
-  'Part Payment',
-  'Token Advance',
   'Down Payment',
-  'Final Settlement',
-  'Full Payment',
+  'Booking Amount',
+  'Part Payment',
 ];
 
 export const PAYMENT_MODE_OPTIONS = [
@@ -94,14 +96,14 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
   });
   const [showDatePicker, setShowDatePicker] = useState(false);
 
-  const [paymentType, setPaymentType] = useState('Part Payment');
+  const [paymentType, setPaymentType] = useState('Down Payment');
   const [showTypePicker, setShowTypePicker] = useState(false);
 
   const [amountPaid, setAmountPaid] = useState('');
   const [paymentMode, setPaymentMode] = useState('UPI / GPay / QR');
   const [showModePicker, setShowModePicker] = useState(false);
 
-  const [receivedBy, setReceivedBy] = useState('Admin User');
+  const [receivedBy, setReceivedBy] = useState('');
   const [transactionRef, setTransactionRef] = useState('');
   const [bankName, setBankName] = useState('HDFC Bank');
   const [remarks, setRemarks] = useState('');
@@ -120,13 +122,11 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
   const isCash = paymentMode.toLowerCase().trim() === 'cash';
 
   useEffect(() => {
-    const loadUser = async () => {
-      try {
-        const u = await appStorage.getUserProfile();
-        if (u?.name) setReceivedBy(u.name);
-      } catch (e) {}
-    };
-    loadUser();
+    getLoggedInUserReceivedBy()
+      .then((formatted) => {
+        if (formatted) setReceivedBy(formatted);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -144,15 +144,27 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
 
       setAmountPaid('');
 
+      const netVal = Number(deal.net_amount || deal.total_amount || 0);
+      const totalPaid = Number(deal.paid_amount ?? deal.total_paid ?? 0);
+      const remaining = Number(deal.balance_amount ?? Math.max(0, netVal - totalPaid));
+      const invoicesCount = Array.isArray(deal.payments) ? deal.payments.length : 0;
+      let defaultType = 'Down Payment';
+      if (invoicesCount === 0) {
+        defaultType = 'Booking Amount';
+      } else if (remaining > 0) {
+        defaultType = 'Part Payment';
+      }
+      setPaymentType(defaultType);
+
       const vehicleName = deal.model_variant || deal.model_name || 'Vehicle';
       setRemarks(
-        `Part Payment payment for Deal ${deal.deal_number || deal.id} - Customer: ${deal.customer_name}`
+        `${defaultType} payment for Deal ${deal.deal_number || deal.id} - Customer: ${deal.customer_name}`
       );
 
       // Default item (amount starts blank until user enters Amount Paid)
       setInvoiceItems([
         {
-          description: `Part Payment for ${vehicleName} (${deal.deal_number || `DEAL-${deal.id}`})`,
+          description: `${defaultType} for ${vehicleName} (${deal.deal_number || `DEAL-${deal.id}`})`,
           hsn_code: '998313',
           hsn: '998313',
           quantity: 1,
@@ -214,6 +226,10 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
       setErrorMessage('Please enter a valid amount paid greater than ₹0.');
       return;
     }
+    if (isCash && !receivedBy.trim()) {
+      setErrorMessage('Please enter who received the cash payment.');
+      return;
+    }
 
     const finalRef = (transactionRef || '').trim() ||
       (isCash ? 'CASH-RECEIPT' : `UTR${Math.floor(100000000 + Math.random() * 900000000)}`);
@@ -228,7 +244,7 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
         payment_mode: paymentMode,
         payment_reference: finalRef,
         transaction_reference: finalRef,
-        received_by: isCash ? 'Admin User' : (receivedBy.trim() || 'Admin User'),
+        received_by: isCash ? receivedBy.trim() : '',
         bank_name: isCash ? 'Cash Counter' : (bankName.trim() || 'HDFC Bank'),
         remarks: remarks.trim() || undefined,
         invoice_number: invoiceNumber.trim() || undefined,
@@ -241,18 +257,21 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
         })),
       };
 
-      console.log('[AddDealInvoiceModal] Submitting invoice payment payload:', payload);
-      await dealService.addPayment(payload);
-      showSuccessToast('Invoice Generated', `Recorded payment of ${formatInr(paidNum)} for ${deal.deal_number}.`);
+      const res = await dealService.addPayment(payload);
+      const apiErr = getApiResponseError(res, 'Could not record invoice payment.');
+      if (apiErr) {
+        setErrorMessage(apiErr);
+        showErrorToast('Payment Failed', apiErr);
+        return;
+      }
+      showSuccessToast(
+        'Invoice Generated',
+        res?.message || 'Payment & invoice recorded successfully!'
+      );
       onSuccess();
       onClose();
     } catch (err: any) {
-      const msg =
-        err?.response?.data?.message ||
-        err?.response?.data?.error ||
-        err?.message ||
-        'Could not record invoice payment.';
-      console.log('[AddDealInvoiceModal] Invoice Generation Failed:', msg);
+      const msg = extractApiErrorMessage(err, 'Could not record invoice payment.');
       setErrorMessage(msg);
       showErrorToast('Invoice Generation Failed', msg);
     } finally {
@@ -543,6 +562,20 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
                         onPress={() => {
                           setPaymentType(t);
                           setShowTypePicker(false);
+                          const vehicleName = deal?.model_variant || deal?.model_name || 'Vehicle';
+                          setInvoiceItems((prev) =>
+                            prev.map((item, idx) =>
+                              idx === 0
+                                ? {
+                                    ...item,
+                                    description: `${t} for ${vehicleName} (${deal?.deal_number || `DEAL-${deal?.id}`})`,
+                                  }
+                                : item
+                            )
+                          );
+                          setRemarks(
+                            `${t} payment for Deal ${deal?.deal_number || deal?.id} - Customer: ${deal?.customer_name}`
+                          );
                         }}
                       >
                         <Text
@@ -644,8 +677,8 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
                 )}
               </View>
 
-              {/* Received By is HIDDEN when paymentMode is Cash */}
-              {!isCash && (
+              {/* Received By is only required/shown when paymentMode is Cash */}
+              {isCash && (
                 <View style={styles.gridCol}>
                   <Text style={[styles.fieldLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                     Received By <Text style={styles.req}>*</Text>
@@ -661,7 +694,7 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
                     ]}
                     value={receivedBy}
                     onChangeText={setReceivedBy}
-                    placeholder="Admin User"
+                    placeholder="Name (Role)"
                     placeholderTextColor="#94A3B8"
                   />
                 </View>

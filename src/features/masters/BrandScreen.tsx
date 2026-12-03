@@ -33,6 +33,7 @@ import { DeleteBrandModal } from './components/DeleteBrandModal';
 import { FabSpeedDial } from '../../shared/FabSpeedDial';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 
 interface BrandScreenProps {
   onOpenDrawer?: () => void;
@@ -327,6 +328,11 @@ export const BrandScreen: React.FC<BrandScreenProps> = () => {
       if (editingBrand) {
         // Edit flow
         const res = await brandApi.update(editingBrand.id, data);
+        const apiErr = getApiResponseError(res, 'Unable to update brand.');
+        if (apiErr) {
+          showErrorToast('Update Failed', apiErr);
+          return;
+        }
         const resolvedLogo =
           res?.data?.logo ||
           (data.logoFile
@@ -350,11 +356,16 @@ export const BrandScreen: React.FC<BrandScreenProps> = () => {
         triggerHaptic('notificationSuccess');
         showSuccessToast(
           'Brand Updated',
-          `Manufacturer "${data.name}" updated successfully.`,
+          res?.message || `Manufacturer "${data.name}" updated successfully.`,
         );
       } else {
         // Add flow
         const res = await brandApi.create(data);
+        const apiErr = getApiResponseError(res, 'Unable to save brand.');
+        if (apiErr) {
+          showErrorToast('Save Failed', apiErr);
+          return;
+        }
         const newId =
           res?.data?.id ||
           (brands.length > 0 ? Math.max(...brands.map(b => b.id)) + 1 : 1);
@@ -371,24 +382,13 @@ export const BrandScreen: React.FC<BrandScreenProps> = () => {
         triggerHaptic('notificationSuccess');
         showSuccessToast(
           'Brand Registered',
-          `New manufacturer "${data.name}" added to CSD master directory.`,
+          res?.message || `New manufacturer "${data.name}" added to CSD master directory.`,
         );
       }
       fetchStats();
     } catch (err: any) {
       console.log('Error saving brand:', err);
-      let errorMsg =
-        err?.response?.data?.message || err?.message || 'Unable to save brand.';
-      const serverErrors = err?.response?.data?.errors;
-      if (serverErrors && typeof serverErrors === 'object') {
-        const firstKey = Object.keys(serverErrors)[0];
-        if (firstKey && Array.isArray(serverErrors[firstKey])) {
-          errorMsg = serverErrors[firstKey][0];
-        } else if (firstKey && typeof serverErrors[firstKey] === 'string') {
-          errorMsg = serverErrors[firstKey];
-        }
-      }
-      showErrorToast('Save Failed', errorMsg);
+      showErrorToast('Save Failed', extractApiErrorMessage(err, 'Unable to save brand.'));
     }
   };
 
@@ -426,11 +426,7 @@ export const BrandScreen: React.FC<BrandScreenProps> = () => {
       fetchBrands(1, false, perPage);
     } catch (err: any) {
       console.log('Error deleting brand:', err);
-      const msg =
-        err?.response?.data?.message ||
-        err?.response?.data?.error ||
-        err?.message ||
-        'Failed to delete brand.';
+      const msg = extractApiErrorMessage(err, 'Failed to delete brand.');
       setDeleteError(msg);
       triggerHaptic('notificationError');
       showErrorToast('Delete Failed', msg);

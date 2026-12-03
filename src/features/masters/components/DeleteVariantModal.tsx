@@ -15,6 +15,7 @@ interface DeleteVariantModalProps {
   visible: boolean;
   targetVariant: VehicleVariant | null;
   isDeleting: boolean;
+  errorMessage?: string | null;
   onClose: () => void;
   onConfirm: () => Promise<void>;
 }
@@ -23,6 +24,7 @@ export const DeleteVariantModal: React.FC<DeleteVariantModalProps> = ({
   visible,
   targetVariant,
   isDeleting,
+  errorMessage,
   onClose,
   onConfirm,
 }) => {
@@ -74,46 +76,79 @@ export const DeleteVariantModal: React.FC<DeleteVariantModalProps> = ({
             Delete Variant Trim
           </Text>
 
-          <Text
-            style={[
-              styles.body,
-              { color: isDark ? '#94A3B8' : '#475569' },
-            ]}
-          >
-            Are you sure you want to delete trim{' '}
-            <Text
-              style={{
-                fontWeight: '800',
-                color: isDark ? '#FFFFFF' : '#0F172A',
-              }}
-            >
-              "{targetVariant.name}"
-            </Text>
-            ?
-          </Text>
-
-          {/* Warning Box */}
-          <View
-            style={[
-              styles.warningBox,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(239, 68, 68, 0.12)'
-                  : '#FEF2F2',
-                borderColor: isDark ? '#7F1D1D' : '#FEE2E2',
-              },
-            ]}
-          >
-            <Text
+          {errorMessage ? (
+            <View
               style={[
-                styles.warningText,
-                { color: isDark ? '#FCA5A5' : '#B91C1C' },
+                styles.warningBox,
+                {
+                  backgroundColor: isDark
+                    ? 'rgba(239, 68, 68, 0.14)'
+                    : '#FEF2F2',
+                  borderColor: isDark ? '#7F1D1D' : '#FCA5A5',
+                },
               ]}
             >
-              ⚠️ Deleting this trim will remove its ex-showroom pricing from the
-              active quotation calculator and historical rate comparisons.
-            </Text>
-          </View>
+              <Text
+                style={[
+                  styles.errorTitleText,
+                  { color: isDark ? '#FCA5A5' : '#991B1B' },
+                ]}
+              >
+                Deletion Restricted
+              </Text>
+              <Text
+                style={[
+                  styles.warningText,
+                  { color: isDark ? '#FCA5A5' : '#B91C1C' },
+                ]}
+              >
+                {errorMessage}
+              </Text>
+            </View>
+          ) : (
+            <>
+              <Text
+                style={[
+                  styles.body,
+                  { color: isDark ? '#94A3B8' : '#475569' },
+                ]}
+              >
+                Are you sure you want to delete trim{' '}
+                <Text
+                  style={{
+                    fontWeight: '800',
+                    color: isDark ? '#FFFFFF' : '#0F172A',
+                  }}
+                >
+                  "{targetVariant.name}"
+                </Text>
+                ?
+              </Text>
+
+              {/* Warning Box */}
+              <View
+                style={[
+                  styles.warningBox,
+                  {
+                    backgroundColor: isDark
+                      ? 'rgba(239, 68, 68, 0.12)'
+                      : '#FEF2F2',
+                    borderColor: isDark ? '#7F1D1D' : '#FEE2E2',
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.warningText,
+                    { color: isDark ? '#FCA5A5' : '#B91C1C' },
+                  ]}
+                >
+                  ⚠️ Deleting this trim will remove its ex-showroom pricing from
+                  the active quotation calculator and historical rate comparisons.
+                </Text>
+              </View>
+            </>
+          )}
 
           {/* Action Buttons */}
           <View style={styles.actionRow}>
@@ -134,28 +169,30 @@ export const DeleteVariantModal: React.FC<DeleteVariantModalProps> = ({
                   { color: isDark ? '#CBD5E1' : '#475569' },
                 ]}
               >
-                Cancel
+                {errorMessage ? 'Close' : 'Cancel'}
               </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[
-                styles.confirmBtn,
-                isDeleting && { opacity: 0.7 },
-              ]}
-              onPress={onConfirm}
-              disabled={isDeleting}
-              activeOpacity={0.85}
-            >
-              {isDeleting ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <Trash2 size={15} color="#FFFFFF" strokeWidth={2.4} />
-                  <Text style={styles.confirmBtnText}>Confirm Delete</Text>
-                </>
-              )}
-            </TouchableOpacity>
+            {!errorMessage && (
+              <TouchableOpacity
+                style={[
+                  styles.confirmBtn,
+                  isDeleting && { opacity: 0.7 },
+                ]}
+                onPress={onConfirm}
+                disabled={isDeleting}
+                activeOpacity={0.85}
+              >
+                {isDeleting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Trash2 size={15} color="#FFFFFF" strokeWidth={2.4} />
+                    <Text style={styles.confirmBtnText}>Confirm Delete</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </View>
@@ -224,6 +261,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     fontWeight: '600',
+  },
+  errorTitleText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    marginBottom: 4,
   },
   actionRow: {
     flexDirection: 'row',

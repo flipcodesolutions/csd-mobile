@@ -26,6 +26,7 @@ import { StaffOption } from '../types';
 const ROLE_OPTIONS = [
   { value: '', label: 'Select Role (All)' },
   { value: 'sales_executive', label: 'Sales Executive' },
+  { value: 'sales_manager', label: 'Sales Manager' },
   { value: 'receptionist', label: 'Backoffice' },
   { value: 'all', label: 'All Staff' },
 ];
@@ -504,6 +505,8 @@ export const CallRecordingsFilterModal: React.FC<CallRecordingsFilterModalProps>
                       >
                         {roleFilter === 'sales_executive'
                           ? 'All Sales Executives'
+                          : roleFilter === 'sales_manager'
+                          ? 'All Sales Managers'
                           : roleFilter === 'receptionist'
                           ? 'All Backoffice'
                           : 'All Staff Members'}

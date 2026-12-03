@@ -32,6 +32,7 @@ import { colors } from '../../core/theme/colors';
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 import { insuranceCompanyApi } from './masterService';
 import {
   CreateInsuranceCompanyPayload,
@@ -256,21 +257,25 @@ export const InsuranceCompanyScreen: React.FC<
     isEdit: boolean,
   ) => {
     if (isEdit && editingItem) {
-      await insuranceCompanyApi.update(
+      const res = await insuranceCompanyApi.update(
         editingItem.id,
         payload as UpdateInsuranceCompanyPayload,
       );
+      const apiErr = getApiResponseError(res, 'Failed to update insurance company.');
+      if (apiErr) throw new Error(apiErr);
       showSuccessToast(
         'Updated',
-        `Insurance company "${payload.name}" updated successfully.`,
+        res?.message || `Insurance company "${payload.name}" updated successfully.`,
       );
     } else {
-      await insuranceCompanyApi.create(
+      const res = await insuranceCompanyApi.create(
         payload as CreateInsuranceCompanyPayload,
       );
+      const apiErr = getApiResponseError(res, 'Failed to add insurance company.');
+      if (apiErr) throw new Error(apiErr);
       showSuccessToast(
         'Created',
-        `Insurance company "${payload.name}" added successfully.`,
+        res?.message || `Insurance company "${payload.name}" added successfully.`,
       );
     }
     fetchStats();
@@ -283,9 +288,15 @@ export const InsuranceCompanyScreen: React.FC<
     const targetItem = deleteTarget;
     try {
       setIsDeleting(true);
-      await insuranceCompanyApi.delete(targetItem.id);
+      const res = await insuranceCompanyApi.delete(targetItem.id);
+      const apiErr = getApiResponseError(res, 'Unable to delete insurance company.');
+      if (apiErr) {
+        setDeleteModalVisible(false);
+        setDeleteTarget(null);
+        showErrorToast('Delete Failed', apiErr);
+        return;
+      }
 
-      // Remove from local state immediately
       setCompanies(prev => {
         const updated = prev.filter(c => c.id !== targetItem.id);
         AsyncStorage.setItem(CACHE_KEY, JSON.stringify(updated)).catch(
@@ -296,7 +307,7 @@ export const InsuranceCompanyScreen: React.FC<
 
       showSuccessToast(
         'Deleted',
-        `Insurance company "${targetItem.name}" deleted.`,
+        res?.message || `Insurance company "${targetItem.name}" deleted.`,
       );
       setDeleteModalVisible(false);
       setDeleteTarget(null);
@@ -305,56 +316,26 @@ export const InsuranceCompanyScreen: React.FC<
     } catch (err: any) {
       console.error('Delete company error:', err);
       const status = err?.response?.status;
-      const serverMsg =
-        err?.response?.data?.message ||
-        err?.response?.data?.error ||
-        err?.message ||
-        '';
+      const msg = extractApiErrorMessage(err, 'Unable to delete insurance company.');
 
       setDeleteModalVisible(false);
       setDeleteTarget(null);
 
-      // 1. If 404: Not found on server (already deleted or local mock), remove from UI
-      if (status === 404) {
-        setCompanies(prev => {
-          const updated = prev.filter(c => c.id !== targetItem.id);
-          AsyncStorage.setItem(CACHE_KEY, JSON.stringify(updated)).catch(
-            () => { },
-          );
-          return updated;
-        });
-        showSuccessToast(
-          'Removed',
-          `Record "${targetItem.name}" removed from list.`,
-        );
-        fetchStats();
-        return;
-      }
-
-      // 2. Foreign Key Constraint: Linked to existing policy/deal
+      // Foreign Key Constraint: Linked to existing policy/deal
       const isConstraintError =
         status === 500 ||
         status === 422 ||
-        (typeof serverMsg === 'string' &&
-          (serverMsg.toLowerCase().includes('foreign') ||
-            serverMsg.includes('1451') ||
-            serverMsg.toLowerCase().includes('constraint') ||
-            serverMsg.toLowerCase().includes('associated') ||
-            serverMsg.toLowerCase().includes('cannot delete')));
+        (typeof msg === 'string' &&
+          (msg.toLowerCase().includes('foreign') ||
+            msg.includes('1451') ||
+            msg.toLowerCase().includes('constraint') ||
+            msg.toLowerCase().includes('associated') ||
+            msg.toLowerCase().includes('cannot delete')));
 
       if (isConstraintError) {
-        showErrorToast(
-          'Cannot Delete',
-          `"${targetItem.name}" is linked to an Insurance Policy or Deal, so it cannot be deleted. Please set its status to "Inactive"`,
-        );
+        showErrorToast('Cannot Delete', msg);
       } else {
-        const displayMsg =
-          typeof serverMsg === 'string' &&
-            serverMsg &&
-            !serverMsg.includes('Axios')
-            ? serverMsg
-            : 'Unable to delete insurance company.';
-        showErrorToast('Delete Failed', displayMsg);
+        showErrorToast('Delete Failed', msg);
       }
     } finally {
       setIsDeleting(false);

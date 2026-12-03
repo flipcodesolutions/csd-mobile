@@ -252,12 +252,12 @@ export const leadApi = {
     return leadApi.createFollowUp(leadId, {
       outcome: data.outcome || data.status,
       status: data.status || data.outcome,
-      type: data.type || 'Phone Call',
+      type: data.type || 'Telephonic',
       notes: data.notes,
       follow_up_date: data.follow_up_date,
-      follow_up_time: data.follow_up_time || '11:00 AM',
+      follow_up_time: data.follow_up_time || '10:00',
       next_follow_up_date: data.next_follow_up_date || data.follow_up_date,
-      next_follow_up_time: data.next_follow_up_time || data.follow_up_time || '11:00 AM',
+      next_follow_up_time: data.next_follow_up_time || data.follow_up_time || '10:00',
       customer_name: data.customer_name,
       phone: data.phone,
     });

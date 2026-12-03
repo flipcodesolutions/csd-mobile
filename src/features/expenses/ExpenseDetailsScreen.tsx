@@ -14,6 +14,10 @@ import { Filter, Plus, Receipt, Search, X } from 'lucide-react-native';
 import { colors } from '../../core/theme/colors';
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
+import {
+  extractApiErrorMessage,
+  getApiResponseError,
+} from '../../core/utils/followUpOptions';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 import { AddEditExpenseModal } from './components/AddEditExpenseModal';
 import { DeleteExpenseModal } from './components/DeleteExpenseModal';
@@ -152,7 +156,7 @@ export const ExpenseDetailsScreen: React.FC<ExpenseDetailsScreenProps> = ({
         }
       } catch (err: any) {
         console.error('Fetch Expenses Error:', err);
-        showErrorToast('Failed to load expense records');
+        showErrorToast('Load Failed', extractApiErrorMessage(err, 'Failed to load expense records.'));
       } finally {
         setIsLoading(false);
         setIsLoadingMore(false);
@@ -185,27 +189,36 @@ export const ExpenseDetailsScreen: React.FC<ExpenseDetailsScreenProps> = ({
     payload: CreateExpensePayload | UpdateExpensePayload,
     isEdit: boolean,
   ) => {
-    if (isEdit && editingItem) {
-      await expenseService.updateExpense(editingItem.id, payload);
-    } else {
-      await expenseService.createExpense(payload as CreateExpensePayload);
-    }
-    // Refresh list from page 1
+    const res =
+      isEdit && editingItem
+        ? await expenseService.updateExpense(editingItem.id, payload)
+        : await expenseService.createExpense(payload as CreateExpensePayload);
+    const apiErr = getApiResponseError(
+      res,
+      isEdit ? 'Failed to update expense.' : 'Failed to record expense.'
+    );
+    if (apiErr) throw new Error(apiErr);
     await fetchExpenses(1, false);
+    return res;
   };
 
   // Hard Delete confirmation
   const handleConfirmDelete = async (item: ExpenseRecord) => {
     try {
-      await expenseService.deleteExpense(item.id);
+      const res = await expenseService.deleteExpense(item.id);
+      const apiErr = getApiResponseError(res, 'Failed to delete expense record.');
+      if (apiErr) {
+        showErrorToast('Delete Failed', apiErr);
+        throw new Error(apiErr);
+      }
       showSuccessToast(
-        `Expense voucher for "${item.party_name}" permanently deleted.`,
+        res?.message || `Expense voucher permanently deleted.`
       );
       fetchExpenses(1, false);
     } catch (err: any) {
       console.error('Delete Expense Error:', err);
       showErrorToast(
-        err?.response?.data?.message || 'Failed to delete expense record.',
+        extractApiErrorMessage(err, 'Failed to delete expense record.'),
       );
       throw err;
     }

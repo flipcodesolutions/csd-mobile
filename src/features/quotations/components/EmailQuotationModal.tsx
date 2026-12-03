@@ -15,6 +15,8 @@ import {
 import { Mail, Send, X } from 'lucide-react-native';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { showSuccessToast, showErrorToast } from '../../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../../core/utils/followUpOptions';
+import { FieldValidationTip } from '../../../shared';
 import { quotationService } from '../quotationService';
 
 interface EmailQuotationModalProps {
@@ -44,6 +46,8 @@ export const EmailQuotationModal: React.FC<EmailQuotationModalProps> = ({
     `Dear Customer,\n\nPlease find attached the official vehicle quotation with CSD price breakdown for your reference.\n\nBest Regards,\nDefence Autolink Team`
   );
   const [sending, setSending] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -62,26 +66,36 @@ export const EmailQuotationModal: React.FC<EmailQuotationModalProps> = ({
   }, []);
 
   const handleSend = async () => {
+    setEmailError(null);
+    setSubmitError(null);
     if (!email.trim() || !email.includes('@')) {
-      showErrorToast('Invalid Email', 'Please enter a valid recipient email address.');
+      setEmailError('Please fill in a valid email address.');
       return;
     }
 
     try {
       setSending(true);
-      await quotationService.sendEmail(quotationId, {
+      const res = await quotationService.sendEmail(quotationId, {
         recipient_email: email.trim(),
         custom_subject: subject.trim(),
         custom_message: message.trim(),
       });
-      showSuccessToast('Email Sent', `Quotation PDF successfully emailed to ${email.trim()}`);
+      const apiErr = getApiResponseError(res, 'Could not send quotation email.');
+      if (apiErr) {
+        setSubmitError(apiErr);
+        showErrorToast('Sending Failed', apiErr);
+        return;
+      }
+      showSuccessToast(
+        'Email Sent',
+        res?.message || `Quotation PDF successfully emailed to ${email.trim()}`
+      );
       onClose();
       onSuccess?.();
     } catch (err: any) {
-      showErrorToast(
-        'Sending Failed',
-        err?.response?.data?.message || err.message || 'Could not send quotation email'
-      );
+      const msg = extractApiErrorMessage(err, 'Could not send quotation email');
+      setSubmitError(msg);
+      showErrorToast('Sending Failed', msg);
     } finally {
       setSending(false);
     }
@@ -125,16 +139,20 @@ export const EmailQuotationModal: React.FC<EmailQuotationModalProps> = ({
                 {
                   backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
                   color: isDark ? '#FFFFFF' : '#0F172A',
-                  borderColor: isDark ? '#334155' : '#CBD5E1',
+                  borderColor: emailError ? '#EA580C' : isDark ? '#334155' : '#CBD5E1',
                 },
               ]}
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(t) => {
+                setEmail(t);
+                if (emailError) setEmailError(null);
+              }}
               placeholder="customer@example.com"
               placeholderTextColor="#94A3B8"
               keyboardType="email-address"
               autoCapitalize="none"
             />
+            <FieldValidationTip message={emailError} />
 
             <Text style={[styles.inputLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
               Subject
@@ -174,6 +192,11 @@ export const EmailQuotationModal: React.FC<EmailQuotationModalProps> = ({
               multiline
               numberOfLines={4}
             />
+            {submitError ? (
+              <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600', marginTop: 8 }}>
+                {submitError}
+              </Text>
+            ) : null}
           </ScrollView>
 
           {/* Footer */}

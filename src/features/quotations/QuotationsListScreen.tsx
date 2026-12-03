@@ -25,6 +25,7 @@ import {
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { DatePickerModal } from '../leads/components/DatePickerModal';
 import { FabSpeedDial } from '../../shared/FabSpeedDial';
@@ -101,19 +102,22 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
 
   const handleConvertToDeal = async (dealData: any) => {
     try {
-      await dealApi.create(dealData);
+      const res = await dealApi.create(dealData);
+      const apiErr = getApiResponseError(res, 'Failed to convert quotation to booking.');
+      if (apiErr) {
+        showErrorToast('Conversion Failed', apiErr);
+        return;
+      }
       setDealModalVisible(false);
       showSuccessToast(
-        'Deal Created',
-        'Lead converted to deal dossier successfully.',
+        'Booking Created',
+        res?.message || 'Quotation converted to booking successfully.',
       );
       fetchQuotations(1);
     } catch (err: any) {
-      Alert.alert(
+      showErrorToast(
         'Conversion Failed',
-        err?.response?.data?.message ||
-          err?.message ||
-          'Failed to convert lead to deal.',
+        extractApiErrorMessage(err, 'Failed to convert quotation to booking.'),
       );
     }
   };
@@ -485,7 +489,7 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
     } catch (err: any) {
       showErrorToast(
         'Download Failed',
-        err?.message || 'Could not download PDF.',
+        extractApiErrorMessage(err, 'Could not download PDF.'),
       );
     }
   };
@@ -504,16 +508,21 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
           style: 'destructive',
           onPress: async () => {
             try {
-              await quotationService.delete(q.id);
+              const res = await quotationService.delete(q.id);
+              const apiErr = getApiResponseError(res, 'Could not delete quotation.');
+              if (apiErr) {
+                showErrorToast('Delete Failed', apiErr);
+                return;
+              }
               showSuccessToast(
                 'Moved to Trash',
-                'Quotation soft-deleted successfully.',
+                res?.message || 'Quotation moved to trash successfully.',
               );
               setQuotations(prev => prev.filter(item => item.id !== q.id));
             } catch (err: any) {
               showErrorToast(
                 'Failed',
-                err?.message || 'Could not delete quotation.',
+                extractApiErrorMessage(err, 'Could not delete quotation.'),
               );
             }
           },
@@ -525,11 +534,16 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
   const handleRestore = async (q: Quotation) => {
     triggerHaptic();
     try {
-      await quotationService.restore(q.id);
-      showSuccessToast('Restored', 'Quotation restored from trash.');
+      const res = await quotationService.restore(q.id);
+      const apiErr = getApiResponseError(res, 'Could not restore quotation.');
+      if (apiErr) {
+        showErrorToast('Restore Failed', apiErr);
+        return;
+      }
+      showSuccessToast('Restored', res?.message || 'Quotation restored from trash.');
       setQuotations(prev => prev.filter(item => item.id !== q.id));
     } catch (err: any) {
-      showErrorToast('Failed', err?.message || 'Could not restore quotation.');
+      showErrorToast('Failed', extractApiErrorMessage(err, 'Could not restore quotation.'));
     }
   };
 

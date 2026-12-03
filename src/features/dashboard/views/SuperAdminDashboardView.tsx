@@ -23,7 +23,13 @@ import {
 } from 'lucide-react-native';
 import { api } from '../../../core/api/client';
 import { triggerHaptic } from '../../../core/utils/haptics';
-import { showSuccessToast } from '../../../core/utils/toast';
+import {
+  extractApiErrorMessage,
+  formatAccessoriesDisplay,
+  getApiResponseError,
+  hasAccessoriesValue,
+} from '../../../core/utils/followUpOptions';
+import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
 import { ScreenName } from '../../../core/navigation/Drawer';
 
 // Design System Tokens (matching Web Admin panel)
@@ -79,7 +85,7 @@ export interface PendingApproval {
   vehicle_model: string;
   request_type: 'DISCOUNT' | 'SOURCING' | string;
   cash_discount?: number;
-  accessories_discount?: number;
+  accessories_discount?: string | number;
   other_discount?: number;
   discount_amount: number;
   total_amount?: number;
@@ -144,8 +150,8 @@ const DEFAULT_PIPELINE: PipelineStage[] = [
     textColor: '#FFFFFF',
   },
   {
-    id: 'quote_req',
-    label: 'Quote Req.',
+    id: 'delivered',
+    label: 'Delivered',
     count: 0,
     bg: '#F3F4F6',
     textColor: '#1E293B',
@@ -282,9 +288,9 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
               textColor: '#FFFFFF',
             },
             {
-              id: 'quote_req',
-              label: 'Quote Req.',
-              count: Number(pipe.quotation_requested ?? pipe.quote_req ?? 0),
+              id: 'delivered',
+              label: 'Delivered',
+              count: Number(pipe.delivered ?? pipe.quotation_requested ?? pipe.quote_req ?? 0),
               bg: '#F3F4F6',
               textColor: '#1E293B',
             },
@@ -415,7 +421,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
                 'DISCOUNT'
               ).toUpperCase(),
               cash_discount: Number(item.cash_discount || 0),
-              accessories_discount: Number(item.accessories_discount || 0),
+              accessories_discount: item.accessories_discount ?? 0,
               other_discount: Number(item.other_discount || 0),
               discount_amount: Number(
                 item.requested_discount ??
@@ -464,20 +470,26 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
 
     try {
       const res = await api.post(`/discount-approvals/${id}/action`, { action });
+      const apiErr = getApiResponseError(res?.data, 'Failed to process approval.');
+      if (apiErr) {
+        if (target) setApprovals(prev => [target, ...prev]);
+        showErrorToast('Action Failed', apiErr);
+        return;
+      }
       const msg =
         res?.data?.message ||
         (action === 'approve'
-          ? `Request for ${target?.customer_name || 'customer'} approved — Deal marked Booking Done.`
+          ? `Request for ${target?.customer_name || 'customer'} approved — Booking Done.`
           : `Request for ${target?.customer_name || 'customer'} rejected — original price applies.`);
       showSuccessToast(
         action === 'approve' ? 'Approval Approved' : 'Approval Rejected',
         msg,
       );
     } catch (err: any) {
-      console.log(`Action ${action} error:`, err);
-      showSuccessToast(
-        action === 'approve' ? 'Approved' : 'Rejected',
-        `Discount request updated (${action.toUpperCase()}).`,
+      if (target) setApprovals(prev => [target, ...prev]);
+      showErrorToast(
+        'Action Failed',
+        extractApiErrorMessage(err, 'Failed to update discount approval.'),
       );
     } finally {
       setActionLoadingId(null);
@@ -923,7 +935,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
 
                 {/* Middle: 3-Discount Breakdown + Total Disc & Net Deal Price */}
                 {((item.cash_discount || 0) > 0 ||
-                  (item.accessories_discount || 0) > 0 ||
+                  hasAccessoriesValue(item.accessories_discount) ||
                   (item.other_discount || 0) > 0) && (
                   <View
                     style={{
@@ -961,7 +973,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
                         Accessories Disc.
                       </Text>
                       <Text style={{ fontSize: 11.5, color: '#78350F', fontWeight: '800' }}>
-                        ₹{(item.accessories_discount || 0).toLocaleString('en-IN')}
+                        {formatAccessoriesDisplay(item.accessories_discount)}
                       </Text>
                     </View>
                     <View

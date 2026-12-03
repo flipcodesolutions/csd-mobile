@@ -25,6 +25,7 @@ import { colors } from '../../../core/theme/colors';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { showSuccessToast, showErrorToast } from '../../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../../core/utils/followUpOptions';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 import {
   INSURANCE_TYPES,
@@ -140,6 +141,7 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
 
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
@@ -184,13 +186,16 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
 
   const handleSubmit = async () => {
     if (!record) return;
+    setSubmitError(null);
 
     if (!policyNumber.trim()) {
-      showErrorToast('Please enter New Policy Number');
+      setSubmitError('Please fill in New Policy Number.');
+      showErrorToast('Required Field', 'Please enter New Policy Number.');
       return;
     }
     if (!startDate) {
-      showErrorToast('Please select Policy Start Date');
+      setSubmitError('Please select Policy Start Date.');
+      showErrorToast('Required Field', 'Please select Policy Start Date.');
       return;
     }
 
@@ -208,7 +213,7 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
         reminderDateStr = expD.toISOString().split('T')[0];
       }
 
-      await insuranceService.renewInsurance(record.id, {
+      const res = await insuranceService.renewInsurance(record.id, {
         customer_name: record.customer_name,
         vehicle_number: vehicleNumber.trim() || undefined,
         registration_number: vehicleNumber.trim() || undefined,
@@ -223,14 +228,24 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
         notes: notes.trim() || undefined,
       });
 
-      showSuccessToast('Insurance policy successfully renewed!');
+      const apiErr = getApiResponseError(res, 'Failed to renew insurance policy.');
+      if (apiErr) {
+        setSubmitError(apiErr);
+        showErrorToast('Error', apiErr);
+        return;
+      }
+
+      showSuccessToast(
+        'Policy Renewed',
+        res?.message || 'Insurance policy successfully renewed!'
+      );
       onSuccess();
       onClose();
     } catch (err: any) {
       console.error('Renew Policy Error:', err);
-      showErrorToast(
-        err?.response?.data?.message || err?.message || 'Failed to renew insurance policy'
-      );
+      const msg = extractApiErrorMessage(err, 'Failed to renew insurance policy');
+      setSubmitError(msg);
+      showErrorToast('Error', msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -632,6 +647,14 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
           </ScrollView>
 
           {/* Action Buttons */}
+          {submitError ? (
+            <View style={{ paddingHorizontal: 18, paddingTop: 8 }}>
+              <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600' }}>
+                {submitError}
+              </Text>
+            </View>
+          ) : null}
+
           <View
             style={[
               styles.modalFooter,

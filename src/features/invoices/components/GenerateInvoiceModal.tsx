@@ -29,9 +29,13 @@ import {
 import { Deal } from '../../deals/types';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
+import {
+  extractApiErrorMessage,
+  getApiResponseError,
+  getLoggedInUserReceivedBy,
+} from '../../../core/utils/followUpOptions';
 import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
 import { invoiceService } from '../invoiceService';
-import { appStorage } from '../../../core/storage/storage';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 import { DealPickerModal } from './DealPickerModal';
 import { numberToWordsIndian } from '../../leads/components/ConvertToDealModal';
@@ -46,10 +50,9 @@ interface GenerateInvoiceModalProps {
 }
 
 export const INVOICE_PAYMENT_TYPES = [
-  'Token Advance',
   'Down Payment',
+  'Booking Amount',
   'Part Payment',
-  'Final Balance Clearance',
 ];
 
 export const INVOICE_PAYMENT_MODES = [
@@ -101,7 +104,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
   });
   const [showDatePicker, setShowDatePicker] = useState(false);
 
-  const [paymentType, setPaymentType] = useState('Token Advance');
+  const [paymentType, setPaymentType] = useState('Booking Amount');
   const [showTypePicker, setShowTypePicker] = useState(false);
 
   const [amountPaid, setAmountPaid] = useState('');
@@ -156,7 +159,6 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
         );
 
         setTransactionRef('');
-        setReceivedBy('');
         setBankName('');
 
         setInvoiceItems([
@@ -174,7 +176,6 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
         setSelectedDeal(null);
         setAmountPaid('');
         setTransactionRef('');
-        setReceivedBy('');
         setBankName('');
         setRemarks('');
         setInvoiceItems([
@@ -188,6 +189,12 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
           },
         ]);
       }
+
+      getLoggedInUserReceivedBy()
+        .then((formatted) => {
+          setReceivedBy(formatted || '');
+        })
+        .catch(() => setReceivedBy(''));
     }
   }, [deal, visible]);
 
@@ -267,13 +274,17 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
       setErrorMessage('Please enter a valid amount paid greater than ₹0.');
       return;
     }
+    if (isCash && !receivedBy.trim()) {
+      setErrorMessage('Please enter who received the cash payment.');
+      return;
+    }
 
     const finalRef = (transactionRef || '').trim() ||
       (isCash ? 'CASH-RECEIPT' : `UTR${Math.floor(100000000 + Math.random() * 900000000)}`);
 
     setSubmitting(true);
     try {
-      await invoiceService.createInvoice({
+      const res = await invoiceService.createInvoice({
         deal_id: selectedDeal.id,
         amount: paidNum,
         payment_date: invoiceDate,
@@ -282,24 +293,27 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
         invoice_no: invoiceNumber.trim(),
         transaction_reference: finalRef,
         bank_name: isCash ? 'Cash Counter' : (bankName.trim() || 'HDFC Bank'),
-        received_by: isCash ? 'Admin User' : (receivedBy.trim() || 'Admin User'),
+        received_by: isCash ? receivedBy.trim() : '',
         remarks: remarks.trim() || undefined,
         notes: remarks.trim() || undefined,
         items: invoiceItems,
       });
 
+      const apiErr = getApiResponseError(res, 'Failed to save invoice. Please try again.');
+      if (apiErr) {
+        setErrorMessage(apiErr);
+        showErrorToast('Invoice Failed', apiErr);
+        return;
+      }
+
       showSuccessToast(
         'Invoice Generated',
-        `Invoice ${invoiceNumber} created and linked to Deal #${selectedDeal.deal_number}!`
+        (res as any)?.message || 'Payment & invoice recorded successfully!'
       );
       onSuccess();
       onClose();
     } catch (err: any) {
-      const msg =
-        err?.response?.data?.message ||
-        err?.response?.data?.error ||
-        err?.message ||
-        'Could not record invoice payment.';
+      const msg = extractApiErrorMessage(err, 'Failed to save invoice. Please try again.');
       setErrorMessage(msg);
       showErrorToast('Invoice Generation Failed', msg);
     } finally {
@@ -739,7 +753,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
                 )}
               </View>
 
-              {!isCash && (
+              {isCash && (
                 <View style={styles.gridCol}>
                   <Text style={[styles.fieldLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                     Received By <Text style={styles.req}>*</Text>
@@ -755,7 +769,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
                     ]}
                     value={receivedBy}
                     onChangeText={setReceivedBy}
-                    placeholder="e.g. Cashier / Staff Name"
+                    placeholder="e.g. Name (Role)"
                     placeholderTextColor="#94A3B8"
                   />
                 </View>

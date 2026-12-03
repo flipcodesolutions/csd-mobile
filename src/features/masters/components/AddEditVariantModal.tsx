@@ -17,7 +17,9 @@ import { Check, Layers, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
-import { showErrorToast, showWarningToast } from '../../../core/utils/toast';
+import { showErrorToast } from '../../../core/utils/toast';
+import { extractApiErrorMessage } from '../../../core/utils/followUpOptions';
+import { FieldValidationTip } from '../../../shared';
 import {
   Brand,
   CarModel,
@@ -52,6 +54,12 @@ export const AddEditVariantModal: React.FC<AddEditVariantModalProps> = ({
   const [price, setPrice] = useState('');
   const [status, setStatus] = useState<'Active' | 'Inactive'>('Active');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{
+    brand?: string;
+    model?: string;
+    name?: string;
+    price?: string;
+  }>({});
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -91,6 +99,7 @@ export const AddEditVariantModal: React.FC<AddEditVariantModalProps> = ({
       setPrice('');
       setStatus('Active');
     }
+    setFieldErrors({});
     setIsSubmitting(false);
   }, [editingItem, visible, brands, models]);
 
@@ -100,28 +109,22 @@ export const AddEditVariantModal: React.FC<AddEditVariantModalProps> = ({
     setBrandId(id);
     const newMatching = models.filter((m) => m.brand_id === id);
     setModelId(newMatching[0]?.id ?? null);
+    setFieldErrors((p) => ({ ...p, brand: undefined, model: undefined }));
   };
 
   const handleSave = async () => {
     const trimmedName = name.trim();
-    if (!trimmedName) {
-      showWarningToast('Required Field', 'Please enter a vehicle variant name.');
-      return;
-    }
-
-    if (!brandId) {
-      showWarningToast('Required Field', 'Please select a brand.');
-      return;
-    }
-
-    if (!modelId) {
-      showWarningToast('Required Field', 'Please select a vehicle model.');
-      return;
-    }
-
     const cleanPrice = parseFloat(price.replace(/[^0-9.]/g, ''));
-    if (isNaN(cleanPrice) || cleanPrice <= 0) {
-      showWarningToast('Invalid Price', 'Please enter a valid ex-showroom rate greater than 0.');
+    const errs: { brand?: string; model?: string; name?: string; price?: string } = {};
+
+    if (!brandId) errs.brand = 'Please select a brand.';
+    if (!modelId) errs.model = 'Please select a model.';
+    if (!trimmedName) errs.name = 'Please fill in this field.';
+    if (isNaN(cleanPrice) || cleanPrice <= 0) errs.price = 'Enter valid amount > 0.';
+
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      triggerHaptic('notificationWarning');
       return;
     }
 
@@ -129,15 +132,15 @@ export const AddEditVariantModal: React.FC<AddEditVariantModalProps> = ({
       setIsSubmitting(true);
       await onSubmit({
         name: trimmedName,
-        brand_id: brandId,
-        model_id: modelId,
+        brand_id: Number(brandId),
+        model_id: Number(modelId),
         price: cleanPrice,
         status,
       });
       onClose();
     } catch (err: any) {
       console.log('Error saving variant:', err);
-      showErrorToast('Save Failed', err?.message || 'Unable to save variant.');
+      showErrorToast('Save Failed', extractApiErrorMessage(err, 'Unable to save variant.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -278,6 +281,7 @@ export const AddEditVariantModal: React.FC<AddEditVariantModalProps> = ({
                   );
                 })}
               </ScrollView>
+              <FieldValidationTip message={fieldErrors.brand} />
             </View>
 
             {/* 2. Cascading Model Selection */}
@@ -323,6 +327,7 @@ export const AddEditVariantModal: React.FC<AddEditVariantModalProps> = ({
                         onPress={() => {
                           triggerHaptic('selection');
                           setModelId(m.id);
+                          if (fieldErrors.model) setFieldErrors((p) => ({ ...p, model: undefined }));
                         }}
                         activeOpacity={0.8}
                       >
@@ -346,6 +351,7 @@ export const AddEditVariantModal: React.FC<AddEditVariantModalProps> = ({
                   })}
                 </ScrollView>
               )}
+              <FieldValidationTip message={fieldErrors.model} />
             </View>
 
             {/* 3. Trim / Variant Name */}
@@ -363,16 +369,24 @@ export const AddEditVariantModal: React.FC<AddEditVariantModalProps> = ({
                   styles.textInput,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                    borderColor: fieldErrors.name
+                      ? '#EA580C'
+                      : isDark
+                      ? '#334155'
+                      : '#CBD5E1',
                     color: isDark ? '#F8FAFC' : '#0F172A',
                   },
                 ]}
                 value={name}
-                onChangeText={setName}
+                onChangeText={(t) => {
+                  setName(t);
+                  if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }));
+                }}
                 placeholder="e.g. VXI, ZXI Plus, ABS Dual Channel, Dark Edition..."
                 placeholderTextColor={colors.textMuted}
                 autoCapitalize="words"
               />
+              <FieldValidationTip message={fieldErrors.name} />
             </View>
 
             {/* 4. Ex-Showroom / Base Price (INR) */}
@@ -390,18 +404,26 @@ export const AddEditVariantModal: React.FC<AddEditVariantModalProps> = ({
                   styles.textInput,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                    borderColor: fieldErrors.price
+                      ? '#EA580C'
+                      : isDark
+                      ? '#334155'
+                      : '#CBD5E1',
                     color: isDark ? '#4ADE80' : '#16A34A',
                     fontWeight: '800',
                     fontSize: 15,
                   },
                 ]}
                 value={price}
-                onChangeText={setPrice}
+                onChangeText={(t) => {
+                  setPrice(t);
+                  if (fieldErrors.price) setFieldErrors((p) => ({ ...p, price: undefined }));
+                }}
                 placeholder="e.g. 850000"
                 placeholderTextColor={colors.textMuted}
                 keyboardType="numeric"
               />
+              <FieldValidationTip message={fieldErrors.price} />
             </View>
 
             {/* 5. Status Toggle */}

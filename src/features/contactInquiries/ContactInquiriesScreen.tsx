@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 import { contactInquiryService } from './contactInquiryService';
 import { ContactInquiry, ContactInquiryStats } from './types';
 import { ContactInquiryCard } from './components/ContactInquiryCard';
@@ -358,11 +359,17 @@ export const ContactInquiriesScreen: React.FC<ContactInquiriesScreenProps> = ({
                 setSelectedInquiry(null);
               }
 
-              await contactInquiryService.delete(inquiry.id);
-              showSuccessToast('Deleted', 'Contact inquiry removed successfully.');
+              const res = await contactInquiryService.delete(inquiry.id);
+              const apiErr = getApiResponseError(res, 'Could not delete the inquiry.');
+              if (apiErr) {
+                showErrorToast('Delete Failed', apiErr);
+                fetchInquiries(1, false);
+                return;
+              }
+              showSuccessToast('Deleted', res?.message || 'Contact inquiry removed successfully.');
             } catch (err: any) {
               console.log('Error deleting inquiry:', err);
-              showErrorToast('Delete Failed', 'Could not delete the inquiry. Please try again.');
+              showErrorToast('Delete Failed', extractApiErrorMessage(err, 'Could not delete the inquiry. Please try again.'));
               // Refetch on failure
               fetchInquiries(1, false);
             }

@@ -348,7 +348,7 @@ export const QuickViewLeadModal: React.FC<QuickViewLeadModalProps> = ({
                       { color: isDark ? colors.primary : colors.primaryDark },
                     ]}
                   >
-                    🏆 Convert Deal
+                    🏆 Convert Booking
                   </Text>
                 </TouchableOpacity>
               </View>

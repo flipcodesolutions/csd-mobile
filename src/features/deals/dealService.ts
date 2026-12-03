@@ -2,6 +2,11 @@ import { api, getApiBaseUrl, getAuthToken } from '../../core/api/client';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import { Platform } from 'react-native';
 import {
+  hasAccessoriesValue,
+  normalizeAccessoriesDiscount,
+  parseAccessoriesNumeric,
+} from '../../core/utils/followUpOptions';
+import {
   CreateDealPaymentPayload,
   Deal,
   DealFilterParams,
@@ -15,9 +20,10 @@ export const normalizeDeal = (d: any): Deal => {
   if (!d || typeof d !== 'object') return d;
   const totalAmount = Number(d.total_amount ?? d.total ?? 0);
   const cashDiscount = Number(d.cash_discount ?? 0);
-  const accessoriesDiscount = Number(d.accessories_discount ?? 0);
+  const accessoriesDiscount = normalizeAccessoriesDiscount(d.accessories_discount);
+  const accessoriesNumeric = parseAccessoriesNumeric(accessoriesDiscount);
   const otherDiscount = Number(d.other_discount ?? 0);
-  const breakdownSum = cashDiscount + accessoriesDiscount + otherDiscount;
+  const breakdownSum = cashDiscount + accessoriesNumeric + otherDiscount;
   const discountAmount =
     breakdownSum > 0 ? breakdownSum : Number(d.discount_amount ?? 0);
   const rawStatus = String(
@@ -32,7 +38,7 @@ export const normalizeDeal = (d: any): Deal => {
       approvalStatus = 'pending';
     } else if (rawStatus === 'discount_rejected') {
       approvalStatus = 'rejected';
-    } else if (discountAmount > 0) {
+    } else if (discountAmount > 0 || hasAccessoriesValue(accessoriesDiscount)) {
       approvalStatus = 'approved';
     } else {
       approvalStatus = 'none';
@@ -84,7 +90,7 @@ export interface ConvertLeadDealPayload {
   total_amount: number;
   discount_amount?: number;
   cash_discount?: number;
-  accessories_discount?: number;
+  accessories_discount?: string | number;
   other_discount?: number;
   color?: string;
   vin_chassis_number?: string;
@@ -236,7 +242,7 @@ export const dealApi = {
     // 2. Normalize payment_type into standard slug: 'token_advance' | 'down_payment' | 'part_payment' | 'refund'
     let type = 'part_payment';
     const lowerType = (data.payment_type || '').toLowerCase();
-    if (lowerType.includes('token') || lowerType.includes('advance')) type = 'token_advance';
+    if (lowerType.includes('token') || lowerType.includes('booking') || lowerType.includes('advance')) type = 'token_advance';
     else if (lowerType.includes('down') || lowerType.includes('margin')) type = 'down_payment';
     else if (lowerType.includes('refund')) type = 'refund';
     else type = 'part_payment';
@@ -257,7 +263,7 @@ export const dealApi = {
       (mode === 'cash' ? 'CASH-RECEIPT' : `UTR-${Date.now().toString().slice(-8)}`);
 
     const bankStr = (data.bank_name || '').trim() || (mode === 'cash' ? 'Cash Counter' : 'HDFC Bank');
-    const receivedBy = (data.received_by || '').trim() || 'Admin User';
+    const receivedBy = mode === 'cash' ? (data.received_by || '').trim() : '';
 
     const now = new Date();
     const fallbackInvNo = `DAL-/${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${Math.floor(1000 + Math.random() * 9000)}`;

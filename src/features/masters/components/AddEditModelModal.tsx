@@ -17,7 +17,9 @@ import { Bike, Car, Check, ShieldCheck, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
-import { showErrorToast, showWarningToast } from '../../../core/utils/toast';
+import { showErrorToast } from '../../../core/utils/toast';
+import { extractApiErrorMessage } from '../../../core/utils/followUpOptions';
+import { FieldValidationTip } from '../../../shared';
 import { Brand, CarModel, CreateModelPayload, UpdateModelPayload } from '../types';
 
 interface AddEditModelModalProps {
@@ -67,6 +69,7 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
   const [brandId, setBrandId] = useState<number | null>(null);
   const [status, setStatus] = useState<'Active' | 'Inactive'>('Active');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; brand?: string }>({});
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -104,6 +107,7 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
       setBrandId(defaultBrands.length > 0 ? defaultBrands[0].id : null);
       setStatus('Active');
     }
+    setFieldErrors({});
     setIsSubmitting(false);
   }, [editingItem, visible, brands]);
 
@@ -122,13 +126,12 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
 
   const handleSave = async () => {
     const trimmedName = name.trim();
-    if (!trimmedName) {
-      showWarningToast('Required Field', 'Please enter a vehicle model name.');
-      return;
-    }
-
-    if (!brandId) {
-      showWarningToast('Required Field', 'Please select an automotive brand manufacturer.');
+    const errs: { name?: string; brand?: string } = {};
+    if (!brandId) errs.brand = 'Please select a brand.';
+    if (!trimmedName) errs.name = 'Please fill in this field.';
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      triggerHaptic('notificationWarning');
       return;
     }
 
@@ -136,14 +139,14 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
       setIsSubmitting(true);
       await onSubmit({
         name: trimmedName,
-        brand_id: brandId,
+        brand_id: Number(brandId),
         vehicle_segment: segment,
         status,
       });
       onClose();
     } catch (err: any) {
       console.log('Error saving model:', err);
-      showErrorToast('Save Failed', err?.message || 'Unable to save model. Please retry.');
+      showErrorToast('Save Failed', extractApiErrorMessage(err, 'Unable to save model. Please retry.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -384,6 +387,7 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
                       onPress={() => {
                         triggerHaptic('selection');
                         setBrandId(b.id);
+                        if (fieldErrors.brand) setFieldErrors((p) => ({ ...p, brand: undefined }));
                       }}
                       activeOpacity={0.8}
                     >
@@ -406,6 +410,7 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
                   );
                 })}
               </ScrollView>
+              <FieldValidationTip message={fieldErrors.brand} />
             </View>
 
             {/* 3. Model Name Input */}
@@ -423,16 +428,24 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
                   styles.textInput,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                    borderColor: fieldErrors.name
+                      ? '#EA580C'
+                      : isDark
+                      ? '#334155'
+                      : '#CBD5E1',
                     color: isDark ? '#F8FAFC' : '#0F172A',
                   },
                 ]}
                 value={name}
-                onChangeText={setName}
+                onChangeText={(t) => {
+                  setName(t);
+                  if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }));
+                }}
                 placeholder="e.g. Brezza, Nexon, Thar, Classic 350..."
                 placeholderTextColor={colors.textMuted}
                 autoCapitalize="words"
               />
+              <FieldValidationTip message={fieldErrors.name} />
             </View>
 
             {/* 4. Status Toggle */}

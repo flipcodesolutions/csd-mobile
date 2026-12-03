@@ -34,6 +34,8 @@ import { triggerHaptic } from '../../core/utils/haptics';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { appStorage } from '../../core/storage/storage';
 import { isSuperAdminRole } from '../../core/utils/roleUtils';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
+import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 import { FabSpeedDial } from '../../shared';
 import { leadApi } from './leadService';
 import { dealApi } from '../deals/dealService';
@@ -711,18 +713,29 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
           style: 'destructive',
           onPress: async () => {
             try {
-              await leadApi.delete(id);
+              const res = await leadApi.delete(id);
+              const apiErr = getApiResponseError(res, 'Failed to delete lead.');
+              if (apiErr) {
+                showErrorToast('Delete Failed', apiErr);
+                return;
+              }
               setLeads(prev => prev.filter(l => l.id !== id));
               setSelectedIds(prev => prev.filter(item => item !== id));
-              Alert.alert('Success', 'Lead deleted successfully.');
+              showSuccessToast(
+                'Lead Deleted',
+                res?.message || 'Lead deleted successfully!'
+              );
             } catch (err: any) {
-              Alert.alert('Error', err?.message || 'Failed to delete lead.');
+              showErrorToast(
+                'Delete Failed',
+                extractApiErrorMessage(err, 'Failed to delete lead.')
+              );
             }
           },
         },
       ],
     );
-  }, []);
+  }, [isSuperAdmin]);
 
   const handleRestoreLead = useCallback((lead: CustomerLead) => {
     triggerHaptic('notificationWarning');
@@ -736,15 +749,23 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
           style: 'default',
           onPress: async () => {
             try {
-              await leadApi.restore(lead.id);
+              const res = await leadApi.restore(lead.id);
+              const apiErr = getApiResponseError(res, 'Failed to restore lead.');
+              if (apiErr) {
+                showErrorToast('Restore Failed', apiErr);
+                return;
+              }
               setLeads(prev => prev.filter(l => l.id !== lead.id));
               setSelectedIds(prev => prev.filter(item => item !== lead.id));
-              Alert.alert(
+              showSuccessToast(
                 'Restored',
-                `Lead #${lead.id} restored successfully.`,
+                res?.message || `Lead #${lead.id} restored successfully!`
               );
             } catch (err: any) {
-              Alert.alert('Error', err?.message || 'Failed to restore lead.');
+              showErrorToast(
+                'Restore Failed',
+                extractApiErrorMessage(err, 'Failed to restore lead.')
+              );
             }
           },
         },
@@ -755,22 +776,28 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
   // Save / Update Lead
   const handleSaveLead = async (formData: any) => {
     if (editingLead) {
-      await leadApi.update(editingLead.id, formData);
+      const res = await leadApi.update(editingLead.id, formData);
+      const apiErr = getApiResponseError(res, 'Failed to update lead.');
+      if (apiErr) throw new Error(apiErr);
       setLeads(prev =>
         prev.map(l => (l.id === editingLead.id ? { ...l, ...formData } : l)),
       );
-      Alert.alert('Success', 'Lead updated successfully.');
+      showSuccessToast('Lead Updated', res?.message || 'Lead updated successfully!');
     } else {
       const res = await leadApi.create(formData);
+      const apiErr = getApiResponseError(res, 'Failed to create customer lead.');
+      if (apiErr) throw new Error(apiErr);
       const newLead = res?.data || res || { id: Date.now(), ...formData };
       setLeads(prev => [newLead, ...prev]);
-      Alert.alert('Success', 'New lead registered successfully.');
+      showSuccessToast('Lead Created', res?.message || 'Lead created successfully!');
     }
   };
 
-  // Convert to Deal
+  // Convert to Booking
   const handleConvertToDeal = async (dealData: any) => {
-    await dealApi.create(dealData);
+    const res = await dealApi.create(dealData);
+    const apiErr = getApiResponseError(res, 'Failed to convert lead to booking.');
+    if (apiErr) throw new Error(apiErr);
     setLeads(prev =>
       prev.map(l =>
         l.id === dealData.lead_id
@@ -783,12 +810,17 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
           : l,
       ),
     );
-    Alert.alert('Deal Created!', 'Lead converted to deal successfully.');
+    showSuccessToast(
+      'Booking Confirmed',
+      res?.message || 'Lead converted to booking successfully!'
+    );
   };
 
   // Follow-Up Submission
   const handleSaveFollowUp = async (leadId: number, followUpData: any) => {
-    await leadApi.addFollowUp(leadId, followUpData);
+    const res = await leadApi.addFollowUp(leadId, followUpData);
+    const apiErr = getApiResponseError(res, 'Failed to record follow-up interaction.');
+    if (apiErr) throw new Error(apiErr);
     setLeads(prev =>
       prev.map(l => {
         if (l.id === leadId) {
@@ -801,7 +833,10 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
         return l;
       }),
     );
-    Alert.alert('Logged', 'Follow-up discussion logged successfully.');
+    showSuccessToast(
+      'Follow-Up Logged',
+      res?.message || 'Follow-up recorded successfully!'
+    );
   };
 
   // Bulk Actions
@@ -812,12 +847,17 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
       const assignedUserObj = usersList.find(
         u => Number(u.id) === Number(bulkSelectedUser),
       );
-      await leadApi.bulkAssign(
+      const res = await leadApi.bulkAssign(
         selectedIds,
         bulkSelectedUser,
         undefined,
         assignedUserObj?.name,
       );
+      const apiErr = getApiResponseError(res, 'Failed to bulk assign leads.');
+      if (apiErr) {
+        showErrorToast('Bulk Assign Failed', apiErr);
+        return;
+      }
       setLeads(prev =>
         prev.map(l =>
           selectedIds.includes(l.id)
@@ -835,15 +875,15 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
       );
       setSelectedIds([]);
       setBulkAssignModal(false);
-      Alert.alert(
-        'Success',
-        `Leads assigned to ${assignedUserObj?.name || 'selected user'} successfully.`,
+      showSuccessToast(
+        'Assigned',
+        res?.message || `Leads assigned to ${assignedUserObj?.name || 'selected user'} successfully!`
       );
       fetchLeads(1, false);
     } catch (err: any) {
-      Alert.alert(
+      showErrorToast(
         'Bulk Error',
-        err?.response?.data?.message || err?.message || 'Failed to bulk assign leads.',
+        extractApiErrorMessage(err, 'Failed to bulk assign leads.')
       );
     } finally {
       setIsBulkExecuting(false);
@@ -857,11 +897,16 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
       const matchedStatus = statuses.find(
         s => s.name?.toLowerCase() === bulkSelectedStatusName.toLowerCase(),
       );
-      await leadApi.bulkStatus(
+      const res = await leadApi.bulkStatus(
         selectedIds,
         matchedStatus?.id || null,
         bulkSelectedStatusName,
       );
+      const apiErr = getApiResponseError(res, 'Failed to update lead status.');
+      if (apiErr) {
+        showErrorToast('Bulk Status Failed', apiErr);
+        return;
+      }
       setLeads(prev =>
         prev.map(l =>
           selectedIds.includes(l.id)
@@ -876,11 +921,11 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
       );
       setSelectedIds([]);
       setBulkStatusModal(false);
-      Alert.alert('Success', 'Lead statuses updated successfully.');
+      showSuccessToast('Status Updated', res?.message || 'Lead statuses updated successfully!');
     } catch (err: any) {
-      Alert.alert(
+      showErrorToast(
         'Bulk Error',
-        err?.message || 'Failed to update lead status.',
+        extractApiErrorMessage(err, 'Failed to update lead status.')
       );
     } finally {
       setIsBulkExecuting(false);
@@ -891,7 +936,12 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
     if (!bulkSelectedPriority || selectedIds.length === 0) return;
     try {
       setIsBulkExecuting(true);
-      await leadApi.bulkPriority(selectedIds, bulkSelectedPriority);
+      const res = await leadApi.bulkPriority(selectedIds, bulkSelectedPriority);
+      const apiErr = getApiResponseError(res, 'Failed to update priority.');
+      if (apiErr) {
+        showErrorToast('Bulk Priority Failed', apiErr);
+        return;
+      }
       setLeads(prev =>
         prev.map(l =>
           selectedIds.includes(l.id)
@@ -904,12 +954,15 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
       );
       setSelectedIds([]);
       setBulkPriorityModal(false);
-      Alert.alert(
-        'Success',
-        `Priority updated to ${bulkSelectedPriority} for selected leads.`,
+      showSuccessToast(
+        'Priority Updated',
+        res?.message || `Priority updated to ${bulkSelectedPriority} for selected leads.`
       );
     } catch (err: any) {
-      Alert.alert('Bulk Error', err?.message || 'Failed to update priority.');
+      showErrorToast(
+        'Bulk Error',
+        extractApiErrorMessage(err, 'Failed to update priority.')
+      );
     } finally {
       setIsBulkExecuting(false);
     }
@@ -928,14 +981,22 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
           onPress: async () => {
             try {
               setIsBulkExecuting(true);
-              await leadApi.bulkDelete(selectedIds);
+              const res = await leadApi.bulkDelete(selectedIds);
+              const apiErr = getApiResponseError(res, 'Failed to delete leads.');
+              if (apiErr) {
+                showErrorToast('Bulk Delete Failed', apiErr);
+                return;
+              }
               setLeads(prev => prev.filter(l => !selectedIds.includes(l.id)));
               setSelectedIds([]);
-              Alert.alert('Deleted', 'Selected leads deleted successfully.');
+              showSuccessToast(
+                'Deleted',
+                res?.message || 'Selected leads deleted successfully!'
+              );
             } catch (err: any) {
-              Alert.alert(
+              showErrorToast(
                 'Bulk Delete Error',
-                err?.message || 'Failed to delete leads.',
+                extractApiErrorMessage(err, 'Failed to delete leads.')
               );
             } finally {
               setIsBulkExecuting(false);

@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Keyboard,
   KeyboardAvoidingView,
@@ -28,7 +27,15 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
-import { StartAlignedInput } from '../../../shared';
+import {
+  extractApiErrorMessage,
+  FOLLOW_UP_INQUIRY_SOURCES,
+  FOLLOW_UP_STATUS_OPTIONS,
+  getCurrentTimeHHMM,
+  toTimeInputValue,
+} from '../../../core/utils/followUpOptions';
+import { showErrorToast } from '../../../core/utils/toast';
+import { FieldValidationTip, StartAlignedInput } from '../../../shared';
 import { CustomerLead } from '../../leads/types';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 import { TimePickerModal } from '../../leads/components/TimePickerModal';
@@ -40,21 +47,12 @@ import {
 } from '../types';
 
 export const OUTCOME_OPTIONS: OutcomeStatus[] = [
-  'Interested / Call Back',
-  'Quotation Requested',
-  'Quotation Sent',
-  'Negotiation / Price Discussion',
-  'Not Reachable / Busy',
-  'Booking Done',
-  'Lost to Competitor',
+  ...FOLLOW_UP_STATUS_OPTIONS,
 ];
 
-export const INTERACTION_TYPES: InteractionType[] = [
-  'Phone Call',
-  'Showroom Visit',
-  'WhatsApp',
-  'Email',
-];
+export const INTERACTION_TYPES: InteractionType[] = FOLLOW_UP_INQUIRY_SOURCES.map(
+  (s) => s.value
+);
 
 interface LogCallModalProps {
   visible: boolean;
@@ -98,39 +96,46 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
   const [phone, setPhone] = useState('');
   const [vehicle, setVehicle] = useState('');
   const [outcome, setOutcome] = useState<OutcomeStatus>('Interested / Call Back');
-  const [interactionType, setInteractionType] = useState<InteractionType>('Phone Call');
+  const [interactionType, setInteractionType] = useState<InteractionType>('Telephonic');
   const [interactionDate, setInteractionDate] = useState('');
-  const [interactionTime, setInteractionTime] = useState('11:00 AM');
+  const [interactionTime, setInteractionTime] = useState(() => getCurrentTimeHHMM());
   const [datePickerTarget, setDatePickerTarget] = useState<'interaction' | 'next' | null>(null);
   const [timePickerTarget, setTimePickerTarget] = useState<'interaction' | 'next' | null>(null);
   const [nextDate, setNextDate] = useState('');
-  const [nextTime, setNextTime] = useState('10:00 AM');
+  const [nextTime, setNextTime] = useState('10:00');
   const [notes, setNotes] = useState('');
 
   const [showLeadPicker, setShowLeadPicker] = useState(false);
   const [leadSearchQuery, setLeadSearchQuery] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
+      setFieldErrors({});
+      setSubmitError(null);
       if (prefillItem) {
         setSelectedLeadId(prefillItem.lead_id || null);
         setCustomerName(prefillItem.customer_name || '');
-        setPhone(prefillItem.phone || '');
+        const d = String(prefillItem.phone || '').replace(/\D/g, '');
+        setPhone(d.length > 10 ? d.slice(-10) : d);
         setVehicle(prefillItem.vehicle || '');
         setOutcome(
           (prefillItem.status as OutcomeStatus) || 'Interested / Call Back'
         );
-        setInteractionType(prefillItem.type || 'Phone Call');
+        setInteractionType(prefillItem.type || 'Telephonic');
         setInteractionDate(
           prefillItem.follow_up_date || new Date().toISOString().split('T')[0]
         );
-        setInteractionTime(prefillItem.follow_up_time || '11:00 AM');
+        setInteractionTime(
+          toTimeInputValue(prefillItem.follow_up_time, getCurrentTimeHHMM())
+        );
         setNextDate(
           prefillItem.next_follow_up_date ||
             new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0]
         );
-        setNextTime(prefillItem.next_follow_up_time || '10:00 AM');
+        setNextTime(toTimeInputValue(prefillItem.next_follow_up_time, '10:00'));
         setNotes(prefillItem.notes ? `Re: ${prefillItem.notes}` : '');
       } else {
         setSelectedLeadId(null);
@@ -138,11 +143,13 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
         setPhone('');
         setVehicle('');
         setOutcome('Interested / Call Back');
-        setInteractionType('Phone Call');
+        setInteractionType('Telephonic');
+        setInteractionDate(new Date().toISOString().split('T')[0]);
+        setInteractionTime(getCurrentTimeHHMM());
         setNextDate(
           new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0]
         );
-        setNextTime('10:00 AM');
+        setNextTime('10:00');
         setNotes('');
       }
       setShowLeadPicker(false);
@@ -154,64 +161,53 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
     triggerHaptic('selection');
     setSelectedLeadId(ld.id);
     setCustomerName(ld.name);
-    setPhone(ld.phone);
+    const d = String(ld.phone || '').replace(/\D/g, '');
+    setPhone(d.length > 10 ? d.slice(-10) : d);
     setVehicle(
       ld.model_variant ||
         `${ld.brand_name || ''} ${ld.model_name || ''}`.trim()
     );
+    setFieldErrors((prev) => ({ ...prev, customerName: '', phone: '' }));
     setShowLeadPicker(false);
   };
 
   const handleSubmit = async () => {
-    if (!interactionDate) {
-      Alert.alert('Required Field', 'Please select interaction date.');
+    setSubmitError(null);
+    const nextErrors: Record<string, string> = {};
+    const cleanPhone = phone.replace(/\D/g, '');
+    if (!interactionDate) nextErrors.interactionDate = 'Please select date.';
+    if (!interactionTime) nextErrors.interactionTime = 'Please select time.';
+    if (!customerName.trim()) nextErrors.customerName = 'Please fill in this field.';
+    if (!cleanPhone) {
+      nextErrors.phone = 'Please fill in this field.';
+    } else if (cleanPhone.length !== 10) {
+      nextErrors.phone = 'Enter 10-digit number.';
+    }
+    if (!notes.trim()) nextErrors.notes = 'Please fill in this field.';
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      triggerHaptic('notificationWarning');
       return;
     }
-    if (!interactionTime) {
-      Alert.alert('Required Field', 'Please select interaction time.');
-      return;
-    }
-    if (!customerName.trim()) {
-      Alert.alert('Required Field', 'Please enter customer name.');
-      return;
-    }
-    if (!phone.trim() || phone.length < 10) {
-      Alert.alert(
-        'Required Field',
-        'Please enter a valid 10-digit mobile phone number.'
-      );
-      return;
-    }
-    if (!notes.trim()) {
-      Alert.alert(
-        'Required Field',
-        'Please enter call discussion summary & notes.'
-      );
-      return;
-    }
+    setFieldErrors({});
 
     try {
       setIsSubmitting(true);
       triggerHaptic('impactMedium');
 
-      const today = new Date();
-      const followUpDate = today.toISOString().split('T')[0];
-      const followUpTime = today.toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      });
+      const todayStr = new Date().toISOString().split('T')[0];
 
       const payload: CreateFollowUpPayload = {
         lead_id: selectedLeadId,
         customer_name: customerName.trim(),
-        phone: phone.trim(),
-        follow_up_date: followUpDate,
-        follow_up_time: followUpTime,
+        phone: cleanPhone,
+        follow_up_date: interactionDate || todayStr,
+        follow_up_time: toTimeInputValue(interactionTime, getCurrentTimeHHMM()),
         type: interactionType,
         notes: notes.trim(),
-        next_follow_up_date: nextDate || followUpDate,
-        next_follow_up_time: nextTime || '10:00 AM',
+        next_follow_up_date: nextDate || interactionDate || todayStr,
+        next_follow_up_time: toTimeInputValue(nextTime, '10:00'),
         status: outcome,
         lead_status_name: 'In Follow-Up',
       };
@@ -219,7 +215,9 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
       await onSubmit(payload);
       onClose();
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to log call interaction.');
+      const msg = extractApiErrorMessage(err, 'Failed to log call interaction.');
+      setSubmitError(msg);
+      showErrorToast('Log Error', msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -497,15 +495,25 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                     styles.input,
                     {
                       backgroundColor: isDark ? '#101726' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                      borderColor: fieldErrors.customerName
+                        ? '#EA580C'
+                        : isDark
+                        ? '#1E293B'
+                        : '#CBD5E1',
                       color: colors.textPrimary,
                     },
                   ]}
                   value={customerName}
-                  onChangeText={setCustomerName}
+                  onChangeText={(val) => {
+                    setCustomerName(val);
+                    if (fieldErrors.customerName) {
+                      setFieldErrors((prev) => ({ ...prev, customerName: '' }));
+                    }
+                  }}
                   placeholder="e.g. Maj. Rohit Sharma"
                   placeholderTextColor={colors.textMuted}
                 />
+                <FieldValidationTip message={fieldErrors.customerName} />
               </View>
 
               <View style={[styles.fieldGroup, { flex: 1 }]}>
@@ -517,26 +525,36 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                     styles.input,
                     {
                       backgroundColor: isDark ? '#101726' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                      borderColor: fieldErrors.phone
+                        ? '#EA580C'
+                        : isDark
+                        ? '#1E293B'
+                        : '#CBD5E1',
                       color: colors.textPrimary,
                     },
                   ]}
                   value={phone}
-                  onChangeText={setPhone}
-                  keyboardType="phone-pad"
+                  onChangeText={(val) => {
+                    setPhone(val.replace(/\D/g, '').slice(0, 10));
+                    if (fieldErrors.phone) {
+                      setFieldErrors((prev) => ({ ...prev, phone: '' }));
+                    }
+                  }}
+                  keyboardType="number-pad"
                   maxLength={10}
                   placeholder="9876543210"
                   placeholderTextColor={colors.textMuted}
                 />
+                <FieldValidationTip message={fieldErrors.phone} />
               </View>
             </View>
 
             
-            {/* Interaction Date & Time (Current & Future Allowed) */}
+            {/* Follow Up Date & Time (Current & Future Allowed) */}
             <View style={styles.twoColRow}>
               <View style={[styles.fieldGroup, { flex: 1.1 }]}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  INTERACTION DATE <Text style={styles.reqStar}>*</Text>
+                  FOLLOW UP DATE <Text style={styles.reqStar}>*</Text>
                 </Text>
                 <TouchableOpacity
                   style={[
@@ -566,7 +584,7 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
 
               <View style={[styles.fieldGroup, { flex: 1 }]}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  INTERACTION TIME <Text style={styles.reqStar}>*</Text>
+                  FOLLOW UP TIME <Text style={styles.reqStar}>*</Text>
                 </Text>
                 <TouchableOpacity
                   style={[
@@ -595,10 +613,10 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
               </View>
             </View>
 
-            {/* 3. Call Outcome Selection (7 Web Options) */}
+            {/* 3. Status Selection */}
             <View style={styles.fieldGroup}>
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                CALL OUTCOME MILESTONE <Text style={styles.reqStar}>*</Text>
+                STATUS <Text style={styles.reqStar}>*</Text>
               </Text>
               <View style={styles.chipsRow}>
                 {OUTCOME_OPTIONS.map((item) => {
@@ -656,10 +674,10 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
               </View>
             </View>
 
-            {/* 4. Interaction Channel (4 Web Options) */}
+            {/* 4. Inquiry Source Selection */}
             <View style={styles.fieldGroup}>
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                INTERACTION CHANNEL <Text style={styles.reqStar}>*</Text>
+                INQUIRY SOURCE <Text style={styles.reqStar}>*</Text>
               </Text>
               <View style={styles.chipsRow}>
                 {INTERACTION_TYPES.map((type) => {
@@ -709,11 +727,11 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
               </View>
             </View>
 
-            {/* 5. Next Action Date & Next Action Time */}
+            {/* 5. Next Follow Up Date & Next Follow Up Time */}
             <View style={styles.twoColRow}>
               <View style={[styles.fieldGroup, { flex: 1.1 }]}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  NEXT ACTION DATE
+                  NEXT FOLLOW UP DATE
                 </Text>
                 <TouchableOpacity
                   style={[
@@ -743,7 +761,7 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
 
               <View style={[styles.fieldGroup, { flex: 1 }]}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  NEXT ACTION TIME
+                  NEXT FOLLOW UP TIME
                 </Text>
                 <TouchableOpacity
                   style={[
@@ -782,19 +800,36 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                   styles.inputMultiline,
                   {
                     backgroundColor: isDark ? '#101726' : '#FFFFFF',
-                    borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                    borderColor: fieldErrors.notes
+                      ? '#EA580C'
+                      : isDark
+                      ? '#1E293B'
+                      : '#CBD5E1',
                     color: colors.textPrimary,
                   },
                 ]}
                 value={notes}
-                onChangeText={setNotes}
+                onChangeText={(val) => {
+                  setNotes(val);
+                  if (fieldErrors.notes) {
+                    setFieldErrors((prev) => ({ ...prev, notes: '' }));
+                  }
+                }}
                 multiline
                 numberOfLines={3}
                 textAlignVertical="top"
                 placeholder="Enter summary of discussion, objections, delivery timeline, or loan sanction details..."
                 placeholderTextColor={colors.textMuted}
               />
+              <FieldValidationTip message={fieldErrors.notes} />
             </View>
+            {!!submitError && (
+              <View style={{ padding: 10, borderRadius: 8, backgroundColor: isDark ? '#450A0A' : '#FEF2F2', borderWidth: 1, borderColor: isDark ? '#7F1D1D' : '#FECACA', marginBottom: 8 }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: isDark ? '#FCA5A5' : '#991B1B' }}>
+                  {submitError}
+                </Text>
+              </View>
+            )}
 
             {/* Action Buttons */}
             <View style={styles.footerRow}>
@@ -834,7 +869,7 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                   <>
                     <PhoneCall size={16} color="#FFFFFF" strokeWidth={2.2} />
                     <Text style={styles.submitBtnText}>
-                      Log Call Interaction
+                      Save Interaction
                     </Text>
                   </>
                 )}
@@ -846,10 +881,10 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
     
       <DatePickerModal
         visible={datePickerTarget !== null}
-        title={datePickerTarget === 'interaction' ? 'Select Interaction Date' : 'Select Next Action Date'}
+        title={datePickerTarget === 'interaction' ? 'Select Follow Up Date' : 'Select Next Follow Up Date'}
         initialDate={datePickerTarget === 'interaction' ? interactionDate : nextDate}
         allowFuture={true}
-        allowPast={true}
+        allowPast={datePickerTarget === 'interaction'}
         onClose={() => setDatePickerTarget(null)}
         onSelectDate={(formattedDate) => {
           if (datePickerTarget === 'interaction') {
@@ -863,7 +898,7 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
 
       <TimePickerModal
         visible={timePickerTarget !== null}
-        title={timePickerTarget === 'interaction' ? 'Select Interaction Time' : 'Select Next Action Time'}
+        title={timePickerTarget === 'interaction' ? 'Select Follow Up Time' : 'Select Next Follow Up Time'}
         initialTime={timePickerTarget === 'interaction' ? interactionTime : nextTime}
         onClose={() => setTimePickerTarget(null)}
         onSelectTime={(formattedTime) => {

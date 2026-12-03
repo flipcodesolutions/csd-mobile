@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -17,38 +16,42 @@ import {
   Calendar,
   Check,
   Clock,
+  Globe,
   Mail,
   MessageSquare,
   Phone,
   Sparkles,
   Store,
   User,
+  Users,
   X,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
-import { StartAlignedInput } from '../../../shared';
+import {
+  extractApiErrorMessage,
+  FOLLOW_UP_INQUIRY_SOURCES,
+  FOLLOW_UP_STATUS_OPTIONS,
+  getCurrentTimeHHMM,
+  toTimeInputValue,
+} from '../../../core/utils/followUpOptions';
+import { showErrorToast } from '../../../core/utils/toast';
+import { FieldValidationTip, StartAlignedInput } from '../../../shared';
 import { CustomerLead } from '../types';
 import { TimePickerModal } from './TimePickerModal';
 import { DatePickerModal } from './DatePickerModal';
 
 export const INTERACTION_TYPES = [
-  { label: 'Phone Call', icon: Phone },
-  { label: 'WhatsApp', icon: MessageSquare },
-  { label: 'Showroom Walk-in', icon: Store },
-  { label: 'Email', icon: Mail },
+  { label: 'Telephonic', icon: Phone },
+  { label: 'Walk-in', icon: Store },
+  { label: 'Reference', icon: Users },
+  { label: 'Digital Marketing', icon: Sparkles },
+  { label: 'Event Inquiry', icon: MessageSquare },
+  { label: 'Website / Application', icon: Globe },
 ] as const;
 
-export const CALL_OUTCOMES = [
-  'Interested / Call Back',
-  'Quotation Requested',
-  'Quotation Sent',
-  'Price Negotiation',
-  'Not Reachable / Busy',
-  'Booking Done',
-  'Lost to Competitor',
-] as const;
+export const CALL_OUTCOMES = FOLLOW_UP_STATUS_OPTIONS;
 
 interface FollowUpModalProps {
   visible: boolean;
@@ -101,17 +104,19 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
 
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
-  const [interactionType, setInteractionType] = useState<string>('Phone Call');
+  const [interactionType, setInteractionType] = useState<string>('Telephonic');
   const [outcome, setOutcome] = useState<string>('Interested / Call Back');
 
   // Dates & Times
   const [interactionDate, setInteractionDate] = useState('');
-  const [interactionTime, setInteractionTime] = useState('02:30 PM');
+  const [interactionTime, setInteractionTime] = useState(() => getCurrentTimeHHMM());
   const [nextActionDate, setNextActionDate] = useState('');
-  const [nextActionTime, setNextActionTime] = useState('10:00 AM');
+  const [nextActionTime, setNextActionTime] = useState('10:00');
 
-  // Notes
+  // Notes & Inline Errors
   const [notes, setNotes] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Picker states
   const [timePickerTarget, setTimePickerTarget] = useState<'interaction' | 'nextAction' | null>(null);
@@ -130,30 +135,32 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
         .split('T')[0];
 
       setInteractionDate(today);
-      setInteractionTime('02:30 PM');
+      setInteractionTime(getCurrentTimeHHMM());
       setNextActionDate(threeDaysLater);
-      setNextActionTime('10:00 AM');
+      setNextActionTime('10:00');
 
-      setInteractionType('Phone Call');
+      setInteractionType(FOLLOW_UP_INQUIRY_SOURCES[0].value);
       setOutcome('Interested / Call Back');
       setNotes('');
+      setFieldErrors({});
+      setSubmitError(null);
     }
   }, [visible, lead]);
 
   const handleSubmit = async () => {
     if (!lead) return;
-    if (!interactionDate) {
-      Alert.alert('Required Field', 'Please select interaction date.');
+    setSubmitError(null);
+    const nextErrors: Record<string, string> = {};
+    if (!interactionDate) nextErrors.interactionDate = 'Please select date.';
+    if (!interactionTime) nextErrors.interactionTime = 'Please select time.';
+    if (!notes.trim()) nextErrors.notes = 'Please fill in this field.';
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      triggerHaptic('notificationWarning');
       return;
     }
-    if (!interactionTime) {
-      Alert.alert('Required Field', 'Please select interaction time.');
-      return;
-    }
-    if (!notes.trim()) {
-      Alert.alert('Required Field', 'Please enter call notes & conversation summary.');
-      return;
-    }
+    setFieldErrors({});
 
     try {
       setIsSubmitting(true);
@@ -163,16 +170,18 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
         outcome,
         status: outcome,
         follow_up_date: interactionDate,
-        follow_up_time: interactionTime,
+        follow_up_time: toTimeInputValue(interactionTime, getCurrentTimeHHMM()),
         next_follow_up_date: nextActionDate,
-        next_follow_up_time: nextActionTime,
+        next_follow_up_time: toTimeInputValue(nextActionTime, '10:00'),
         notes: notes.trim(),
         customer_name: customerName,
         phone,
       });
       onClose();
     } catch (err: any) {
-      Alert.alert('Error', err?.message || 'Failed to log follow-up.');
+      const msg = extractApiErrorMessage(err, 'Failed to log follow-up.');
+      setSubmitError(msg);
+      showErrorToast('Follow-Up Failed', msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -225,7 +234,7 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
-                  Log Customer Follow-Up
+                  Log Follow-Up Interaction
                 </Text>
                 <View
                   style={[
@@ -323,10 +332,10 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
               </View>
             </View>
 
-            {/* Interaction Type Selection */}
+            {/* Inquiry Source Selection */}
             <View style={styles.fieldGroup}>
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                INTERACTION TYPE <Text style={styles.reqStar}>*</Text>
+                INQUIRY SOURCE <Text style={styles.reqStar}>*</Text>
               </Text>
               <View style={styles.typesRow}>
                 {INTERACTION_TYPES.map((t) => {
@@ -371,10 +380,10 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
               </View>
             </View>
 
-            {/* Call Outcome */}
+            {/* Status */}
             <View style={styles.fieldGroup}>
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                CALL OUTCOME <Text style={styles.reqStar}>*</Text>
+                STATUS <Text style={styles.reqStar}>*</Text>
               </Text>
               <View style={styles.outcomesGrid}>
                 {CALL_OUTCOMES.map((oc) => {
@@ -419,11 +428,11 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
               </View>
             </View>
 
-            {/* Interaction Date & Time */}
+            {/* Follow Up Date & Time */}
             <View style={styles.twoColRow}>
               <View style={styles.colCell}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  INTERACTION DATE <Text style={styles.reqStar}>*</Text>
+                  FOLLOW UP DATE <Text style={styles.reqStar}>*</Text>
                 </Text>
                 <TouchableOpacity
                   style={[
@@ -457,7 +466,7 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
               </View>
               <View style={styles.colCell}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  INTERACTION TIME <Text style={styles.reqStar}>*</Text>
+                  FOLLOW UP TIME <Text style={styles.reqStar}>*</Text>
                 </Text>
                 <TouchableOpacity
                   style={[
@@ -484,18 +493,18 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
                       fontWeight: '600',
                     }}
                   >
-                    {interactionTime || '02:30 PM'}
+                    {interactionTime || getCurrentTimeHHMM()}
                   </Text>
                   <Clock size={16} color={colors.primary} />
                 </TouchableOpacity>
               </View>
             </View>
 
-            {/* Next Action Date & Time */}
+            {/* Next Follow Up Date & Time */}
             <View style={styles.twoColRow}>
               <View style={styles.colCell}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  NEXT ACTION DATE
+                  NEXT FOLLOW UP DATE
                 </Text>
                 <TouchableOpacity
                   style={[
@@ -529,7 +538,7 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
               </View>
               <View style={styles.colCell}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  NEXT ACTION TIME
+                  NEXT FOLLOW UP TIME
                 </Text>
                 <TouchableOpacity
                   style={[
@@ -556,35 +565,52 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
                       fontWeight: '600',
                     }}
                   >
-                    {nextActionTime || '10:00 AM'}
+                    {nextActionTime || '10:00'}
                   </Text>
                   <Clock size={16} color={colors.primary} />
                 </TouchableOpacity>
               </View>
             </View>
 
-            {/* Call Notes & Conversation Summary */}
+            {/* Discussion Notes / Feedback */}
             <View style={styles.fieldGroup}>
               <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                CALL NOTES & CONVERSATION SUMMARY <Text style={styles.reqStar}>*</Text>
+                DISCUSSION NOTES / FEEDBACK <Text style={styles.reqStar}>*</Text>
               </Text>
               <TextInput
                 style={[
                   styles.inputMultiline,
                   {
                     backgroundColor: isDark ? '#101726' : '#FFFFFF',
-                    borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                    borderColor: fieldErrors.notes
+                      ? '#EA580C'
+                      : isDark
+                      ? '#1E293B'
+                      : '#CBD5E1',
                     color: colors.textPrimary,
                   },
                 ]}
                 value={notes}
-                onChangeText={setNotes}
+                onChangeText={(val) => {
+                  setNotes(val);
+                  if (fieldErrors.notes) {
+                    setFieldErrors((prev) => ({ ...prev, notes: '' }));
+                  }
+                }}
                 multiline
                 numberOfLines={3}
                 placeholder="Key discussion points, variant preference, price sensitivity, next steps..."
                 placeholderTextColor={colors.textMuted}
               />
+              <FieldValidationTip message={fieldErrors.notes} />
             </View>
+            {!!submitError && (
+              <View style={{ padding: 10, borderRadius: 8, backgroundColor: isDark ? '#450A0A' : '#FEF2F2', borderWidth: 1, borderColor: isDark ? '#7F1D1D' : '#FECACA' }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: isDark ? '#FCA5A5' : '#991B1B' }}>
+                  {submitError}
+                </Text>
+              </View>
+            )}
           </ScrollView>
 
           {/* Footer */}
@@ -635,8 +661,8 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
         visible={timePickerTarget !== null}
         title={
           timePickerTarget === 'interaction'
-            ? 'Select Interaction Time'
-            : 'Select Next Action Time'
+            ? 'Select Follow Up Time'
+            : 'Select Next Follow Up Time'
         }
         initialTime={
           timePickerTarget === 'interaction' ? interactionTime : nextActionTime
@@ -657,14 +683,14 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
         visible={datePickerTarget !== null}
         title={
           datePickerTarget === 'interaction'
-            ? 'Select Interaction Date'
-            : 'Select Next Action Date'
+            ? 'Select Follow Up Date'
+            : 'Select Next Follow Up Date'
         }
         initialDate={
           datePickerTarget === 'interaction' ? interactionDate : nextActionDate
         }
         allowFuture={true}
-        allowPast={true}
+        allowPast={datePickerTarget === 'interaction'}
         onClose={() => setDatePickerTarget(null)}
         onSelectDate={(formattedDate) => {
           if (datePickerTarget === 'interaction') {

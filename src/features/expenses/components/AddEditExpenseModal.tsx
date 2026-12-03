@@ -30,6 +30,11 @@ import {
 import { colors } from '../../../core/theme/colors';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
+import {
+  extractApiErrorMessage,
+  getApiResponseError,
+  getLoggedInUserReceivedBy,
+} from '../../../core/utils/followUpOptions';
 import { showErrorToast, showSuccessToast, showWarningToast } from '../../../core/utils/toast';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 import {
@@ -129,17 +134,11 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
           const nextList = Array.isArray(fresh) ? fresh : [];
           setCategoryList(nextList);
           if (!editingItem) {
-            if (nextList.length > 0) {
-              setSelectedCatId((prevId) => {
-                const stillValid = prevId && nextList.some((c) => c.id === prevId);
-                if (stillValid) return prevId;
-                setTitle(nextList[0].name || nextList[0].title || '');
-                return nextList[0].id;
-              });
-            } else {
-              setSelectedCatId(null);
-              setTitle('');
-            }
+            setSelectedCatId((prevId) => {
+              const stillValid = prevId && nextList.some((c) => c.id === prevId);
+              if (stillValid) return prevId;
+              return null;
+            });
           }
         })
         .catch((err) => {
@@ -199,14 +198,17 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
         setRemark(editingItem.remark || '');
         setExpenseDate(toDisplayDate(editingItem.date || editingItem.expense_date));
       } else {
-        const activeList = categoryList.length > 0 ? categoryList : categories;
-        const defaultCat = activeList.length > 0 ? activeList[0] : null;
-        setSelectedCatId(defaultCat ? defaultCat.id : null);
-        setTitle(defaultCat ? (defaultCat.name || defaultCat.title || '') : '');
+        setSelectedCatId(null);
+        setTitle('');
         setAmount('');
         setInvoiceNo('');
         setPartyName('');
         setPayBy(loggedInUserName);
+        getLoggedInUserReceivedBy()
+          .then((formatted) => {
+            if (formatted) setPayBy(formatted);
+          })
+          .catch(() => {});
         setPaymentType('Online');
         setReferenceNo('');
         setRemark('');
@@ -279,22 +281,27 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
 
     try {
       setIsSubmitting(true);
-      await onSubmit(payload, Boolean(editingItem));
+      const res: any = await onSubmit(payload, Boolean(editingItem));
+      const apiErr = getApiResponseError(
+        res,
+        editingItem ? 'Failed to update expense.' : 'Failed to record expense.'
+      );
+      if (apiErr) {
+        setFormError(apiErr);
+        showErrorToast('Save Failed', apiErr);
+        return;
+      }
       triggerHaptic('notificationSuccess');
       showSuccessToast(
-        editingItem ? 'Expense updated successfully!' : `Expense for "${partyName}" recorded successfully!`
+        res?.message ||
+          (editingItem ? 'Expense updated successfully!' : 'Expense recorded successfully!')
       );
       onClose();
     } catch (err: any) {
       console.error('Submit Expense Error:', err);
-      const errMsg =
-        err?.response?.data?.message ||
-        (err?.response?.data?.errors ? Object.values(err.response.data.errors).flat().join(', ') : null) ||
-        err?.message ||
-        'Failed to save expense record.';
+      const errMsg = extractApiErrorMessage(err, 'Failed to save expense record.');
       setFormError(errMsg);
-      showErrorToast(errMsg);
-      Alert.alert('Save Failed', errMsg);
+      showErrorToast('Save Failed', errMsg);
     } finally {
       setIsSubmitting(false);
     }

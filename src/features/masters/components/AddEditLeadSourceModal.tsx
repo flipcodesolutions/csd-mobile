@@ -17,7 +17,9 @@ import { Check, GitFork, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
-import { showErrorToast, showWarningToast } from '../../../core/utils/toast';
+import { showErrorToast } from '../../../core/utils/toast';
+import { extractApiErrorMessage } from '../../../core/utils/followUpOptions';
+import { FieldValidationTip } from '../../../shared';
 import {
   CreateLeadSourcePayload,
   LeadSource,
@@ -45,6 +47,7 @@ export const AddEditLeadSourceModal: React.FC<AddEditLeadSourceModalProps> = ({
   const [title, setTitle] = useState('');
   const [status, setStatus] = useState<'Active' | 'Inactive'>('Active');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [titleError, setTitleError] = useState<string | null>(null);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -70,15 +73,18 @@ export const AddEditLeadSourceModal: React.FC<AddEditLeadSourceModalProps> = ({
       setTitle('');
       setStatus('Active');
     }
+    setTitleError(null);
     setIsSubmitting(false);
   }, [editingItem, visible]);
 
   const handleSave = async () => {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      showWarningToast('Required Field', 'Please enter a marketing channel title.');
+      setTitleError('Please fill in this field.');
+      triggerHaptic('notificationWarning');
       return;
     }
+    setTitleError(null);
 
     try {
       setIsSubmitting(true);
@@ -89,7 +95,7 @@ export const AddEditLeadSourceModal: React.FC<AddEditLeadSourceModalProps> = ({
       onClose();
     } catch (err: any) {
       console.log('Error saving lead source:', err);
-      showErrorToast('Save Failed', err?.message || 'Unable to save lead source.');
+      showErrorToast('Save Failed', extractApiErrorMessage(err, 'Unable to save lead source.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -188,16 +194,24 @@ export const AddEditLeadSourceModal: React.FC<AddEditLeadSourceModalProps> = ({
                   styles.textInput,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                    borderColor: titleError
+                      ? '#EA580C'
+                      : isDark
+                      ? '#334155'
+                      : '#CBD5E1',
                     color: isDark ? '#F8FAFC' : '#0F172A',
                   },
                 ]}
                 value={title}
-                onChangeText={setTitle}
+                onChangeText={(t) => {
+                  setTitle(t);
+                  if (titleError) setTitleError(null);
+                }}
                 placeholder="e.g. Website, Facebook Ads, Showroom Walk-in, Reference..."
                 placeholderTextColor={colors.textMuted}
                 autoCapitalize="words"
               />
+              <FieldValidationTip message={titleError} />
             </View>
 
             {/* 2. Status Toggle */}

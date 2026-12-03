@@ -23,7 +23,9 @@ import {
 import { colors } from '../../../core/theme/colors';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
-import { showErrorToast, showWarningToast } from '../../../core/utils/toast';
+import { showErrorToast } from '../../../core/utils/toast';
+import { extractApiErrorMessage } from '../../../core/utils/followUpOptions';
+import { FieldValidationTip } from '../../../shared';
 import {
   CreateInsuranceCompanyPayload,
   InsuranceCompany,
@@ -54,6 +56,7 @@ export const AddEditInsuranceCompanyModal: React.FC<AddEditInsuranceCompanyModal
   const [status, setStatus] = useState<'Active' | 'Inactive'>('Active');
   const [showStatusPicker, setShowStatusPicker] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
 
   useEffect(() => {
     const showSub = Keyboard.addListener(
@@ -86,15 +89,18 @@ export const AddEditInsuranceCompanyModal: React.FC<AddEditInsuranceCompanyModal
         setName('');
         setStatus('Active');
       }
+      setNameError(null);
       setIsSubmitting(false);
     }
   }, [visible, editingItem]);
 
   const handleSave = async () => {
     if (!name.trim()) {
-      showWarningToast('Required Field', 'Company name is required.');
+      setNameError('Please fill in this field.');
+      triggerHaptic('notificationWarning');
       return;
     }
+    setNameError(null);
 
     const payload: CreateInsuranceCompanyPayload = {
       name: name.trim(),
@@ -108,13 +114,8 @@ export const AddEditInsuranceCompanyModal: React.FC<AddEditInsuranceCompanyModal
       onClose();
     } catch (err: any) {
       console.error('Submit Insurance Company Error:', err);
-      const errMsg =
-        err.response?.data?.message ||
-        (err.response?.data?.errors
-          ? Object.values(err.response.data.errors).flat().join(', ')
-          : null) ||
-        'Failed to save insurance company.';
-      showErrorToast(errMsg);
+      const errMsg = extractApiErrorMessage(err, 'Failed to save insurance company.');
+      showErrorToast('Save Failed', errMsg);
     } finally {
       setIsSubmitting(false);
     }
@@ -194,16 +195,24 @@ export const AddEditInsuranceCompanyModal: React.FC<AddEditInsuranceCompanyModal
                   styles.textInput,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                    borderColor: nameError
+                      ? '#EA580C'
+                      : isDark
+                      ? '#334155'
+                      : '#CBD5E1',
                     color: isDark ? '#F1F5F9' : '#0F172A',
                   },
                 ]}
                 placeholder="e.g. HDFC ERGO General Insurance"
                 placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
                 value={name}
-                onChangeText={setName}
+                onChangeText={(t) => {
+                  setName(t);
+                  if (nameError) setNameError(null);
+                }}
                 autoFocus={!editingItem}
               />
+              <FieldValidationTip message={nameError} />
             </View>
 
             {/* Field 2: Status */}

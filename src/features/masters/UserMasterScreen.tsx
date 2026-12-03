@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -16,13 +16,15 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Edit2, Search, Trash2, X } from 'lucide-react-native';
+import { ArrowLeft, Edit2, RotateCcw, Search, Trash2, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../core/theme/colors';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { formatRoleDisplayName } from '../../core/utils/roleUtils';
-import { FabSpeedDial } from '../../shared';
+import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
+import { FabSpeedDial, FieldValidationTip } from '../../shared';
 import { userApi } from './masterService';
 
 export interface UserMaster {
@@ -31,8 +33,15 @@ export interface UserMaster {
   email: string;
   phone: string;
   role: string;
-  status: 'Active' | 'Inactive';
+  status: 'Active' | 'Inactive' | string;
 }
+
+const parseUsersList = (res: any): UserMaster[] => {
+  if (Array.isArray(res?.data?.data)) return res.data.data;
+  if (Array.isArray(res?.data)) return res.data;
+  if (Array.isArray(res)) return res;
+  return [];
+};
 
 const ROLES = [
   'Super Admin',
@@ -47,6 +56,7 @@ export const UserMasterScreen: React.FC = () => {
   const [users, setUsers] = useState<UserMaster[]>([]);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('All');
+  const [recordView, setRecordView] = useState<'active' | 'trash'>('active');
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -60,6 +70,12 @@ export const UserMasterScreen: React.FC = () => {
   const [formRole, setFormRole] = useState('Sales Executive');
   const [formActive, setFormActive] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    email?: string;
+    phone?: string;
+  }>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -78,40 +94,48 @@ export const UserMasterScreen: React.FC = () => {
   }, []);
 
   // 1. Fetch users from backend API
-  const fetchUsers = async (isPullRefresh = false) => {
-    if (isPullRefresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
+  const fetchUsers = useCallback(
+    async (isPullRefresh = false, viewOverride?: 'active' | 'trash') => {
+      const activeView = viewOverride ?? recordView;
+      if (isPullRefresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
+      }
 
-    try {
-      const res = await userApi.getAll();
-      const rawList =
-        res && res.status && Array.isArray(res.data)
-          ? res.data
-          : Array.isArray(res?.data)
-          ? res.data
-          : Array.isArray(res)
-          ? res
-          : [];
-      setUsers(rawList);
-    } catch (error: any) {
-      console.log('Error fetching users from API:', error);
-      Alert.alert(
-        'API Error',
-        error?.response?.data?.message ||
-          'Unable to fetch user master from server.',
-      );
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  };
+      try {
+        const res = await userApi.getAll(
+          activeView === 'trash'
+            ? { status: 'deleted', per_page: 200 }
+            : undefined,
+        );
+        const apiError = getApiResponseError(res, '');
+        if (res?.status === false && apiError) {
+          showErrorToast('API Error', apiError);
+          setUsers([]);
+          return;
+        }
+        setUsers(parseUsersList(res));
+      } catch (error: any) {
+        console.log('Error fetching users from API:', error);
+        showErrorToast(
+          'API Error',
+          extractApiErrorMessage(
+            error,
+            'Unable to fetch user master from server.',
+          ),
+        );
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [recordView],
+  );
 
   useEffect(() => {
-    fetchUsers();
-  }, []);
+    fetchUsers(false, recordView);
+  }, [fetchUsers, recordView]);
 
   // 2. Open modal for Adding
   const handleOpenAdd = () => {
@@ -122,6 +146,8 @@ export const UserMasterScreen: React.FC = () => {
     setFormPassword('Password@123');
     setFormRole('Sales Executive');
     setFormActive(true);
+    setFieldErrors({});
+    setSubmitError(null);
     setModalVisible(true);
   };
 
@@ -130,25 +156,92 @@ export const UserMasterScreen: React.FC = () => {
     setEditingItem(item);
     setFormName(item.name);
     setFormEmail(item.email);
-    setFormPhone(item.phone);
+    setFormPhone(String(item.phone || '').replace(/\D/g, '').slice(-10));
     setFormPassword('');
     setFormRole(formatRoleDisplayName(item.role));
     setFormActive(item.status === 'Active');
+    setFieldErrors({});
+    setSubmitError(null);
     setModalVisible(true);
   };
 
   // 4. Save (Create or Update) via Backend API
   const handleSave = async () => {
-    if (!formName.trim() || !formEmail.trim() || !formPhone.trim()) {
-      Alert.alert('Validation Error', 'Please fill name, email, and phone.');
+    const errors: { name?: string; email?: string; phone?: string } = {};
+    if (!formName.trim()) errors.name = 'Please fill in this field.';
+    if (!formEmail.trim()) errors.email = 'Please fill in this field.';
+    const phoneDigits = formPhone.replace(/\D/g, '');
+    if (!phoneDigits) {
+      errors.phone = 'Please fill in this field.';
+    } else if (phoneDigits.length !== 10) {
+      errors.phone = 'Please enter a valid 10-digit phone number.';
+    }
+    setFieldErrors(errors);
+    setSubmitError(null);
+    if (Object.keys(errors).length > 0) {
       return;
     }
 
     setIsSubmitting(true);
+    const normalizedEmail = formEmail.trim().toLowerCase();
+
+    try {
+      // Check active & trashed users so duplicate email/phone is blocked while user is in Trash too
+      const [activeRes, trashRes] = await Promise.all([
+        userApi.getAll().catch(() => null),
+        userApi.getAll({ status: 'deleted', per_page: 200 }).catch(() => null),
+      ]);
+      const fetchedActive = parseUsersList(activeRes);
+      const activeList =
+        fetchedActive.length > 0
+          ? fetchedActive
+          : recordView === 'active'
+          ? users
+          : [];
+      const trashList = parseUsersList(trashRes);
+
+      const normalizeDigits = (val?: string) => {
+        const d = String(val || '').replace(/\D/g, '');
+        return d.length > 10 ? d.slice(-10) : d;
+      };
+
+      const dupActiveEmail = activeList.find(
+        u => u.id !== editingItem?.id && (u.email || '').trim().toLowerCase() === normalizedEmail,
+      );
+      const dupTrashEmail = trashList.find(
+        u => u.id !== editingItem?.id && (u.email || '').trim().toLowerCase() === normalizedEmail,
+      );
+      const dupActivePhone = activeList.find(
+        u => u.id !== editingItem?.id && normalizeDigits(u.phone) === phoneDigits,
+      );
+      const dupTrashPhone = trashList.find(
+        u => u.id !== editingItem?.id && normalizeDigits(u.phone) === phoneDigits,
+      );
+
+      const dupErrors: { email?: string; phone?: string } = {};
+      if (dupTrashEmail) {
+        dupErrors.email = 'Email exists in Trash. Restore or delete permanently first.';
+      } else if (dupActiveEmail) {
+        dupErrors.email = 'Email is already registered.';
+      }
+      if (dupTrashPhone) {
+        dupErrors.phone = 'Mobile exists in Trash. Restore or delete permanently first.';
+      } else if (dupActivePhone) {
+        dupErrors.phone = 'Mobile number is already registered.';
+      }
+      if (dupErrors.email || dupErrors.phone) {
+        setFieldErrors(dupErrors);
+        setIsSubmitting(false);
+        return;
+      }
+    } catch {
+      // Fallback to server-side validation if pre-check fails
+    }
+
     const payload: any = {
       name: formName.trim(),
       email: formEmail.trim(),
-      phone: formPhone.trim(),
+      phone: phoneDigits,
       role: formRole,
       status: (formActive ? 'Active' : 'Inactive') as 'Active' | 'Inactive',
     };
@@ -161,47 +254,50 @@ export const UserMasterScreen: React.FC = () => {
       if (editingItem) {
         // PUT /api/users/:id
         const res = await userApi.update(editingItem.id, payload);
-        if (res && res.status !== false) {
-          Alert.alert(
-            'Success',
+        const apiErr = getApiResponseError(res, 'Failed to update user.');
+        if (!apiErr) {
+          showSuccessToast(
+            'User Updated',
             res?.message || `Staff user "${formName.trim()}" updated.`,
           );
           fetchUsers();
           setModalVisible(false);
         } else {
-          Alert.alert('Error', res?.message || 'Failed to update user.');
+          setSubmitError(apiErr);
+          showErrorToast('Error', apiErr);
         }
       } else {
         // POST /api/users
         const res = await userApi.create(payload);
-        if (res && res.status !== false) {
-          Alert.alert(
-            'Success',
+        const apiErr = getApiResponseError(res, 'Failed to create user.');
+        if (!apiErr) {
+          showSuccessToast(
+            'User Created',
             res?.message ||
               `Staff user "${formName.trim()}" created successfully.`,
           );
           fetchUsers();
           setModalVisible(false);
         } else {
-          Alert.alert('Error', res?.message || 'Failed to create user.');
+          setSubmitError(apiErr);
+          showErrorToast('Error', apiErr);
         }
       }
     } catch (error: any) {
       console.log('Save User API error:', error);
-      Alert.alert(
-        'Request Failed',
-        error?.response?.data?.message || 'Failed to save staff user.',
-      );
+      const msg = extractApiErrorMessage(error, 'Failed to save staff user.');
+      setSubmitError(msg);
+      showErrorToast('Request Failed', msg);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // 5. Delete via Backend API
+  // 5. Soft Delete (Move to Trash) via Backend API
   const handleDelete = (item: UserMaster) => {
     Alert.alert(
-      'Confirm Delete',
-      `Are you sure you want to remove staff member "${item.name}"?`,
+      'Move to Trash',
+      `Are you sure you want to delete staff member "${item.name}"?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -210,20 +306,80 @@ export const UserMasterScreen: React.FC = () => {
           onPress: async () => {
             try {
               const res = await userApi.delete(item.id);
-              if (res && res.status !== false) {
-                Alert.alert(
-                  'Deleted',
-                  res?.message || `User "${item.name}" has been removed.`,
+              const apiErr = getApiResponseError(res, 'Failed to delete user.');
+              if (!apiErr) {
+                showSuccessToast(
+                  'User Deleted',
+                  res?.message || `User "${item.name}" moved to Trash.`,
                 );
                 fetchUsers();
               } else {
-                Alert.alert('Error', res?.message || 'Failed to delete user.');
+                showErrorToast('Error', apiErr);
               }
             } catch (error: any) {
               console.log('Delete User API error:', error);
-              Alert.alert(
+              showErrorToast(
                 'Error',
-                error?.response?.data?.message || 'Failed to delete user.',
+                extractApiErrorMessage(error, 'Failed to delete user.'),
+              );
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  // 6. Restore Deleted User from Trash
+  const handleRestore = async (item: UserMaster) => {
+    try {
+      const res = await userApi.restore(item.id);
+      const apiErr = getApiResponseError(res, 'Failed to restore user.');
+      if (!apiErr) {
+        showSuccessToast(
+          'User Restored',
+          res?.message || `User "${item.name}" restored successfully!`,
+        );
+        fetchUsers(false, 'trash');
+      } else {
+        showErrorToast('Restore Failed', apiErr);
+      }
+    } catch (error: any) {
+      console.log('Restore User API error:', error);
+      showErrorToast(
+        'Restore Failed',
+        extractApiErrorMessage(error, 'Failed to restore user.'),
+      );
+    }
+  };
+
+  // 7. Permanently Delete User Forever from Trash
+  const handleForceDelete = (item: UserMaster) => {
+    Alert.alert(
+      'Permanent Delete Warning',
+      `Are you sure you want to permanently delete "${item.name}" (${item.email})? This cannot be restored.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Forever',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const res = await userApi.forceDelete(item.id);
+              const apiErr = getApiResponseError(res, 'Failed to permanently delete user.');
+              if (!apiErr) {
+                showSuccessToast(
+                  'Permanently Deleted',
+                  res?.message || `User "${item.name}" permanently deleted!`,
+                );
+                fetchUsers(false, 'trash');
+              } else {
+                showErrorToast('Delete Failed', apiErr);
+              }
+            } catch (error: any) {
+              console.log('Force Delete User API error:', error);
+              showErrorToast(
+                'Delete Failed',
+                extractApiErrorMessage(error, 'Failed to permanently delete user.'),
               );
             }
           },
@@ -233,8 +389,9 @@ export const UserMasterScreen: React.FC = () => {
   };
 
   // Filtered List
-  const filteredList = users.filter(item => {
-    const displayRole = formatRoleDisplayName(item.role);
+  const filteredList = (Array.isArray(users) ? users : []).filter(item => {
+    if (!item) return false;
+    const displayRole = formatRoleDisplayName(item.role || '');
     const q = search.trim().toLowerCase();
     const matchSearch =
       !q ||
@@ -267,29 +424,57 @@ export const UserMasterScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* 1. Search Bar & Role Filter Scroll */}
+      {/* 1. Search Bar, Trash Toggle & Role Filter Scroll */}
       <View style={styles.topBar}>
-        <View style={styles.searchContainer}>
-          <Search size={16} color={colors.textMuted} style={styles.searchIcon} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search staff name, email, or role..."
-            placeholderTextColor={colors.textMuted}
-            value={search}
-            onChangeText={setSearch}
-          />
-          {search ? (
-            <TouchableOpacity
-              onPress={() => {
-                triggerHaptic('impactLight');
-                setSearch('');
-              }}
-              style={styles.clearSearchBtn}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        <View style={styles.searchTrashRow}>
+          <View style={[styles.searchContainer, { flex: 1 }]}>
+            <Search size={16} color={colors.textMuted} style={styles.searchIcon} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search staff name, email, or role..."
+              placeholderTextColor={colors.textMuted}
+              value={search}
+              onChangeText={setSearch}
+            />
+            {search ? (
+              <TouchableOpacity
+                onPress={() => {
+                  triggerHaptic('impactLight');
+                  setSearch('');
+                }}
+                style={styles.clearSearchBtn}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <X size={16} color={colors.textMuted} />
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          <TouchableOpacity
+            style={[
+              styles.trashToggleBtn,
+              recordView === 'trash' && styles.trashToggleBtnActive,
+            ]}
+            onPress={() => {
+              triggerHaptic('selection');
+              setRecordView(prev => (prev === 'trash' ? 'active' : 'trash'));
+            }}
+            activeOpacity={0.8}
+          >
+            {recordView === 'trash' ? (
+              <ArrowLeft size={14} color="#FFFFFF" strokeWidth={2.4} />
+            ) : (
+              <Trash2 size={14} color="#EF4444" strokeWidth={2.2} />
+            )}
+            <Text
+              style={[
+                styles.trashToggleText,
+                recordView === 'trash' && styles.trashToggleTextActive,
+              ]}
             >
-              <X size={16} color={colors.textMuted} />
-            </TouchableOpacity>
-          ) : null}
+              {recordView === 'trash' ? 'Active Users' : 'Trash'}
+            </Text>
+          </TouchableOpacity>
         </View>
 
         <ScrollView
@@ -338,7 +523,7 @@ export const UserMasterScreen: React.FC = () => {
         /* 3. Staff User Cards List with Pull-to-Refresh */
         <FlatList
           data={filteredList}
-          keyExtractor={item => item.id.toString()}
+          keyExtractor={(item, idx) => String(item?.id ?? idx)}
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: Math.max(insets.bottom + 90, 110) },
@@ -355,7 +540,7 @@ export const UserMasterScreen: React.FC = () => {
               <View style={styles.cardInner}>
                 <View style={styles.avatar}>
                   <Text style={styles.avatarText}>
-                    {item.name.slice(0, 1).toUpperCase()}
+                    {(item?.name || 'U').slice(0, 1).toUpperCase()}
                   </Text>
                 </View>
 
@@ -366,14 +551,18 @@ export const UserMasterScreen: React.FC = () => {
                       numberOfLines={1}
                       ellipsizeMode="tail"
                     >
-                      {item.name}
+                      {item?.name || 'Unnamed User'}
                     </Text>
                     <View
                       style={[
                         styles.statusDot,
                         {
                           backgroundColor:
-                            item.status === 'Active' ? '#10B981' : '#94A3B8',
+                            recordView === 'trash' || item?.status === 'deleted'
+                              ? '#EF4444'
+                              : item?.status === 'Active'
+                              ? '#10B981'
+                              : '#94A3B8',
                         },
                       ]}
                     />
@@ -383,12 +572,12 @@ export const UserMasterScreen: React.FC = () => {
                     <View
                       style={[
                         styles.roleBadge,
-                        item.role === 'Super Admin' && styles.roleAdmin,
-                        item.role === 'Sales Manager' && styles.roleManager,
+                        item?.role === 'Super Admin' && styles.roleAdmin,
+                        item?.role === 'Sales Manager' && styles.roleManager,
                       ]}
                     >
                       <Text style={styles.roleText}>
-                        {formatRoleDisplayName(item.role)}
+                        {formatRoleDisplayName(item?.role || '')}
                       </Text>
                     </View>
                     <Text
@@ -396,43 +585,73 @@ export const UserMasterScreen: React.FC = () => {
                       numberOfLines={1}
                       ellipsizeMode="tail"
                     >
-                      {item.email}
+                      {item?.email || ''}
                     </Text>
                   </View>
                 </View>
 
                 {/* Inline Actions */}
                 <View style={styles.actionBtns}>
-                  <TouchableOpacity
-                    style={styles.iconBtn}
-                    onPress={() => handleOpenEdit(item)}
-                    hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                  >
-                    <Edit2
-                      size={13}
-                      color={colors.textPrimary}
-                      strokeWidth={2.2}
-                    />
-                  </TouchableOpacity>
+                  {recordView === 'trash' ? (
+                    <>
+                      <TouchableOpacity
+                        style={[styles.iconBtn, { borderColor: '#10B981', backgroundColor: 'rgba(16, 185, 129, 0.12)' }]}
+                        onPress={() => handleRestore(item)}
+                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                      >
+                        <RotateCcw
+                          size={13}
+                          color="#059669"
+                          strokeWidth={2.4}
+                        />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.iconBtn, styles.deleteBtn]}
+                        onPress={() => handleForceDelete(item)}
+                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                      >
+                        <Trash2 size={13} color="#EF4444" strokeWidth={2.2} />
+                      </TouchableOpacity>
+                    </>
+                  ) : (
+                    <>
+                      <TouchableOpacity
+                        style={styles.iconBtn}
+                        onPress={() => handleOpenEdit(item)}
+                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                      >
+                        <Edit2
+                          size={13}
+                          color={colors.textPrimary}
+                          strokeWidth={2.2}
+                        />
+                      </TouchableOpacity>
 
-                  <TouchableOpacity
-                    style={[styles.iconBtn, styles.deleteBtn]}
-                    onPress={() => handleDelete(item)}
-                    hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                  >
-                    <Trash2 size={13} color="#EF4444" strokeWidth={2.2} />
-                  </TouchableOpacity>
+                      {formatRoleDisplayName(item.role) !== 'Super Admin' && (
+                        <TouchableOpacity
+                          style={[styles.iconBtn, styles.deleteBtn]}
+                          onPress={() => handleDelete(item)}
+                          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                        >
+                          <Trash2 size={13} color="#EF4444" strokeWidth={2.2} />
+                        </TouchableOpacity>
+                      )}
+                    </>
+                  )}
                 </View>
               </View>
             </View>
           )}
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
-              <Text style={styles.emptyIcon}>👥</Text>
-              <Text style={styles.emptyTitle}>No Staff Members Found</Text>
+              <Text style={styles.emptyIcon}>{recordView === 'trash' ? '🗑️' : '👥'}</Text>
+              <Text style={styles.emptyTitle}>
+                {recordView === 'trash' ? 'Trash Is Empty' : 'No Staff Members Found'}
+              </Text>
               <Text style={styles.emptyText}>
-                No users returned by the server. Tap "+ Add Staff User" below to
-                register one.
+                {recordView === 'trash'
+                  ? 'No deleted users in archive. Deleted accounts can be restored or permanently removed here.'
+                  : 'No users returned by the server. Tap "+ Add User" below to register one.'}
               </Text>
             </View>
           }
@@ -440,12 +659,18 @@ export const UserMasterScreen: React.FC = () => {
       )}
 
       {/* Floating Speed Dial Action Button */}
-      <FabSpeedDial
-        primaryAction={{
-          label: 'Add User',
-          onPress: handleOpenAdd,
-        }}
-      />
+      {recordView === 'active' ? (
+        <FabSpeedDial
+          primaryAction={{
+            label: 'Add User',
+            onPress: handleOpenAdd,
+          }}
+          secondaryAction={{
+            label: 'Export CSV',
+            onPress: handleExportCSV,
+          }}
+        />
+      ) : null}
 
       {/* 5. Add / Edit Modal */}
       <Modal
@@ -474,42 +699,65 @@ export const UserMasterScreen: React.FC = () => {
               keyboardShouldPersistTaps="handled"
             >
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>Full Name</Text>
+                <Text style={styles.label}>Full Name *</Text>
                 <TextInput
-                  style={styles.modalInput}
+                  style={[
+                    styles.modalInput,
+                    fieldErrors.name && { borderColor: '#EA580C' },
+                  ]}
                   placeholder="e.g. Pooja Sharma"
                   placeholderTextColor={colors.textMuted}
                   value={formName}
-                  onChangeText={setFormName}
+                  onChangeText={t => {
+                    setFormName(t);
+                    if (fieldErrors.name) setFieldErrors(p => ({ ...p, name: undefined }));
+                  }}
                   editable={!isSubmitting}
                 />
+                <FieldValidationTip message={fieldErrors.name} />
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>Email Address</Text>
+                <Text style={styles.label}>Email Address *</Text>
                 <TextInput
-                  style={styles.modalInput}
+                  style={[
+                    styles.modalInput,
+                    fieldErrors.email && { borderColor: '#EA580C' },
+                  ]}
                   placeholder="name@dealership.com"
                   placeholderTextColor={colors.textMuted}
                   value={formEmail}
-                  onChangeText={setFormEmail}
+                  onChangeText={t => {
+                    setFormEmail(t);
+                    if (fieldErrors.email) setFieldErrors(p => ({ ...p, email: undefined }));
+                  }}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   editable={!isSubmitting}
                 />
+                <FieldValidationTip message={fieldErrors.email} />
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>Phone Number</Text>
+                <Text style={styles.label}>Phone Number (10 Digits) *</Text>
                 <TextInput
-                  style={styles.modalInput}
-                  placeholder="+91 98765 43210"
+                  style={[
+                    styles.modalInput,
+                    fieldErrors.phone && { borderColor: '#EA580C' },
+                  ]}
+                  placeholder="10-digit mobile number"
                   placeholderTextColor={colors.textMuted}
                   value={formPhone}
-                  onChangeText={setFormPhone}
-                  keyboardType="phone-pad"
+                  onChangeText={t => {
+                    const digits = t.replace(/\D/g, '').slice(0, 10);
+                    setFormPhone(digits);
+                    if (fieldErrors.phone) setFieldErrors(p => ({ ...p, phone: undefined }));
+                  }}
+                  maxLength={10}
+                  keyboardType="number-pad"
                   editable={!isSubmitting}
                 />
+                <FieldValidationTip message={fieldErrors.phone} />
               </View>
 
               {!editingItem && (
@@ -564,6 +812,11 @@ export const UserMasterScreen: React.FC = () => {
                   disabled={isSubmitting}
                 />
               </View>
+              {submitError ? (
+                <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600', marginTop: 6 }}>
+                  {submitError}
+                </Text>
+              ) : null}
             </ScrollView>
 
             <View style={styles.modalBtnRow}>
@@ -605,6 +858,34 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
     gap: 10,
+  },
+  searchTrashRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  trashToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 40,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: colors.inputBg,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+  },
+  trashToggleBtnActive: {
+    backgroundColor: '#DC2626',
+    borderColor: '#B91C1C',
+  },
+  trashToggleText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#EF4444',
+  },
+  trashToggleTextActive: {
+    color: '#FFFFFF',
   },
   searchContainer: {
     flexDirection: 'row',

@@ -509,7 +509,7 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
                 }}
               >
                 <Award size={12} color="#FFFFFF" strokeWidth={2.2} />
-                <Text style={styles.actionBtnHeaderText}>Convert Deal</Text>
+                <Text style={styles.actionBtnHeaderText}>Convert Booking</Text>
               </TouchableOpacity>
 
               {/* Task 1: Lead Edit button next to Convert to Deal */}
@@ -866,7 +866,7 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
                               {/* Badge 1: Type (Olive Green) */}
                               <View style={styles.followUpTypeBadge}>
                                 <Text style={styles.followUpTypeBadgeText}>
-                                  {fu.type || 'Phone Call'}
+                                  {fu.type || 'Telephonic'}
                                 </Text>
                               </View>
                               {/* Badge 2: Outcome / Status (Soft Cyan) */}

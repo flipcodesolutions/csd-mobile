@@ -242,7 +242,7 @@ export const QuotationCard: React.FC<QuotationCardProps> = ({
           >
             <CheckCircle2 size={16} color="#EE6800" />
             <Text style={[styles.actionBtnText, { color: '#EE6800', fontWeight: '800' }]}>
-              Convert to Deal
+              Convert Booking
             </Text>
           </TouchableOpacity>
         )}

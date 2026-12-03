@@ -50,17 +50,23 @@ export const TimePickerModal: React.FC<TimePickerModalProps> = ({
     if (visible) {
       if (initialTime && initialTime.trim()) {
         const cleaned = initialTime.trim();
-        // Check for "HH:MM AM/PM"
+        // Check for "HH:MM AM/PM" or 24-hr "HH:MM"
         const match12 = cleaned.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
         if (match12) {
           let h = parseInt(match12[1], 10);
           const m = match12[2];
-          const p = (match12[3] || 'AM').toUpperCase() as 'AM' | 'PM';
-          if (h > 12) {
-            h = h - 12;
-            setSelectedPeriod('PM');
+          const explicitPeriod = match12[3] ? (match12[3].toUpperCase() as 'AM' | 'PM') : null;
+          if (explicitPeriod) {
+            setSelectedPeriod(explicitPeriod);
+            if (h === 0) h = 12;
           } else {
-            setSelectedPeriod(p);
+            if (h >= 12) {
+              setSelectedPeriod('PM');
+              if (h > 12) h = h - 12;
+            } else {
+              setSelectedPeriod('AM');
+              if (h === 0) h = 12;
+            }
           }
           setSelectedHour(String(h).padStart(2, '0'));
           // Round minute to nearest 5 or keep

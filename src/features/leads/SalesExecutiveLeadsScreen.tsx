@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Linking,
   RefreshControl,
@@ -15,12 +16,38 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../core/theme/colors';
 import { triggerHaptic } from '../../core/utils/haptics';
-import { exportCsvToFile } from '../../core/utils/csvExporter';
+import { appStorage } from '../../core/storage/storage';
+import { isSuperAdminRole } from '../../core/utils/roleUtils';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
+import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 import { FabSpeedDial } from '../../shared';
-import { salesExecutiveApi } from './leadService';
+import { dealApi } from '../deals/dealService';
+import {
+  brandApi,
+  leadSourceApi,
+  leadStatusApi,
+  modelApi,
+  userApi,
+  variantApi,
+} from '../masters/masterService';
+import { leadApi, salesExecutiveApi } from './leadService';
+import {
+  BrandItem,
+  CustomerLead,
+  ModelItem,
+  SourceItem,
+  StatusItem,
+  UserItem,
+  VariantItem,
+} from './types';
+import { LeadProfileModal } from './components/LeadProfileModal';
+import { FollowUpModal } from './components/FollowUpModal';
+import { ConvertToDealModal } from './components/ConvertToDealModal';
+import { EditProspectModal } from './components/EditProspectModal';
 
 interface Props {
   onSelectLead: (leadId: number) => void;
+  userRole?: string;
 }
 
 const STATUS_FILTERS = [
@@ -35,14 +62,87 @@ const STATUS_FILTERS = [
   'Deal Lost',
 ];
 
-export const SalesExecutiveLeadsScreen: React.FC<Props> = ({ onSelectLead }) => {
+export const SalesExecutiveLeadsScreen: React.FC<Props> = ({
+  onSelectLead,
+  userRole,
+}) => {
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation<any>();
+  const [storedRole, setStoredRole] = useState<string>(userRole || '');
   const [leads, setLeads] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('All');
   const [errorMessage, setErrorMessage] = useState('');
+
+  // Lead Profile Modal & action modal states (matching LeadsScreen)
+  const [detailModalVisible, setDetailModalVisible] = useState(false);
+  const [activeDetailLead, setActiveDetailLead] = useState<CustomerLead | null>(null);
+  const [followUpModalVisible, setFollowUpModalVisible] = useState(false);
+  const [activeFollowUpLead, setActiveFollowUpLead] = useState<CustomerLead | null>(null);
+  const [dealModalVisible, setDealModalVisible] = useState(false);
+  const [activeDealLead, setActiveDealLead] = useState<CustomerLead | null>(null);
+  const [leadModalVisible, setLeadModalVisible] = useState(false);
+  const [editingLead, setEditingLead] = useState<CustomerLead | null>(null);
+
+  const [brands, setBrands] = useState<BrandItem[]>([]);
+  const [models, setModels] = useState<ModelItem[]>([]);
+  const [variants, setVariants] = useState<VariantItem[]>([]);
+  const [sources, setSources] = useState<SourceItem[]>([]);
+  const [statuses, setStatuses] = useState<StatusItem[]>([]);
+  const [usersList, setUsersList] = useState<UserItem[]>([]);
+
+  useEffect(() => {
+    if (userRole) {
+      setStoredRole(userRole);
+      return;
+    }
+    appStorage
+      .getUserProfile()
+      .then((profile) => {
+        if (profile?.role) {
+          const rawRole =
+            typeof profile.role === 'string'
+              ? profile.role
+              : profile.role?.title || profile.role?.name || '';
+          setStoredRole(rawRole);
+        }
+      })
+      .catch(() => {});
+  }, [userRole]);
+
+  const isSuperAdmin = isSuperAdminRole(userRole || storedRole);
+
+  const ensureMastersLoaded = useCallback(async () => {
+    if (brands.length > 0 && models.length > 0) return;
+    try {
+      const parseList = (res: any) =>
+        Array.isArray(res)
+          ? res
+          : Array.isArray(res?.data)
+          ? res.data
+          : Array.isArray(res?.data?.data)
+          ? res.data.data
+          : [];
+      const [bRes, mRes, vRes, sRes, stRes, uRes] = await Promise.allSettled([
+        brandApi.getAll({ all: 1, per_page: 500 }),
+        modelApi.getAll({ all: 1, per_page: 500 }),
+        variantApi.getAll({ all: 1, per_page: 500 }),
+        leadSourceApi.getAll({ all: true, per_page: 200 }),
+        leadStatusApi.getAll(),
+        userApi.getAll({ all: 1, per_page: 200 }),
+      ]);
+      if (bRes.status === 'fulfilled') setBrands(parseList(bRes.value));
+      if (mRes.status === 'fulfilled') setModels(parseList(mRes.value));
+      if (vRes.status === 'fulfilled') setVariants(parseList(vRes.value));
+      if (sRes.status === 'fulfilled') setSources(parseList(sRes.value));
+      if (stRes.status === 'fulfilled') setStatuses(parseList(stRes.value));
+      if (uRes.status === 'fulfilled') setUsersList(parseList(uRes.value));
+    } catch (err) {
+      console.log('Error loading masters in SalesExecutiveLeadsScreen:', err);
+    }
+  }, [brands.length, models.length]);
 
   const fetchLeads = useCallback(async (refresh = false) => {
     if (refresh) setIsRefreshing(true);
@@ -88,6 +188,84 @@ export const SalesExecutiveLeadsScreen: React.FC<Props> = ({ onSelectLead }) => 
     Linking.openURL(`tel:${cleanPhone}`).catch((err) => {
       console.log('Error launching dialer:', err);
     });
+  };
+
+  const handleOpenLeadProfile = useCallback((leadItem: CustomerLead) => {
+    triggerHaptic('selection');
+    setActiveDetailLead(leadItem);
+    setDetailModalVisible(true);
+  }, []);
+
+  const handleSaveEditedLead = async (formData: any) => {
+    if (!editingLead) return;
+    const res = await leadApi.update(editingLead.id, formData);
+    const apiErr = getApiResponseError(res, 'Failed to update lead.');
+    if (apiErr) throw new Error(apiErr);
+    setLeads((prev) =>
+      prev.map((l) => (l.id === editingLead.id ? { ...l, ...formData } : l))
+    );
+    showSuccessToast('Lead Updated', res?.message || 'Lead updated successfully!');
+    fetchLeads(true);
+  };
+
+  const handleConvertToDeal = async (dealData: any) => {
+    const res = await dealApi.create(dealData);
+    const apiErr = getApiResponseError(res, 'Failed to convert lead to booking.');
+    if (apiErr) throw new Error(apiErr);
+    setLeads((prev) =>
+      prev.map((l) =>
+        l.id === dealData.lead_id
+          ? {
+              ...l,
+              is_converted: true,
+              status_name: 'Booking Done',
+              lead_status: 'Booking Done',
+            }
+          : l
+      )
+    );
+    showSuccessToast('Booking Confirmed', res?.message || 'Lead converted to booking successfully!');
+    fetchLeads(true);
+  };
+
+  const handleSaveFollowUp = async (leadId: number, followUpData: any) => {
+    const res = await leadApi.addFollowUp(leadId, followUpData);
+    const apiErr = getApiResponseError(res, 'Failed to record follow-up interaction.');
+    if (apiErr) throw new Error(apiErr);
+    showSuccessToast('Follow-Up Logged', res?.message || 'Follow-up recorded successfully!');
+    fetchLeads(true);
+  };
+
+  const handleDeleteLead = (id: number, name: string) => {
+    if (!isSuperAdmin) return;
+    Alert.alert(
+      'Delete Lead',
+      `Are you sure you want to delete lead #${id} (${name})?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const res = await leadApi.delete(id);
+              const apiErr = getApiResponseError(res, 'Failed to delete lead.');
+              if (apiErr) {
+                showErrorToast('Delete Failed', apiErr);
+                return;
+              }
+              setLeads((prev) => prev.filter((l) => l.id !== id));
+              showSuccessToast('Lead Deleted', res?.message || 'Lead deleted successfully!');
+            } catch (err: any) {
+              showErrorToast(
+                'Delete Failed',
+                extractApiErrorMessage(err, 'Failed to delete lead.')
+              );
+            }
+          },
+        },
+      ]
+    );
   };
 
   const getPriorityBadgeStyle = (priority: string) => {
@@ -139,7 +317,13 @@ export const SalesExecutiveLeadsScreen: React.FC<Props> = ({ onSelectLead }) => 
         {/* Card Header: Customer Name & Priority Badge */}
         <View style={styles.cardHeader}>
           <View style={styles.customerNameBox}>
-            <Text style={styles.customerName}>{item.name}</Text>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => handleOpenLeadProfile(item)}
+              hitSlop={{ top: 6, bottom: 6, left: 4, right: 8 }}
+            >
+              <Text style={styles.customerName}>{item.name}</Text>
+            </TouchableOpacity>
             {item.city && (
               <Text style={styles.cityText}>
                 📍 {item.city}
@@ -312,6 +496,69 @@ export const SalesExecutiveLeadsScreen: React.FC<Props> = ({ onSelectLead }) => 
             fetchLeads(true);
           },
         }}
+      />
+
+      {/* Lead Detail Modal (same 360° profile detail opened from Leads Pipeline) */}
+      <LeadProfileModal
+        visible={detailModalVisible}
+        lead={activeDetailLead}
+        onClose={() => setDetailModalVisible(false)}
+        onCall={handleCall}
+        onConvertToDeal={(ld) => {
+          setDetailModalVisible(false);
+          setActiveDealLead(ld);
+          setDealModalVisible(true);
+        }}
+        onLogFollowUp={(ld) => {
+          setDetailModalVisible(false);
+          setActiveFollowUpLead(ld);
+          setFollowUpModalVisible(true);
+        }}
+        onSendQuotation={(ld) => {
+          setDetailModalVisible(false);
+          navigation?.navigate('send-quotation', { leadId: ld.id });
+        }}
+        onEditLead={async (ld) => {
+          setDetailModalVisible(false);
+          await ensureMastersLoaded();
+          setEditingLead(ld);
+          setLeadModalVisible(true);
+        }}
+        onDeleteLead={
+          isSuperAdmin
+            ? (ld) => {
+                handleDeleteLead(ld.id, ld.name);
+              }
+            : undefined
+        }
+        userRole={userRole || storedRole}
+      />
+
+      <FollowUpModal
+        visible={followUpModalVisible}
+        lead={activeFollowUpLead}
+        onClose={() => setFollowUpModalVisible(false)}
+        onSubmit={handleSaveFollowUp}
+      />
+
+      <ConvertToDealModal
+        visible={dealModalVisible}
+        lead={activeDealLead}
+        onClose={() => setDealModalVisible(false)}
+        onSubmit={handleConvertToDeal}
+      />
+
+      <EditProspectModal
+        visible={leadModalVisible}
+        lead={editingLead}
+        brands={brands}
+        models={models}
+        variants={variants}
+        sources={sources}
+        statuses={statuses}
+        users={usersList}
+        onClose={() => setLeadModalVisible(false)}
+        onSubmit={handleSaveEditedLead}
       />
     </View>
   );

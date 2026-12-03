@@ -11,6 +11,7 @@ import {
   Calendar,
   Car,
   Clock,
+  CloudUpload,
   CreditCard,
   FileSpreadsheet,
   IndianRupee,
@@ -45,6 +46,7 @@ export type ScreenName =
   | 'contact-inquiries'
   | 'follow-ups'
   | 'call-recordings'
+  | 'my-call-recordings'
   | 'send-quotation'
   | 'deals'
   | 'generate-invoice'
@@ -210,6 +212,11 @@ export const CustomDrawerContent: React.FC<
                 id: 'call-recordings',
                 label: 'Call Recordings',
                 icon: Mic,
+              },
+              {
+                id: 'my-call-recordings',
+                label: 'Upload Call Recordings',
+                icon: CloudUpload,
               },
               {
                 id: 'send-quotation',

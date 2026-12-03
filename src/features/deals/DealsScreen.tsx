@@ -30,6 +30,7 @@ import {
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 import { Deal, DealStats } from './types';
 import { dealService } from './dealService';
 import { DealCard } from './components/DealCard';
@@ -248,12 +249,17 @@ export const DealsScreen: React.FC = () => {
           style: 'destructive',
           onPress: async () => {
             try {
-              await dealService.delete(deal.id);
-              showSuccessToast('Moved to Trash', 'Deal soft-deleted successfully.');
+              const res = await dealService.delete(deal.id);
+              const apiErr = getApiResponseError(res, 'Could not delete booking.');
+              if (apiErr) {
+                showErrorToast('Failed', apiErr);
+                return;
+              }
+              showSuccessToast('Moved to Trash', res?.message || 'Booking moved to trash successfully!');
               setDeals((prev) => prev.filter((d) => d.id !== deal.id));
               fetchStats();
             } catch (err: any) {
-              showErrorToast('Failed', err?.message || 'Could not delete deal.');
+              showErrorToast('Failed', extractApiErrorMessage(err, 'Could not delete deal.'));
             }
           },
         },
@@ -264,12 +270,17 @@ export const DealsScreen: React.FC = () => {
   const handleRestoreDeal = async (deal: Deal) => {
     triggerHaptic();
     try {
-      await dealService.restore(deal.id);
-      showSuccessToast('Restored', 'Deal restored from trash.');
+      const res = await dealService.restore(deal.id);
+      const apiErr = getApiResponseError(res, 'Could not restore deal.');
+      if (apiErr) {
+        showErrorToast('Failed', apiErr);
+        return;
+      }
+      showSuccessToast('Restored', res?.message || 'Booking restored from trash!');
       setDeals((prev) => prev.filter((d) => d.id !== deal.id));
       fetchStats();
     } catch (err: any) {
-      showErrorToast('Failed', err?.message || 'Could not restore deal.');
+      showErrorToast('Failed', extractApiErrorMessage(err, 'Could not restore deal.'));
     }
   };
 
@@ -277,20 +288,28 @@ export const DealsScreen: React.FC = () => {
     deal: Deal,
     payload: {
       cash_discount: number;
-      accessories_discount: number;
+      accessories_discount: string | number;
       other_discount: number;
       discount_amount: number;
     }
   ) => {
     try {
-      await dealService.update(deal.id, payload);
-      showSuccessToast('Discount Updated', `Discount breakdown updated for ${deal.deal_number || `DEAL-${deal.id}`}.`);
+      const res = await dealService.update(deal.id, payload);
+      const apiErr = getApiResponseError(res, 'Could not update discount.');
+      if (apiErr) {
+        showErrorToast('Update Failed', apiErr);
+        throw new Error(apiErr);
+      }
+      showSuccessToast(
+        'Discount Updated',
+        res?.message || `Discount breakdown updated for ${deal.deal_number || `DEAL-${deal.id}`}.`
+      );
       fetchStats();
       fetchDeals(1, true);
     } catch (err: any) {
       showErrorToast(
         'Update Failed',
-        err?.response?.data?.message || err?.message || 'Could not update discount.'
+        extractApiErrorMessage(err, 'Could not update discount.')
       );
       throw err;
     }

@@ -80,7 +80,7 @@ export const normalizeFollowUpItem = (raw: any, idx = 0): FollowUpItem => {
       lead.brand_name ||
       lead.brand?.name ||
       '',
-    type: raw.type || raw.interaction_type || 'Phone Call',
+    type: raw.type || raw.interaction_type || 'Telephonic',
     status:
       raw.status ||
       raw.outcome ||

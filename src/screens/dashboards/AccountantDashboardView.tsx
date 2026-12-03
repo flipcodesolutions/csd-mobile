@@ -83,7 +83,7 @@ export const AccountantDashboardView: React.FC<Props> = ({ onNavigate }) => {
           <Text style={styles.paymentSub}>UPI / Axis • Maruti Grand Vitara</Text>
           <View style={styles.paymentFooterRow}>
             <Text style={styles.amountText}>₹51,000</Text>
-            <Text style={styles.paymentType}>Token Advance</Text>
+            <Text style={styles.paymentType}>Booking Amount</Text>
           </View>
         </View>
       </View>

@@ -25,6 +25,7 @@ import { colors } from '../../../core/theme/colors';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { showSuccessToast, showErrorToast } from '../../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../../core/utils/followUpOptions';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 import {
   INSURANCE_TYPES,
@@ -121,6 +122,7 @@ export const EditInsuranceModal: React.FC<EditInsuranceModalProps> = ({
 
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Load companies dynamically from backend / masters
   useEffect(() => {
@@ -171,9 +173,11 @@ export const EditInsuranceModal: React.FC<EditInsuranceModalProps> = ({
 
   const handleSubmit = async () => {
     if (!record) return;
+    setSubmitError(null);
 
     if (!policyNumber.trim()) {
-      showErrorToast('Policy Number is required');
+      setSubmitError('Please fill in Policy Number.');
+      showErrorToast('Required Field', 'Policy Number is required.');
       return;
     }
 
@@ -185,7 +189,7 @@ export const EditInsuranceModal: React.FC<EditInsuranceModalProps> = ({
       const isoExpiry = toIsoDate(expiryDate);
       const isoReminder = toIsoDate(calculatedReminderDate);
 
-      await insuranceService.updateInsurance(record.id, {
+      const res = await insuranceService.updateInsurance(record.id, {
         vehicle_number: regNo.trim() || undefined,
         policy_number: policyNumber.trim(),
         insurance_company: company,
@@ -198,14 +202,24 @@ export const EditInsuranceModal: React.FC<EditInsuranceModalProps> = ({
         notes: notes.trim() || undefined,
       });
 
-      showSuccessToast('Insurance record updated successfully!');
+      const apiErr = getApiResponseError(res, 'Failed to update insurance record.');
+      if (apiErr) {
+        setSubmitError(apiErr);
+        showErrorToast('Error', apiErr);
+        return;
+      }
+
+      showSuccessToast(
+        'Insurance Updated',
+        res?.message || 'Insurance record updated successfully!'
+      );
       onSuccess();
       onClose();
     } catch (err: any) {
       console.error('Update Insurance Error:', err);
-      showErrorToast(
-        err?.response?.data?.message || err?.message || 'Failed to update insurance record'
-      );
+      const msg = extractApiErrorMessage(err, 'Failed to update insurance record');
+      setSubmitError(msg);
+      showErrorToast('Error', msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -636,6 +650,14 @@ export const EditInsuranceModal: React.FC<EditInsuranceModalProps> = ({
               />
             </View>
           </ScrollView>
+
+          {submitError ? (
+            <View style={{ paddingHorizontal: 18, paddingTop: 8 }}>
+              <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600' }}>
+                {submitError}
+              </Text>
+            </View>
+          ) : null}
 
           {/* Action Buttons - Cancel & Save Changes */}
           <View

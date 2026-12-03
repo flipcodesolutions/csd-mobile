@@ -27,6 +27,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
+import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 import { DatePickerModal } from '../leads/components/DatePickerModal';
 import { FabSpeedDial } from '../../shared';
 import { leadApi } from '../leads/leadService';
@@ -224,9 +226,9 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
     const counts: Record<string, number> = {
       all: items.length,
       'Interested / Call Back': 0,
-      'Quotation Requested': 0,
+      Delivered: 0,
       'Quotation Sent': 0,
-      'Price Negotiation': 0,
+      'Negotiation / Price Discussion': 0,
       'Not Reachable / Busy': 0,
       'Booking Done': 0,
       'Lost to Competitor': 0,
@@ -492,16 +494,21 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
           style: 'default',
           onPress: async () => {
             try {
-              await followUpService.restore(item.id);
+              const res = await followUpService.restore(item.id);
+              const apiErr = getApiResponseError(res, 'Failed to restore follow-up.');
+              if (apiErr) {
+                showErrorToast('Restore Failed', apiErr);
+                return;
+              }
               setItems(prev => prev.filter(i => i.id !== item.id));
-              Alert.alert(
+              showSuccessToast(
                 'Restored',
-                'Follow-up interaction restored successfully.',
+                res?.message || 'Follow-up interaction restored successfully!'
               );
             } catch (err: any) {
-              Alert.alert(
-                'Error',
-                err?.message || 'Failed to restore follow-up.',
+              showErrorToast(
+                'Restore Failed',
+                extractApiErrorMessage(err, 'Failed to restore follow-up.')
               );
             }
           },
@@ -511,16 +518,14 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
   }, []);
 
   const handleSaveCallInteraction = async (payload: CreateFollowUpPayload) => {
-    try {
-      await followUpService.create(payload);
-      Alert.alert(
-        'Follow-Up Recorded!',
-        `Call interaction with ${payload.customer_name} logged successfully.`,
-      );
-      loadFollowUps();
-    } catch (err: any) {
-      Alert.alert('Log Error', err?.message || 'Failed to submit follow-up.');
-    }
+    const res = await followUpService.create(payload);
+    const apiErr = getApiResponseError(res, 'Failed to record follow-up interaction.');
+    if (apiErr) throw new Error(apiErr);
+    showSuccessToast(
+      'Follow-Up Recorded',
+      res?.message || 'Follow-up recorded successfully!'
+    );
+    loadFollowUps();
   };
 
   const handleExportCSV = async () => {
@@ -551,41 +556,30 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
 
   // Handlers for action buttons inside LeadProfileModal (View Details)
   const handleConvertToDeal = async (dealData: any) => {
-    try {
-      await dealApi.create(dealData);
-      setDealModalVisible(false);
-      Alert.alert(
-        'Deal Created!',
-        'Lead converted to deal dossier successfully.',
-      );
-      loadFollowUps();
-    } catch (err: any) {
-      Alert.alert(
-        'Conversion Failed',
-        err?.response?.data?.message ||
-          err?.message ||
-          'Failed to convert lead to deal.',
-      );
-    }
+    const res = await dealApi.create(dealData);
+    const apiErr = getApiResponseError(res, 'Failed to convert lead to booking.');
+    if (apiErr) throw new Error(apiErr);
+    setDealModalVisible(false);
+    showSuccessToast(
+      'Booking Confirmed',
+      res?.message || 'Lead converted to booking successfully!'
+    );
+    loadFollowUps();
   };
 
   const handleSaveFollowUpForLead = async (
     leadId: number,
     followUpData: any,
   ) => {
-    try {
-      await leadApi.addFollowUp(leadId, followUpData);
-      setLeadFollowUpModalVisible(false);
-      Alert.alert('Logged', 'Follow-up interaction logged successfully.');
-      loadFollowUps();
-    } catch (err: any) {
-      Alert.alert(
-        'Follow-Up Error',
-        err?.response?.data?.message ||
-          err?.message ||
-          'Failed to log follow-up.',
-      );
-    }
+    const res = await leadApi.addFollowUp(leadId, followUpData);
+    const apiErr = getApiResponseError(res, 'Failed to record follow-up interaction.');
+    if (apiErr) throw new Error(apiErr);
+    setLeadFollowUpModalVisible(false);
+    showSuccessToast(
+      'Follow-Up Recorded',
+      res?.message || 'Follow-up recorded successfully!'
+    );
+    loadFollowUps();
   };
 
   const handleSendQuotationForLead = (lead: CustomerLead) => {
@@ -602,19 +596,12 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
 
   const handleSaveEditedLead = async (formData: any) => {
     if (!editingLead?.id) return;
-    try {
-      await leadApi.update(editingLead.id, formData);
-      setEditLeadModalVisible(false);
-      Alert.alert('Success', 'Lead details updated successfully.');
-      loadFollowUps();
-    } catch (err: any) {
-      Alert.alert(
-        'Update Failed',
-        err?.response?.data?.message ||
-          err?.message ||
-          'Failed to update lead.',
-      );
-    }
+    const res = await leadApi.update(editingLead.id, formData);
+    const apiErr = getApiResponseError(res, 'Failed to update lead.');
+    if (apiErr) throw new Error(apiErr);
+    setEditLeadModalVisible(false);
+    showSuccessToast('Lead Updated', res?.message || 'Lead updated successfully!');
+    loadFollowUps();
   };
 
   const tabs: { id: FollowUpTab; label: string; count: number }[] = [

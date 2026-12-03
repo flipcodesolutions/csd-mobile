@@ -16,6 +16,7 @@ import {
   AlertTriangle,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
   CloudUpload,
   FileAudio,
   Headphones,
@@ -32,6 +33,7 @@ import {
   showSuccessToast,
   showWarningToast,
 } from '../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 import { DatePickerModal } from '../leads/components/DatePickerModal';
 import {
   callRecordingMediaBridge,
@@ -60,10 +62,12 @@ import {
 
 interface StaffCallRecordingsViewProps {
   currentUser: { id?: number; name?: string; role?: string } | null;
+  onSwitchToAudit?: () => void;
 }
 
 export const StaffCallRecordingsView: React.FC<StaffCallRecordingsViewProps> = ({
   currentUser,
+  onSwitchToAudit,
 }) => {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -137,6 +141,7 @@ export const StaffCallRecordingsView: React.FC<StaffCallRecordingsViewProps> = (
         const params: Record<string, any> = {
           page: pageNumber,
           per_page: 10,
+          self: 1,
         };
         if (fromDate) params.from_date = fromDate;
         if (toDate) params.to_date = toDate;
@@ -168,7 +173,7 @@ export const StaffCallRecordingsView: React.FC<StaffCallRecordingsViewProps> = (
       } catch (err: any) {
         showErrorToast(
           'Load Failed',
-          err?.response?.data?.message || 'Failed to load call recordings.'
+          extractApiErrorMessage(err, 'Failed to load call recordings.')
         );
       } finally {
         setIsLoading(false);
@@ -434,7 +439,7 @@ export const StaffCallRecordingsView: React.FC<StaffCallRecordingsViewProps> = (
       } catch (err: any) {
         showErrorToast(
           'Load Failed',
-          err?.response?.data?.message || 'Failed to load day details.'
+          extractApiErrorMessage(err, 'Failed to load day details.')
         );
       } finally {
         setDetailLoading(false);
@@ -455,20 +460,21 @@ export const StaffCallRecordingsView: React.FC<StaffCallRecordingsViewProps> = (
           onPress: async () => {
             try {
               const res = await callRecordingService.deleteRecording(rec.id);
-              if (res?.status) {
-                showSuccessToast('Deleted', 'Recording deleted successfully.');
+              const apiErr = getApiResponseError(res, 'Failed to delete recording.');
+              if (!apiErr) {
+                showSuccessToast('Deleted', res?.message || 'Recording deleted successfully.');
                 setDayDetail((prev) => ({
                   ...prev,
                   recordings: prev.recordings.filter((r) => r.id !== rec.id),
                 }));
                 loadData(1, false, false);
               } else {
-                showErrorToast('Delete Failed', res?.message || 'Failed to delete recording.');
+                showErrorToast('Delete Failed', apiErr);
               }
             } catch (err: any) {
               showErrorToast(
                 'Delete Failed',
-                err?.response?.data?.message || 'Unable to delete recording.'
+                extractApiErrorMessage(err, 'Unable to delete recording.')
               );
             }
           },
@@ -626,6 +632,38 @@ export const StaffCallRecordingsView: React.FC<StaffCallRecordingsViewProps> = (
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <View style={styles.listHeaderStack}>
+      {onSwitchToAudit ? (
+        <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
+          <TouchableOpacity
+            onPress={() => {
+              triggerHaptic('selection');
+              onSwitchToAudit();
+            }}
+            activeOpacity={0.85}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              backgroundColor: isDark ? '#1E293B' : '#E2E8F0',
+              paddingVertical: 9,
+              paddingHorizontal: 14,
+              borderRadius: 10,
+            }}
+          >
+            <ChevronLeft size={16} color={colors.textPrimary} />
+            <Text
+              style={{
+                color: colors.textPrimary,
+                fontWeight: '700',
+                fontSize: 13,
+              }}
+            >
+              Back to Team Call Recordings Audit
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
       {/* Single-Line Horizontal KPI Deck (Matching LeadsScreen) */}
       <View style={styles.kpiDeckWrapper}>
         <ScrollView

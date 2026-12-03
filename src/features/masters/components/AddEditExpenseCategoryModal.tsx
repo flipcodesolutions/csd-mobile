@@ -17,7 +17,9 @@ import { Check, Tag, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
-import { showErrorToast, showWarningToast } from '../../../core/utils/toast';
+import { showErrorToast } from '../../../core/utils/toast';
+import { extractApiErrorMessage } from '../../../core/utils/followUpOptions';
+import { FieldValidationTip } from '../../../shared';
 import {
   CreateExpenseCategoryPayload,
   ExpenseCategory,
@@ -43,6 +45,7 @@ export const AddEditExpenseCategoryModal: React.FC<
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<number>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [titleError, setTitleError] = useState<string | null>(null);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -72,15 +75,18 @@ export const AddEditExpenseCategoryModal: React.FC<
       setDescription('');
       setStatus(1);
     }
+    setTitleError(null);
     setIsSubmitting(false);
   }, [editingItem, visible]);
 
   const handleSave = async () => {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      showWarningToast('Required Field', 'Please enter an expense title.');
+      setTitleError('Please fill in this field.');
+      triggerHaptic('notificationWarning');
       return;
     }
+    setTitleError(null);
 
     try {
       setIsSubmitting(true);
@@ -95,7 +101,7 @@ export const AddEditExpenseCategoryModal: React.FC<
       console.log('Error saving expense category:', err);
       showErrorToast(
         'Save Failed',
-        err?.message || 'Unable to save expense category.',
+        extractApiErrorMessage(err, 'Unable to save expense category.'),
       );
     } finally {
       setIsSubmitting(false);
@@ -204,16 +210,24 @@ export const AddEditExpenseCategoryModal: React.FC<
                   styles.textInput,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                    borderColor: titleError
+                      ? '#EA580C'
+                      : isDark
+                      ? '#334155'
+                      : '#CBD5E1',
                     color: isDark ? '#F8FAFC' : '#0F172A',
                   },
                 ]}
                 value={title}
-                onChangeText={setTitle}
+                onChangeText={(t) => {
+                  setTitle(t);
+                  if (titleError) setTitleError(null);
+                }}
                 placeholder="e.g. Office Rent, Electricity Bill ... "
                 placeholderTextColor={colors.textMuted}
                 autoCapitalize="words"
               />
+              <FieldValidationTip message={titleError} />
             </View>
 
             {/* 2. Description Textarea */}

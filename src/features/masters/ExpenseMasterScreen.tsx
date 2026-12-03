@@ -31,6 +31,7 @@ import { DeleteExpenseCategoryModal } from './components/DeleteExpenseCategoryMo
 import { FabSpeedDial } from '../../shared/FabSpeedDial';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 
 interface ExpenseMasterScreenProps {
   onOpenDrawer?: () => void;
@@ -242,7 +243,9 @@ export const ExpenseMasterScreen: React.FC<ExpenseMasterScreenProps> = () => {
   ) => {
     try {
       if (editingItem) {
-        await expenseCategoryApi.update(editingItem.id, payload);
+        const res = await expenseCategoryApi.update(editingItem.id, payload);
+        const apiErr = getApiResponseError(res, 'Failed to update expense category.');
+        if (apiErr) throw new Error(apiErr);
         setCategories(prev =>
           prev.map(c =>
             c.id === editingItem.id
@@ -259,12 +262,14 @@ export const ExpenseMasterScreen: React.FC<ExpenseMasterScreenProps> = () => {
         triggerHaptic('notificationSuccess');
         showSuccessToast(
           'Category Updated',
-          `Expense title "${payload.name}" updated successfully.`,
+          res?.message || `Expense title "${payload.name}" updated successfully.`,
         );
       } else {
         const res = await expenseCategoryApi.create(
           payload as CreateExpenseCategoryPayload,
         );
+        const apiErr = getApiResponseError(res, 'Failed to create expense category.');
+        if (apiErr) throw new Error(apiErr);
         const newId =
           res?.data?.id ||
           (categories.length > 0
@@ -281,7 +286,7 @@ export const ExpenseMasterScreen: React.FC<ExpenseMasterScreenProps> = () => {
         triggerHaptic('notificationSuccess');
         showSuccessToast(
           'Category Saved',
-          `Expense category "${payload.name}" registered.`,
+          res?.message || `Expense category "${payload.name}" registered.`,
         );
       }
     } catch (err: any) {
@@ -300,23 +305,28 @@ export const ExpenseMasterScreen: React.FC<ExpenseMasterScreenProps> = () => {
     if (!deleteTarget) return;
     try {
       setIsDeleting(true);
-      await expenseCategoryApi.delete(deleteTarget.id);
+      const res = await expenseCategoryApi.delete(deleteTarget.id);
+      const apiErr = getApiResponseError(res, 'Unable to delete expense category.');
+      if (apiErr) {
+        triggerHaptic('notificationError');
+        showErrorToast('Delete Failed', apiErr);
+        return;
+      }
       setCategories(prev => prev.filter(c => c.id !== deleteTarget.id));
       triggerHaptic('notificationSuccess');
       setDeleteModalVisible(false);
       setDeleteTarget(null);
       showSuccessToast(
         'Category Deleted',
-        `Expense title "${deleteTarget.title}" removed from catalog.`,
+        res?.message || `Expense title "${deleteTarget.title}" removed from catalog.`,
       );
     } catch (err: any) {
       console.log('Error deleting expense category:', err);
-      const errorMsg =
-        err?.response?.data?.message ||
-        err?.message ||
-        'Unable to delete expense category.';
       triggerHaptic('notificationError');
-      showErrorToast('Delete Failed', errorMsg);
+      showErrorToast(
+        'Delete Failed',
+        extractApiErrorMessage(err, 'Unable to delete expense category.'),
+      );
     } finally {
       setIsDeleting(false);
     }

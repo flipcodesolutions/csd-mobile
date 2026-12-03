@@ -27,8 +27,8 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
-import { showWarningToast } from '../../../core/utils/toast';
 import { getImageUrl } from '../../../core/api/client';
+import { FieldValidationTip } from '../../../shared';
 import { Brand } from '../types';
 
 interface SelectedFile {
@@ -67,6 +67,11 @@ export const AddEditBrandModal: React.FC<AddEditBrandModalProps> = ({
   const [selectedFile, setSelectedFile] = useState<SelectedFile | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [previewError, setPreviewError] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    vehicleTypes?: string;
+    logo?: string;
+  }>({});
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -103,6 +108,7 @@ export const AddEditBrandModal: React.FC<AddEditBrandModalProps> = ({
         setLogoUrl('');
         setSelectedFile(null);
       }
+      setFieldErrors({});
       setPreviewError(false);
     }
   }, [visible, editingBrand]);
@@ -116,14 +122,16 @@ export const AddEditBrandModal: React.FC<AddEditBrandModalProps> = ({
     setVehicleTypes((prev) => {
       if (prev.includes(type)) {
         if (prev.length === 1) {
-          showWarningToast(
-            'Vehicle Type Required',
-            'At least one vehicle category (4 Wheeler or 2 Wheeler) must remain selected.'
-          );
+          setFieldErrors((p) => ({
+            ...p,
+            vehicleTypes: 'At least one category must remain selected.',
+          }));
           return prev;
         }
+        setFieldErrors((p) => ({ ...p, vehicleTypes: undefined }));
         return prev.filter((t) => t !== type);
       } else {
+        setFieldErrors((p) => ({ ...p, vehicleTypes: undefined }));
         return [...prev, type];
       }
     });
@@ -155,6 +163,7 @@ export const AddEditBrandModal: React.FC<AddEditBrandModalProps> = ({
           type: asset.type || 'image/jpeg',
           fileSize: asset.fileSize,
         });
+        setFieldErrors((p) => ({ ...p, logo: undefined }));
         setPreviewError(false);
       }
     } catch (err: any) {
@@ -164,22 +173,19 @@ export const AddEditBrandModal: React.FC<AddEditBrandModalProps> = ({
 
   const handleSave = async () => {
     const trimmedName = name.trim();
+    const errs: { name?: string; vehicleTypes?: string; logo?: string } = {};
     if (!trimmedName) {
-      showWarningToast('Validation Error', 'Please enter a brand name.');
-      return;
+      errs.name = 'Please fill in this field.';
     }
-
     if (vehicleTypes.length === 0) {
-      showWarningToast('Validation Error', 'Select at least one vehicle category (4 Wheeler or 2 Wheeler).');
-      return;
+      errs.vehicleTypes = 'Select at least one vehicle category.';
     }
-
-    // Logo validation: Required on Add per Web specification
     if (!isEdit && !selectedFile) {
-      showWarningToast(
-        'Brand Logo Required',
-        'Brand logo image is required. Please choose a brand logo file.'
-      );
+      errs.logo = 'Please choose a brand logo file.';
+    }
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      triggerHaptic('notificationWarning');
       return;
     }
 
@@ -295,16 +301,24 @@ export const AddEditBrandModal: React.FC<AddEditBrandModalProps> = ({
                   styles.textInput,
                   {
                     backgroundColor: isDark ? '#162030' : '#F8FAFC',
-                    borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                    borderColor: fieldErrors.name
+                      ? '#EA580C'
+                      : isDark
+                      ? '#1E293B'
+                      : '#CBD5E1',
                     color: isDark ? '#F8FAFC' : '#0F172A',
                   },
                 ]}
                 placeholder="e.g. Maruti Suzuki, Royal Enfield, Honda"
                 placeholderTextColor={colors.textMuted}
                 value={name}
-                onChangeText={setName}
+                onChangeText={(t) => {
+                  setName(t);
+                  if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }));
+                }}
                 editable={!isSubmitting}
               />
+              <FieldValidationTip message={fieldErrors.name} />
             </View>
 
             {/* 2. Vehicle Types Multi-Select Checkboxes */}
@@ -470,6 +484,7 @@ export const AddEditBrandModal: React.FC<AddEditBrandModalProps> = ({
                   </View>
                 </TouchableOpacity>
               </View>
+              <FieldValidationTip message={fieldErrors.vehicleTypes} />
             </View>
 
             {/* 3. Brand Logo Selector & Preview (File Picker) */}
@@ -489,7 +504,11 @@ export const AddEditBrandModal: React.FC<AddEditBrandModalProps> = ({
                   styles.filePickerBox,
                   {
                     backgroundColor: isDark ? '#162030' : '#FFFFFF',
-                    borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                    borderColor: fieldErrors.logo
+                      ? '#EA580C'
+                      : isDark
+                      ? '#1E293B'
+                      : '#CBD5E1',
                   },
                 ]}
                 onPress={handlePickImage}
@@ -534,6 +553,7 @@ export const AddEditBrandModal: React.FC<AddEditBrandModalProps> = ({
                     : 'No file chosen'}
                 </Text>
               </TouchableOpacity>
+              <FieldValidationTip message={fieldErrors.logo} />
 
               <Text
                 style={[

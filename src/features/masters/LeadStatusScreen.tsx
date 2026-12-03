@@ -30,9 +30,9 @@ import { exportCsvToFile } from '../../core/utils/csvExporter';
 import {
   showErrorToast,
   showSuccessToast,
-  showWarningToast,
 } from '../../core/utils/toast';
-import { FabSpeedDial } from '../../shared';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
+import { FabSpeedDial, FieldValidationTip } from '../../shared';
 import { leadStatusApi } from './masterService';
 
 export interface LeadStatus {
@@ -58,6 +58,7 @@ export const LeadStatusScreen: React.FC = () => {
   const [formName, setFormName] = useState('');
   const [formActive, setFormActive] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
 
   // 1. Fetch Lead Statuses from Backend API
   const fetchLeadStatuses = async (isPullRefresh = false) => {
@@ -80,7 +81,7 @@ export const LeadStatusScreen: React.FC = () => {
       setStatuses(rawList);
     } catch (error: any) {
       console.log('Error fetching lead statuses:', error);
-      Alert.alert('API Error', error?.response?.data?.message || 'Unable to fetch lead statuses from server.');
+      showErrorToast('API Error', extractApiErrorMessage(error, 'Unable to fetch lead statuses from server.'));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -97,6 +98,7 @@ export const LeadStatusScreen: React.FC = () => {
     setEditingItem(null);
     setFormName('');
     setFormActive(true);
+    setNameError(null);
     setModalVisible(true);
   };
 
@@ -106,16 +108,18 @@ export const LeadStatusScreen: React.FC = () => {
     setEditingItem(item);
     setFormName(item.name);
     setFormActive(item.status === 'Active');
+    setNameError(null);
     setModalVisible(true);
   };
 
   // 4. Save (Create or Update) via Backend API
   const handleSave = async () => {
     if (!formName.trim()) {
+      setNameError('Please fill in this field.');
       triggerHaptic('notificationError');
-      Alert.alert('Validation Error', 'Please enter a valid status name.');
       return;
     }
+    setNameError(null);
 
     setIsSubmitting(true);
     const payload = {
@@ -126,26 +130,30 @@ export const LeadStatusScreen: React.FC = () => {
     try {
       if (editingItem) {
         const res = await leadStatusApi.update(editingItem.id, payload);
-        if (res && res.status !== false) {
+        const apiErr = getApiResponseError(res, 'Failed to update status.');
+        if (!apiErr) {
           triggerHaptic('notificationSuccess');
+          showSuccessToast('Updated', res?.message || 'Lead status updated.');
           fetchLeadStatuses();
           setModalVisible(false);
         } else {
-          Alert.alert('Error', res?.message || 'Failed to update status.');
+          showErrorToast('Error', apiErr);
         }
       } else {
         const res = await leadStatusApi.create(payload);
-        if (res && res.status !== false) {
+        const apiErr = getApiResponseError(res, 'Failed to create status.');
+        if (!apiErr) {
           triggerHaptic('notificationSuccess');
+          showSuccessToast('Created', res?.message || 'Lead status created.');
           fetchLeadStatuses();
           setModalVisible(false);
         } else {
-          Alert.alert('Error', res?.message || 'Failed to create status.');
+          showErrorToast('Error', apiErr);
         }
       }
     } catch (error: any) {
       console.log('Save Lead Status API error:', error);
-      Alert.alert('Request Failed', error?.response?.data?.message || 'Failed to save lead status.');
+      showErrorToast('Request Failed', extractApiErrorMessage(error, 'Failed to save lead status.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -165,15 +173,17 @@ export const LeadStatusScreen: React.FC = () => {
           onPress: async () => {
             try {
               const res = await leadStatusApi.delete(item.id);
-              if (res && res.status !== false) {
+              const apiErr = getApiResponseError(res, 'Failed to delete status.');
+              if (!apiErr) {
                 triggerHaptic('notificationSuccess');
+                showSuccessToast('Deleted', res?.message || 'Lead status deleted.');
                 fetchLeadStatuses();
               } else {
-                Alert.alert('Error', res?.message || 'Failed to delete status.');
+                showErrorToast('Error', apiErr);
               }
             } catch (error: any) {
               console.log('Delete Lead Status API error:', error);
-              Alert.alert('Error', error?.response?.data?.message || 'Failed to delete lead status.');
+              showErrorToast('Error', extractApiErrorMessage(error, 'Failed to delete lead status.'));
             }
           },
         },
@@ -541,16 +551,20 @@ export const LeadStatusScreen: React.FC = () => {
                   styles.modalInput,
                   {
                     backgroundColor: isDark ? '#162030' : '#F8FAFC',
-                    borderColor: colors.border,
+                    borderColor: nameError ? '#EA580C' : colors.border,
                     color: colors.textPrimary,
                   },
                 ]}
                 placeholder="e.g. Test Drive Scheduled, Documents Verified"
                 placeholderTextColor={colors.textMuted}
                 value={formName}
-                onChangeText={setFormName}
+                onChangeText={(t) => {
+                  setFormName(t);
+                  if (nameError) setNameError(null);
+                }}
                 editable={!isSubmitting}
               />
+              <FieldValidationTip message={nameError} />
 
               <View style={styles.switchRow}>
                 <View>

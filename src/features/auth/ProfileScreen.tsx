@@ -31,6 +31,7 @@ import { colors } from '../../core/theme/colors';
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 import { appStorage } from '../../core/storage/storage';
 import { formatRoleDisplayName } from '../../core/utils/roleUtils';
 import { authService, UserProfile } from './authService';
@@ -127,32 +128,34 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       showErrorToast('Invalid Email', 'Please enter a valid email address.');
       return;
     }
-    if (!phone.trim()) {
+    const phoneDigits = phone.replace(/\D/g, '');
+    if (!phoneDigits) {
       showErrorToast('Validation Error', 'Please enter your mobile phone number.');
+      return;
+    }
+    if (phoneDigits.length !== 10) {
+      showErrorToast('Invalid Phone', 'Please enter a valid 10-digit mobile number.');
       return;
     }
 
     try {
       setIsSavingContact(true);
       triggerHaptic('impactLight');
-      const res = await authService.updateProfile({ email, phone });
+      const res = await authService.updateProfile({ email: email.trim(), phone: phoneDigits });
+      const apiErr = getApiResponseError(res, 'Failed to update contact details.');
+      if (apiErr) {
+        showErrorToast('Update Failed', apiErr);
+        return;
+      }
       triggerHaptic('notificationSuccess');
       showSuccessToast(
         'Profile Updated',
         res?.message || 'Your contact information has been updated successfully.'
       );
-      setProfile((prev) => (prev ? { ...prev, email: email.trim(), phone: phone.trim() } : null));
+      setProfile((prev) => (prev ? { ...prev, email: email.trim(), phone: phoneDigits } : null));
     } catch (err: any) {
       console.warn('Update profile error:', err);
-      const errors = err?.response?.data?.errors;
-      let msg = err?.response?.data?.message || 'Failed to update contact details.';
-      if (errors && typeof errors === 'object') {
-        const firstKey = Object.keys(errors)[0];
-        if (firstKey && Array.isArray(errors[firstKey])) {
-          msg = errors[firstKey][0];
-        }
-      }
-      showErrorToast('Update Failed', msg);
+      showErrorToast('Update Failed', extractApiErrorMessage(err, 'Failed to update contact details.'));
     } finally {
       setIsSavingContact(false);
     }
@@ -192,6 +195,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         new_password: newPassword,
         new_password_confirmation: confirmPassword,
       });
+      const apiErr = getApiResponseError(res, 'Failed to change password.');
+      if (apiErr) {
+        showErrorToast('Change Failed', apiErr);
+        return;
+      }
 
       triggerHaptic('notificationSuccess');
       showSuccessToast(
@@ -203,15 +211,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       setConfirmPassword('');
     } catch (err: any) {
       console.warn('Change password error:', err);
-      const errors = err?.response?.data?.errors;
-      let msg = err?.response?.data?.message || 'Failed to change password. Please verify current password.';
-      if (errors && typeof errors === 'object') {
-        const firstKey = Object.keys(errors)[0];
-        if (firstKey && Array.isArray(errors[firstKey])) {
-          msg = errors[firstKey][0];
-        }
-      }
-      showErrorToast('Change Failed', msg);
+      showErrorToast(
+        'Change Failed',
+        extractApiErrorMessage(err, 'Failed to change password. Please verify current password.')
+      );
     } finally {
       setIsUpdatingPassword(false);
     }
@@ -564,10 +567,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                     { color: isDark ? '#F8FAFC' : '#0F172A' },
                   ]}
                   value={phone}
-                  onChangeText={setPhone}
-                  placeholder="+91 98000 11112"
+                  onChangeText={(t) => setPhone(t.replace(/\D/g, '').slice(0, 10))}
+                  maxLength={10}
+                  placeholder="9800011112"
                   placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                  keyboardType="phone-pad"
+                  keyboardType="number-pad"
                 />
               </View>
             </View>

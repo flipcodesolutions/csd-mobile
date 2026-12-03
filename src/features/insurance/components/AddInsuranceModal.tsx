@@ -27,6 +27,7 @@ import { colors } from '../../../core/theme/colors';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { showSuccessToast, showErrorToast } from '../../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../../core/utils/followUpOptions';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 import {
   INSURANCE_TYPES,
@@ -130,6 +131,7 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
 
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
@@ -164,17 +166,21 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
 
   const handleSubmit = async () => {
     if (!deal) return;
+    setSubmitError(null);
 
     if (!company) {
-      showErrorToast('Please select an Insurance Company');
+      setSubmitError('Please select an Insurance Company.');
+      showErrorToast('Required Field', 'Please select an Insurance Company.');
       return;
     }
     if (!policyNumber.trim()) {
-      showErrorToast('Please enter Policy Number');
+      setSubmitError('Please fill in Policy Number.');
+      showErrorToast('Required Field', 'Please enter Policy Number.');
       return;
     }
     if (!startDate) {
-      showErrorToast('Please select Policy Start Date');
+      setSubmitError('Please select Policy Start Date.');
+      showErrorToast('Required Field', 'Please select Policy Start Date.');
       return;
     }
 
@@ -193,7 +199,7 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
         reminderDateStr = expD.toISOString().split('T')[0];
       }
 
-      await insuranceService.createInsurance({
+      const res = await insuranceService.createInsurance({
         deal_id: deal.id,
         customer_name: deal.customer_name,
         customer_phone: deal.customer_phone,
@@ -216,14 +222,24 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
         notes: notes.trim() || undefined,
       });
 
-      showSuccessToast('Insurance Policy created and linked successfully!');
+      const apiErr = getApiResponseError(res, 'Failed to link insurance policy.');
+      if (apiErr) {
+        setSubmitError(apiErr);
+        showErrorToast('Error', apiErr);
+        return;
+      }
+
+      showSuccessToast(
+        'Insurance Linked',
+        res?.message || 'Insurance Policy created and linked successfully!'
+      );
       onSuccess();
       onClose();
     } catch (err: any) {
       console.error('Create Insurance Error:', err);
-      showErrorToast(
-        err?.response?.data?.message || err?.message || 'Failed to link insurance policy'
-      );
+      const msg = extractApiErrorMessage(err, 'Failed to link insurance policy');
+      setSubmitError(msg);
+      showErrorToast('Error', msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -632,6 +648,14 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
               />
             </View>
           </ScrollView>
+
+          {submitError ? (
+            <View style={{ paddingHorizontal: 18, paddingTop: 8 }}>
+              <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600' }}>
+                {submitError}
+              </Text>
+            </View>
+          ) : null}
 
           {/* Action Buttons */}
           <View

@@ -269,7 +269,7 @@ export const FollowUpHistoryModal: React.FC<FollowUpHistoryModalProps> = ({
                     entry.date ||
                     (entry.created_at ? entry.created_at.split('T')[0] : 'Today');
                   const timeStr = entry.follow_up_time || entry.time || '';
-                  const typeText = entry.type || entry.interaction_type || 'Phone Call';
+                  const typeText = entry.type || entry.interaction_type || 'Telephonic';
                   const repName =
                     entry.rep ||
                     entry.user_name ||

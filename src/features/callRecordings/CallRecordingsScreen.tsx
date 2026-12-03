@@ -6,11 +6,14 @@ import { StaffCallRecordingsView } from './StaffCallRecordingsView';
 
 interface CallRecordingsScreenProps {
   userRole?: string;
+  forceSelfMode?: boolean;
 }
 
 export const CallRecordingsScreen: React.FC<CallRecordingsScreenProps> = ({
   userRole,
+  forceSelfMode = false,
 }) => {
+  const [selfUploadMode, setSelfUploadMode] = useState(false);
   const [currentUser, setCurrentUser] = useState<{
     id?: number;
     name?: string;
@@ -38,11 +41,28 @@ export const CallRecordingsScreen: React.FC<CallRecordingsScreenProps> = ({
   }, [userRole]);
 
   const effectiveRole = currentUser?.role || userRole;
-  if (isAuditRole(effectiveRole)) {
-    return <AdminCallRecordingsAuditView />;
-  }
+  const roleNorm = String(effectiveRole || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, ' ');
+  const isSalesManager = roleNorm === 'sales manager' || roleNorm === 'manager';
 
-  return <StaffCallRecordingsView currentUser={currentUser} />;
+  if (forceSelfMode || !isAuditRole(effectiveRole) || (isSalesManager && selfUploadMode)) {
+    return (
+      <StaffCallRecordingsView
+        currentUser={currentUser}
+        onSwitchToAudit={
+          isSalesManager && !forceSelfMode ? () => setSelfUploadMode(false) : undefined
+        }
+      />
+    );
+  }
+  return (
+    <AdminCallRecordingsAuditView
+      isSalesManager={isSalesManager}
+      onSwitchToSelfUpload={isSalesManager ? () => setSelfUploadMode(true) : undefined}
+    />
+  );
 };
 
 export default CallRecordingsScreen;

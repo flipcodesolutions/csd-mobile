@@ -48,6 +48,13 @@ import {
 import { triggerHaptic } from '../../core/utils/haptics';
 import { appStorage } from '../../core/storage/storage';
 import { isSuperAdminRole } from '../../core/utils/roleUtils';
+import {
+  extractApiErrorMessage,
+  FOLLOW_UP_INQUIRY_SOURCES,
+  getApiResponseError,
+  getCurrentTimeHHMM,
+} from '../../core/utils/followUpOptions';
+import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 import { SendQuotationModal } from './components/SendQuotationModal';
 import { EditProspectModal } from './components/EditProspectModal';
 import { ConvertToDealModal } from './components/ConvertToDealModal';
@@ -70,7 +77,7 @@ interface Props {
   userRole?: string;
 }
 
-const FOLLOW_UP_TYPES = ['Call', 'Meeting', 'WhatsApp', 'Email', 'Visit', 'Other'];
+const FOLLOW_UP_TYPES = FOLLOW_UP_INQUIRY_SOURCES.map((s) => s.value);
 const STATUS_OPTIONS = ['Completed', 'Pending', 'Cancelled'];
 
 export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
@@ -168,16 +175,20 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
       };
 
       const res = await salesExecutiveApi.createFollowUp(targetLeadId, payload);
-      if (res && res.status) {
-        Alert.alert('Success', 'Follow-up interaction recorded successfully!');
-        setShowFollowUpModal(false);
-        fetchDetails();
-      } else {
-        Alert.alert('Error', res?.message || 'Failed to save follow-up.');
+      const apiErr = getApiResponseError(res, 'Failed to record follow-up interaction.');
+      if (apiErr) {
+        throw new Error(apiErr);
       }
+      showSuccessToast(
+        'Follow-Up Recorded',
+        res?.message || 'Follow-up recorded successfully!'
+      );
+      setShowFollowUpModal(false);
+      fetchDetails();
     } catch (error: any) {
-      console.log('Error saving follow-up:', error);
-      Alert.alert('Error', error?.response?.data?.message || 'Failed to save follow-up.');
+      const msg = extractApiErrorMessage(error, 'Failed to record follow-up interaction.');
+      showErrorToast('Follow-Up Failed', msg);
+      throw error;
     } finally {
       setIsSubmitting(false);
     }
@@ -186,11 +197,11 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
   // Form State
   const todayStr = new Date().toISOString().split('T')[0];
   const [formDate, setFormDate] = useState(todayStr);
-  const [formTime, setFormTime] = useState('14:30');
-  const [formType, setFormType] = useState('Call');
+  const [formTime, setFormTime] = useState(() => getCurrentTimeHHMM());
+  const [formType, setFormType] = useState<string>('Telephonic');
   const [formNotes, setFormNotes] = useState('');
   const [formNextDate, setFormNextDate] = useState('');
-  const [formNextTime, setFormNextTime] = useState('11:00');
+  const [formNextTime, setFormNextTime] = useState('10:00');
   const [formStatus, setFormStatus] = useState('Completed');
   const [formLeadStatus, setFormLeadStatus] = useState('');
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -274,23 +285,20 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
 
   const handleSaveEditedLead = async (formData: any) => {
     if (!lead?.id) return;
-    try {
-      await leadApi.update(lead.id, formData);
-      setShowEditLeadModal(false);
-      Alert.alert('Success', 'Lead details updated successfully.');
-      fetchDetails();
-    } catch (err: any) {
-      Alert.alert(
-        'Update Failed',
-        err?.response?.data?.message || err?.message || 'Could not update lead.'
-      );
-    }
+    const res = await leadApi.update(lead.id, formData);
+    const apiErr = getApiResponseError(res, 'Failed to update lead.');
+    if (apiErr) throw new Error(apiErr);
+    setShowEditLeadModal(false);
+    showSuccessToast('Lead Updated', res?.message || 'Lead updated successfully!');
+    fetchDetails();
   };
 
   const handleConvertToDeal = async (dealData: any) => {
-    await dealApi.create(dealData);
+    const res = await dealApi.create(dealData);
+    const apiErr = getApiResponseError(res, 'Failed to convert lead to booking.');
+    if (apiErr) throw new Error(apiErr);
     setShowDealModal(false);
-    Alert.alert('Deal Created!', 'Lead converted to deal dossier successfully.');
+    showSuccessToast('Booking Confirmed', res?.message || 'Lead converted to booking successfully!');
     fetchDetails();
   };
 
@@ -338,18 +346,25 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
       };
 
       const res = await salesExecutiveApi.createFollowUp(leadId, payload);
-      if (res && res.status) {
-        Alert.alert('Success', 'Follow-up interaction recorded successfully!');
-        setShowModal(false);
-        setFormNotes('');
-        setFormNextDate('');
-        fetchDetails();
-      } else {
-        Alert.alert('Error', res?.message || 'Failed to save follow-up.');
+      const apiErr = getApiResponseError(res, 'Failed to record follow-up interaction.');
+      if (apiErr) {
+        showErrorToast('Follow-Up Failed', apiErr);
+        return;
       }
+      showSuccessToast(
+        'Follow-Up Recorded',
+        res?.message || 'Follow-up recorded successfully!'
+      );
+      setShowModal(false);
+      setFormNotes('');
+      setFormNextDate('');
+      fetchDetails();
     } catch (error: any) {
       console.log('Error saving follow-up:', error);
-      Alert.alert('Error', error?.response?.data?.message || 'Failed to save follow-up.');
+      showErrorToast(
+        'Follow-Up Failed',
+        extractApiErrorMessage(error, 'Failed to record follow-up interaction.')
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -369,15 +384,18 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
           onPress: async () => {
             try {
               setIsDeletingLead(true);
-              await leadApi.delete(lead.id);
-              triggerHaptic('notificationSuccess');
-              Alert.alert('Deleted', 'Lead deleted successfully.', [
-                { text: 'OK', onPress: onBack },
-              ]);
+              const res = await leadApi.delete(lead.id);
+              const apiErr = getApiResponseError(res, 'Failed to delete lead.');
+              if (apiErr) {
+                showErrorToast('Delete Failed', apiErr);
+                return;
+              }
+              showSuccessToast('Lead Deleted', res?.message || 'Lead deleted successfully!');
+              onBack();
             } catch (err: any) {
-              Alert.alert(
+              showErrorToast(
                 'Delete Error',
-                err?.response?.data?.message || err?.message || 'Failed to delete lead.'
+                extractApiErrorMessage(err, 'Failed to delete lead.')
               );
             } finally {
               setIsDeletingLead(false);
@@ -399,11 +417,19 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
           style: 'destructive',
           onPress: async () => {
             try {
-              await followUpService.delete(item.id);
+              const res = await followUpService.delete(item.id);
+              const apiErr = getApiResponseError(res, 'Failed to delete follow-up.');
+              if (apiErr) {
+                showErrorToast('Delete Failed', apiErr);
+                return;
+              }
               setFollowUps((prev) => prev.filter((f) => f.id !== item.id));
-              Alert.alert('Deleted', 'Follow-up deleted successfully.');
+              showSuccessToast('Deleted', res?.message || 'Follow-up deleted successfully!');
             } catch (err: any) {
-              Alert.alert('Error', err?.message || 'Failed to delete follow-up.');
+              showErrorToast(
+                'Delete Failed',
+                extractApiErrorMessage(err, 'Failed to delete follow-up.')
+              );
             }
           },
         },
@@ -641,7 +667,7 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
             activeOpacity={0.8}
           >
             <Award size={13} color="#FFFFFF" strokeWidth={2.4} />
-            <Text style={styles.editLeadTopBtnText}>Convert to Deal</Text>
+            <Text style={styles.editLeadTopBtnText}>Convert Booking</Text>
           </TouchableOpacity>
 
           {/* Delete Lead Button (Super Admin Only) */}
@@ -728,7 +754,7 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
               activeOpacity={0.8}
             >
               <Text style={styles.quickActionIcon}>🏆</Text>
-              <Text style={[styles.quickEditText, { color: '#16A34A' }]}>Convert Deal</Text>
+              <Text style={[styles.quickEditText, { color: '#16A34A' }]}>Convert Booking</Text>
             </TouchableOpacity>
 
             {lead.email && (
@@ -833,7 +859,7 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
                         {/* Badge 1: Type (Olive Green) */}
                         <View style={styles.followUpTypeBadge}>
                           <Text style={styles.followUpTypeBadgeText}>
-                            {item.type || 'Phone Call'}
+                            {item.type || 'Telephonic'}
                           </Text>
                         </View>
                         {/* Badge 2: Outcome / Status (Soft Cyan) */}
@@ -1327,7 +1353,7 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
               {/* Follow-Up Date & Time */}
               <View style={styles.inputRow}>
                 <View style={styles.inputCol}>
-                  <Text style={styles.inputLabel}>Date (YYYY-MM-DD) *</Text>
+                  <Text style={styles.inputLabel}>Follow Up Date *</Text>
                   <TextInput
                     style={styles.input}
                     value={formDate}
@@ -1337,7 +1363,7 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
                   />
                 </View>
                 <View style={styles.inputCol}>
-                  <Text style={styles.inputLabel}>Time</Text>
+                  <Text style={styles.inputLabel}>Follow Up Time *</Text>
                   <TextInput
                     style={styles.input}
                     value={formTime}
@@ -1348,8 +1374,8 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
                 </View>
               </View>
 
-              {/* Interaction Type Chips */}
-              <Text style={styles.inputLabel}>Interaction Type *</Text>
+              {/* Inquiry Source Chips */}
+              <Text style={styles.inputLabel}>Inquiry Source *</Text>
               <View style={styles.typeSelectorRow}>
                 {FOLLOW_UP_TYPES.map((t) => (
                   <TouchableOpacity
@@ -1369,8 +1395,8 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
                 ))}
               </View>
 
-              {/* Outcome Status Chips */}
-              <Text style={styles.inputLabel}>Interaction Outcome Status *</Text>
+              {/* Status Chips */}
+              <Text style={styles.inputLabel}>Status *</Text>
               <View style={styles.typeSelectorRow}>
                 {STATUS_OPTIONS.map((st) => (
                   <TouchableOpacity
@@ -1394,7 +1420,7 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
               </View>
 
               {/* Discussion Notes */}
-              <Text style={styles.inputLabel}>Discussion Notes / Key Details</Text>
+              <Text style={styles.inputLabel}>Discussion Notes / Feedback *</Text>
               <TextInput
                 style={[styles.input, styles.textArea]}
                 multiline
@@ -1410,7 +1436,7 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
               <View style={styles.inputRow}>
                 <View style={styles.inputCol}>
                   <Text style={[styles.inputLabel, { color: '#f59e0b' }]}>
-                    Next Follow-Up Date
+                    Next Follow Up Date
                   </Text>
                   <TextInput
                     style={[styles.input, { borderColor: '#f59e0b' }]}
@@ -1421,7 +1447,7 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
                   />
                 </View>
                 <View style={styles.inputCol}>
-                  <Text style={[styles.inputLabel, { color: '#f59e0b' }]}>Next Time</Text>
+                  <Text style={[styles.inputLabel, { color: '#f59e0b' }]}>Next Follow Up Time</Text>
                   <TextInput
                     style={[styles.input, { borderColor: '#f59e0b' }]}
                     value={formNextTime}

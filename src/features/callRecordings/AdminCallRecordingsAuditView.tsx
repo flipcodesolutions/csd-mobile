@@ -17,6 +17,7 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  CloudUpload,
   Flag,
   Headphones,
   Mic,
@@ -32,6 +33,7 @@ import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { formatRoleDisplayName } from '../../core/utils/roleUtils';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
+import { extractApiErrorMessage } from '../../core/utils/followUpOptions';
 import {
   callRecordingService,
   formatBytes,
@@ -55,7 +57,15 @@ import { FlagRecordingModal } from './components/FlagRecordingModal';
 const SUMMARY_PER_PAGE = 10;
 const RECORDINGS_PER_PAGE = 15;
 
-export const AdminCallRecordingsAuditView: React.FC = () => {
+interface AdminCallRecordingsAuditViewProps {
+  isSalesManager?: boolean;
+  onSwitchToSelfUpload?: () => void;
+}
+
+export const AdminCallRecordingsAuditView: React.FC<AdminCallRecordingsAuditViewProps> = ({
+  isSalesManager = false,
+  onSwitchToSelfUpload,
+}) => {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -154,7 +164,7 @@ export const AdminCallRecordingsAuditView: React.FC = () => {
     } catch (err: any) {
       showErrorToast(
         'Summary Failed',
-        err?.response?.data?.message || 'Failed to load daily audit summary.'
+        extractApiErrorMessage(err, 'Failed to load daily audit summary.')
       );
     } finally {
       setIsLoadingSummary(false);
@@ -206,7 +216,7 @@ export const AdminCallRecordingsAuditView: React.FC = () => {
       } catch (err: any) {
         showErrorToast(
           'Load Failed',
-          err?.response?.data?.message || 'Failed to load recordings.'
+          extractApiErrorMessage(err, 'Failed to load recordings.')
         );
       } finally {
         setIsLoadingRecordings(false);
@@ -296,7 +306,7 @@ export const AdminCallRecordingsAuditView: React.FC = () => {
       } catch (err: any) {
         showErrorToast(
           'Load Failed',
-          err?.response?.data?.message || 'Failed to load staff detail.'
+          extractApiErrorMessage(err, 'Failed to load staff detail.')
         );
       } finally {
         setDetailLoading(false);
@@ -337,7 +347,7 @@ export const AdminCallRecordingsAuditView: React.FC = () => {
       } catch (err: any) {
         showErrorToast(
           'Update Failed',
-          err?.response?.data?.message || 'Failed to update status.'
+          extractApiErrorMessage(err, 'Failed to update status.')
         );
       }
     },
@@ -368,7 +378,7 @@ export const AdminCallRecordingsAuditView: React.FC = () => {
     } catch (err: any) {
       showErrorToast(
         'Check Failed',
-        err?.response?.data?.message || 'Failed to check old recordings.'
+        extractApiErrorMessage(err, 'Failed to check old recordings.')
       );
       setCleanupModalOpen(false);
     } finally {
@@ -760,6 +770,39 @@ export const AdminCallRecordingsAuditView: React.FC = () => {
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <View style={styles.listHeaderStack}>
+      {isSalesManager && onSwitchToSelfUpload ? (
+        <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
+          <TouchableOpacity
+            onPress={() => {
+              triggerHaptic('selection');
+              onSwitchToSelfUpload();
+            }}
+            activeOpacity={0.85}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              backgroundColor: colors.primary,
+              paddingVertical: 10,
+              paddingHorizontal: 14,
+              borderRadius: 10,
+            }}
+          >
+            <CloudUpload size={16} color={isDark ? '#0B111A' : '#FFFFFF'} />
+            <Text
+              style={{
+                color: isDark ? '#0B111A' : '#FFFFFF',
+                fontWeight: '700',
+                fontSize: 13,
+              }}
+            >
+              Upload My Call Recordings
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
       {/* 1. Single-Line Horizontal KPI Deck (Matching LeadsScreen) */}
       <View style={styles.kpiDeckWrapper}>
         <ScrollView
@@ -1179,7 +1222,7 @@ export const AdminCallRecordingsAuditView: React.FC = () => {
             >
               <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
                 {activeTab === 'summary'
-                  ? 'No Sales Executive or Backoffice records found for the selected filters.'
+                  ? 'No Sales Manager, Sales Executive or Backoffice records found for the selected filters.'
                   : 'No call recordings found for the selected filters.'}
               </Text>
             </View>

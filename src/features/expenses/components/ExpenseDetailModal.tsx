@@ -31,6 +31,7 @@ import { colors } from '../../../core/theme/colors';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
+import { extractApiErrorMessage } from '../../../core/utils/followUpOptions';
 import { expenseService } from '../expenseService';
 import { ExpenseRecord } from '../types';
 
@@ -90,7 +91,7 @@ export const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
       }
     } catch (err: any) {
       console.error('Download Voucher Error:', err);
-      showErrorToast('Failed to download voucher document');
+      showErrorToast('Download Failed', extractApiErrorMessage(err, 'Failed to download voucher document.'));
     } finally {
       setIsDownloading(false);
     }

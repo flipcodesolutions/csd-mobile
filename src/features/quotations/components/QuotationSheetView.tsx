@@ -1,5 +1,7 @@
 import React from 'react';
 import {
+  Image,
+  Linking,
   Modal,
   Platform,
   ScrollView,
@@ -9,10 +11,11 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Download, Mail, X } from 'lucide-react-native';
+import { Camera, Download, Globe, Mail, X } from 'lucide-react-native';
 import { QuotationFormData } from '../types';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { showSuccessToast, showErrorToast } from '../../../core/utils/toast';
+import { extractApiErrorMessage } from '../../../core/utils/followUpOptions';
 import { quotationService } from '../quotationService';
 
 interface QuotationSheetViewProps {
@@ -54,6 +57,29 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
     return num.toLocaleString('en-IN');
   };
 
+  const formatDisplayDate = (d?: string) => {
+    if (!d) {
+      const now = new Date();
+      return `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+    }
+    const raw = String(d).trim().split('T')[0];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      const [y, m, day] = raw.split('-');
+      return `${day}/${m}/${y}`;
+    }
+    if (/^\d{2}\.\d{2}\.\d{2,4}$/.test(raw)) {
+      const [day, m, y] = raw.split('.');
+      return `${day}/${m}/${y.length === 2 ? `20${y}` : y}`;
+    }
+    if (/^\d{2}-\d{2}-\d{2,4}$/.test(raw)) {
+      const [day, m, y] = raw.split('-');
+      return `${day}/${m}/${y.length === 2 ? `20${y}` : y}`;
+    }
+    return raw;
+  };
+
+  const displayDate = formatDisplayDate(data.quotationDate);
+
   const b = data.breakdown;
 
   const handleDownload = async () => {
@@ -65,7 +91,7 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
       const path = await quotationService.downloadPdf(quotationId, quotationNo);
       showSuccessToast('PDF Downloaded', `Saved to ${path}`);
     } catch (err: any) {
-      showErrorToast('Download Failed', err?.message || 'Could not download PDF');
+      showErrorToast('Download Failed', extractApiErrorMessage(err, 'Could not download PDF'));
     }
   };
 
@@ -104,41 +130,67 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
           showsVerticalScrollIndicator={true}
         >
           <View style={styles.sheetPaper}>
-            {/* Header: Logo and Company Info */}
-            <View style={styles.sheetHeader}>
-              <View style={styles.logoBox}>
-                <View style={styles.daBadge}>
-                  <Text style={styles.daBadgeText}>DA</Text>
+            {/* Background Logo Watermark */}
+            <Image
+              source={require('../../../../assets/da-mark.png')}
+              style={styles.watermarkImage}
+              resizeMode="contain"
+            />
+
+            <View style={{ zIndex: 2 }}>
+              {/* Official Letterhead Header */}
+              <View style={styles.sheetHeader}>
+                <View style={styles.logoTopRow}>
+                  <View style={styles.logoLeftCol}>
+                    <Image
+                      source={require('../../../../assets/da-mark.png')}
+                      style={styles.daMarkImage}
+                      resizeMode="contain"
+                    />
+                  </View>
+                  <View style={styles.logoRightCol}>
+                    <Image
+                      source={require('../../../../assets/da-wordmark.png')}
+                      style={styles.daWordmarkImage}
+                      resizeMode="contain"
+                    />
+                  </View>
                 </View>
-                <View>
-                  <Text style={styles.daLogoTitle}>DEFENCE</Text>
-                  <Text style={styles.daLogoTitle}>AUTOLINK</Text>
+
+                <View style={styles.officeBlock}>
+                  <Text style={styles.officeText}>
+                    <Text style={{ fontWeight: '800' }}>Head Office : </Text>
+                    D/601, 6th Floor, SG Business Hub, Nr. Gota Flyover, S. G. Highway, Gota, Ahmedabad-380060.
+                  </Text>
+                  <Text style={styles.officeText}>
+                    <Text style={{ fontWeight: '800' }}>E-mail : </Text>
+                    defenceautolink@gmail.com
+                  </Text>
                 </View>
               </View>
 
-              <View style={styles.companyInfo}>
-                <Text style={styles.companyName}>DEFENCE AUTOLINK</Text>
-                <Text style={styles.companyAddress}>
-                  D-601, S G BUSINESS HUB, S G HIGHWAY,
-                </Text>
-                <Text style={styles.companyAddress}>
-                  Ahmedabad, Gujarat - 382470
-                </Text>
+              {/* Client + Mobile (Left), QUOTATION Badge (Center) & Date (Right) */}
+              <View style={styles.metaRow}>
+                <View style={styles.metaLeftCol}>
+                  <Text style={styles.clientText}>
+                    CLIENT:{' '}
+                    <Text style={styles.clientNameText}>
+                      {(data.clientName || 'CUSTOMER').toUpperCase()}
+                    </Text>
+                  </Text>
+                  {!!data.clientMobile?.trim() && (
+                    <Text style={styles.clientPhoneText}>
+                      MOBILE: <Text style={{ fontWeight: '700' }}>{data.clientMobile.trim()}</Text>
+                    </Text>
+                  )}
+                </View>
+                <View style={styles.quotationBadge}>
+                  <Text style={styles.quotationBadgeText}>QUOTATION</Text>
+                </View>
+                <View style={styles.metaRightCol}>
+                  <Text style={styles.dateText}>DATE : {displayDate}</Text>
+                </View>
               </View>
-            </View>
-
-            {/* Date & Quotation Badge Row & Client */}
-            <View style={styles.metaRow}>
-              <Text style={styles.dateText}>
-                DATE : {data.quotationDate || new Date().toLocaleDateString('en-GB')}
-              </Text>
-              <View style={styles.quotationBadge}>
-                <Text style={styles.quotationBadgeText}>QUOTATION</Text>
-              </View>
-              <Text style={styles.clientText}>
-                CLIENT: <Text style={styles.clientNameText}>{(data.clientName || 'CUSTOMER').toUpperCase()}</Text>
-              </Text>
-            </View>
 
             {/* Main Itemized Breakdown Table */}
             <View style={styles.table}>
@@ -271,6 +323,27 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
                   <Text style={styles.grandTotalValue}>{formatInr(data.grandTotal)}</Text>
                 </View>
               </View>
+
+              {/* Delivery Price Note Row */}
+              <View style={[styles.tableRow, styles.deliveryNoticeRow]}>
+                <Text style={styles.deliveryNoticeText}>
+                  Price applicable at the time of delivery
+                </Text>
+              </View>
+            </View>
+
+            {/* Terms & Conditions */}
+            <View style={styles.termsBox}>
+              <Text style={styles.termsHeading}>Terms &amp; Conditions:</Text>
+              <Text style={styles.termItem}>1. Insurance &amp; Registration charge may change at the time of delivery in case price change of car.</Text>
+              <Text style={styles.termItem}>2. Bank loan Quotation and Availability Certificate only issue after booking of car.</Text>
+              <Text style={styles.termItem}>3. Manufacturer reserves right to change model, colour, cosmetic parts w/o any prior notice.</Text>
+              <Text style={styles.termItem}>4. No interest will be paid on the deposit amount.</Text>
+              <Text style={styles.termItem}>5. Price will be applicable at the time of delivery.</Text>
+              <Text style={styles.termItem}>6. Subject to Ahmedabad Jurisdiction only.</Text>
+              <Text style={[styles.termItem, styles.termHighlight]}>
+                7. Municipal tax will be extra if applicable in your city.
+              </Text>
             </View>
 
             {/* Footer: Executive & Authorized Signatory */}
@@ -280,10 +353,7 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
                   Executive: <Text style={styles.execName}>{data.executiveName || 'Admin User'}</Text>
                 </Text>
                 <Text style={styles.execContact}>
-                  Contact: <Text style={{ color: '#0F172A', fontWeight: '600' }}>{data.executivePhone || '+91 98000 11111'}</Text>
-                </Text>
-                <Text style={styles.disclaimerText}>
-                  * Prices prevailing at the time of delivery will be applicable. Road tax as per RTO norms.
+                  Contact: <Text style={{ color: '#0F172A', fontWeight: '600' }}>{data.executivePhone ? `+91 ${String(data.executivePhone).replace(/^\+?91\s*/, '')}` : '+91 98000 11111'}</Text>
                 </Text>
               </View>
 
@@ -293,6 +363,33 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
                   (Authorized Multi-Brand Dealership Signatory)
                 </Text>
               </View>
+            </View>
+
+            {/* Official Letterhead Branches & Social Footer */}
+            <View style={styles.branchesFooter}>
+              <Text style={styles.branchesLabel}>: Branches :</Text>
+              <Text style={styles.branchesList}>
+                Ahmedabad - Gandhinagar - Dhrangadhra - Vadodara - Bhavnagar
+              </Text>
+              <View style={styles.socialRow}>
+                <TouchableOpacity
+                  style={styles.socialLink}
+                  onPress={() => Linking.openURL('https://www.defenceautolink.com').catch(() => {})}
+                  activeOpacity={0.7}
+                >
+                  <Globe size={13} color="#0284C7" />
+                  <Text style={styles.socialLinkText}>Website : www.defenceautolink.com</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.socialLink}
+                  onPress={() => Linking.openURL('https://instagram.com/defenceautolink').catch(() => {})}
+                  activeOpacity={0.7}
+                >
+                  <Camera size={13} color="#DC2626" />
+                  <Text style={styles.socialLinkText}>defenceautolink</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
             </View>
           </View>
         </ScrollView>
@@ -379,86 +476,103 @@ const styles = StyleSheet.create({
     elevation: 3,
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  watermarkImage: {
+    position: 'absolute',
+    top: '36%',
+    alignSelf: 'center',
+    width: 240,
+    height: 240,
+    opacity: 0.14,
+    zIndex: 1,
   },
   sheetHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 16,
+    marginBottom: 12,
+    paddingBottom: 10,
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#475569',
   },
-  logoBox: {
+  logoTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'space-between',
+    gap: 10,
   },
-  daBadge: {
-    backgroundColor: '#1E3A8A',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 4,
+  logoLeftCol: {
+    width: '34%',
+    alignItems: 'flex-start',
   },
-  daBadgeText: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-    fontSize: 14,
+  daMarkImage: {
+    width: '100%',
+    height: 54,
   },
-  daLogoTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#1E3A8A',
-    lineHeight: 16,
-  },
-  companyInfo: {
+  logoRightCol: {
+    width: '62%',
     alignItems: 'flex-end',
-    maxWidth: '55%',
   },
-  companyName: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#B91C1C',
-    marginBottom: 2,
+  daWordmarkImage: {
+    width: '100%',
+    height: 50,
   },
-  companyAddress: {
+  officeBlock: {
+    marginTop: 8,
+    alignItems: 'center',
+  },
+  officeText: {
     fontSize: 10,
-    color: '#475569',
-    textAlign: 'right',
-    lineHeight: 13,
+    color: '#0F172A',
+    textAlign: 'center',
+    lineHeight: 14,
   },
   metaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginBottom: 12,
+    gap: 6,
+  },
+  metaLeftCol: {
+    flex: 1.3,
+    alignItems: 'flex-start',
+  },
+  metaRightCol: {
+    flex: 1,
+    alignItems: 'flex-end',
   },
   dateText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#0F172A',
+    textAlign: 'right',
   },
   quotationBadge: {
-    borderWidth: 1.5,
-    borderColor: '#B91C1C',
-    paddingHorizontal: 12,
+    borderWidth: 2,
+    borderColor: '#0F172A',
+    paddingHorizontal: 10,
     paddingVertical: 3,
-    borderRadius: 3,
   },
   quotationBadgeText: {
     fontSize: 11,
     fontWeight: '800',
     color: '#B91C1C',
-    letterSpacing: 0.5,
+    letterSpacing: 0.8,
   },
   clientText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
-    color: '#1E293B',
-    textAlign: 'right',
+    color: '#0F172A',
   },
   clientNameText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '800',
     color: '#0284C7',
-    textDecorationLine: 'underline',
+  },
+  clientPhoneText: {
+    fontSize: 10,
+    color: '#0F172A',
+    marginTop: 2,
   },
   table: {
     borderWidth: 1.5,
@@ -486,7 +600,7 @@ const styles = StyleSheet.create({
     flex: 1.4,
   },
   headerCell: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: 'rgba(148, 163, 184, 0.9)',
     paddingVertical: 9,
   },
   cellLabel: {
@@ -506,8 +620,80 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   grandTotalRow: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: 'rgba(254, 242, 242, 0.85)',
+  },
+  deliveryNoticeRow: {
+    backgroundColor: 'rgba(255, 247, 237, 0.78)',
     borderBottomWidth: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 7,
+  },
+  deliveryNoticeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0F172A',
+    letterSpacing: 0.3,
+  },
+  termsBox: {
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 6,
+    padding: 10,
+    marginBottom: 12,
+    backgroundColor: 'transparent',
+  },
+  termsHeading: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 4,
+  },
+  termItem: {
+    fontSize: 9.5,
+    color: '#1E293B',
+    lineHeight: 14,
+  },
+  termHighlight: {
+    color: '#DC2626',
+    fontWeight: '700',
+  },
+  branchesFooter: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1.5,
+    borderTopColor: '#475569',
+    alignItems: 'center',
+  },
+  branchesLabel: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#991B1B',
+  },
+  branchesList: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#0F172A',
+    textAlign: 'center',
+    marginTop: 2,
+  },
+  socialRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 14,
+    marginTop: 6,
+  },
+  socialLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  socialLinkText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#0F172A',
   },
   grandTotalCell: {
     paddingVertical: 10,

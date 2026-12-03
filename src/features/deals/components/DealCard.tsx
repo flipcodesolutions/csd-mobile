@@ -24,6 +24,12 @@ import {
 import { Deal } from '../types';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
+import {
+  formatAccessoriesDisplay,
+  hasAccessoriesValue,
+  normalizeAccessoriesDiscount,
+  parseAccessoriesNumeric,
+} from '../../../core/utils/followUpOptions';
 import { isDealInsured } from '../../insurance/insuranceService';
 
 interface DealCardProps {
@@ -40,7 +46,7 @@ interface DealCardProps {
     deal: Deal,
     payload: {
       cash_discount: number;
-      accessories_discount: number;
+      accessories_discount: string | number;
       other_discount: number;
       discount_amount: number;
     }
@@ -63,7 +69,7 @@ export const DealCard: React.FC<DealCardProps> = ({
   const [editingDiscount, setEditingDiscount] = useState(false);
   const [savingDiscount, setSavingDiscount] = useState(false);
   const [cashDisc, setCashDisc] = useState(String(Number(deal.cash_discount || 0)));
-  const [accDisc, setAccDisc] = useState(String(Number(deal.accessories_discount || 0)));
+  const [accDisc, setAccDisc] = useState(normalizeAccessoriesDiscount(deal.accessories_discount));
   const [otherDisc, setOtherDisc] = useState(String(Number(deal.other_discount || 0)));
 
   const formatInr = (val?: number | string) => {
@@ -76,7 +82,7 @@ export const DealCard: React.FC<DealCardProps> = ({
     if (deal.discount_approval_status) return String(deal.discount_approval_status).toLowerCase();
     if (rawStageStr === 'discount_pending') return 'pending';
     if (rawStageStr === 'discount_rejected') return 'rejected';
-    if (Number(deal.discount_amount || 0) > 0) return 'approved';
+    if (Number(deal.discount_amount || 0) > 0 || hasAccessoriesValue(deal.accessories_discount)) return 'approved';
     return 'none';
   })();
   const isDiscountPending = discountApprovalStatus === 'pending';
@@ -84,9 +90,10 @@ export const DealCard: React.FC<DealCardProps> = ({
   const isDiscountRejected = discountApprovalStatus === 'rejected';
 
   const cashAmt = Number(deal.cash_discount || 0);
-  const accAmt = Number(deal.accessories_discount || 0);
+  const accRaw = deal.accessories_discount ?? 0;
+  const hasAccAmt = hasAccessoriesValue(accRaw);
   const otherAmt = Number(deal.other_discount || 0);
-  const hasBreakdown = cashAmt > 0 || accAmt > 0 || otherAmt > 0;
+  const hasBreakdown = cashAmt > 0 || hasAccAmt || otherAmt > 0;
 
   const netAmount = Number(deal.net_amount || deal.total_amount || 0);
   const paidAmount = Number(deal.paid_amount || deal.total_paid || 0);
@@ -322,11 +329,11 @@ export const DealCard: React.FC<DealCardProps> = ({
             <Text style={[styles.finValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
               {formatInr(netAmount)}
             </Text>
-            {Number(deal.discount_amount || 0) > 0 && !isDiscountRejected && (
+            {(Number(deal.discount_amount || 0) > 0 || hasAccAmt) && !isDiscountRejected && (
               <Text style={styles.discText}>
                 Incl. {formatInr(deal.discount_amount)} disc.
                 {hasBreakdown
-                  ? ` (C: ${formatInr(cashAmt)} • A: ${formatInr(accAmt)} • O: ${formatInr(otherAmt)})`
+                  ? ` (C: ${formatInr(cashAmt)} • A: ${formatAccessoriesDisplay(accRaw)} • O: ${formatInr(otherAmt)})`
                   : ''}
               </Text>
             )}
@@ -402,7 +409,7 @@ export const DealCard: React.FC<DealCardProps> = ({
                 onPress={() => {
                   triggerHaptic('selection');
                   setCashDisc(String(Number(deal.cash_discount || 0)));
-                  setAccDisc(String(Number(deal.accessories_discount || 0)));
+                  setAccDisc(normalizeAccessoriesDiscount(deal.accessories_discount));
                   setOtherDisc(String(Number(deal.other_discount || 0)));
                   setEditingDiscount((prev) => !prev);
                 }}
@@ -456,7 +463,7 @@ export const DealCard: React.FC<DealCardProps> = ({
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#64748B', marginBottom: 3 }}>
-                    ACC. (₹)
+                    ACC. (₹ / Note)
                   </Text>
                   <TextInput
                     style={{
@@ -469,9 +476,8 @@ export const DealCard: React.FC<DealCardProps> = ({
                       color: isDark ? '#FFFFFF' : '#0F172A',
                     }}
                     value={accDisc}
-                    onChangeText={(t) => setAccDisc(t.replace(/\D/g, ''))}
-                    keyboardType="numeric"
-                    placeholder="0"
+                    onChangeText={setAccDisc}
+                    placeholder="0 or text"
                   />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -508,9 +514,10 @@ export const DealCard: React.FC<DealCardProps> = ({
                   disabled={savingDiscount}
                   onPress={async () => {
                     const c = Math.max(0, Number(cashDisc || 0));
-                    const a = Math.max(0, Number(accDisc || 0));
+                    const accNormalized = normalizeAccessoriesDiscount(accDisc);
+                    const aNum = parseAccessoriesNumeric(accNormalized);
                     const o = Math.max(0, Number(otherDisc || 0));
-                    const sum = c + a + o;
+                    const sum = c + aNum + o;
                     if (sum > Number(deal.total_amount || 0)) {
                       Alert.alert('Invalid Discount', 'Total discount cannot exceed Deal Total Amount.');
                       return;
@@ -519,7 +526,7 @@ export const DealCard: React.FC<DealCardProps> = ({
                       setSavingDiscount(true);
                       await onSaveDiscount(deal, {
                         cash_discount: c,
-                        accessories_discount: a,
+                        accessories_discount: accNormalized,
                         other_discount: o,
                         discount_amount: sum,
                       });

@@ -57,6 +57,7 @@ export type DrawerParamList = {
   'contact-inquiries': undefined;
   'follow-ups': undefined;
   'call-recordings': undefined;
+  'my-call-recordings': undefined;
   'send-quotation': { leadId?: number } | undefined;
   deals: undefined;
   'generate-invoice': undefined;
@@ -95,6 +96,7 @@ const SCREEN_TITLES: Record<string, string> = {
   'contact-inquiries': 'Contact Inquiries',
   'follow-ups': 'Follow-Ups',
   'call-recordings': 'Call Recordings',
+  'my-call-recordings': 'Upload Call Recordings',
   'send-quotation': 'Send Quotation',
   deals: 'Deals & Bookings',
   'generate-invoice': 'Generate Invoice',
@@ -204,6 +206,7 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
       <Drawer.Screen name="my-leads">
         {({ navigation }) => (
           <SalesExecutiveLeadsScreen
+            userRole={userRole}
             onSelectLead={leadId => {
               (navigation.getParent() as any)?.navigate('LeadDetail', {
                 leadId,
@@ -256,6 +259,10 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
 
       <Drawer.Screen name="call-recordings">
         {() => <CallRecordingsScreen userRole={userRole} />}
+      </Drawer.Screen>
+
+      <Drawer.Screen name="my-call-recordings">
+        {() => <CallRecordingsScreen userRole={userRole} forceSelfMode />}
       </Drawer.Screen>
 
       <Drawer.Screen name="send-quotation">

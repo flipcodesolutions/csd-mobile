@@ -26,6 +26,7 @@ import { PriceCard } from './components/PriceCard';
 import { BulkPriceBar } from './components/BulkPriceBar';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { showErrorToast, showNotification, showSuccessToast } from '../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 import { Brand, CarModel, PRICE_FIELDS, PriceBreakdownRow, PriceFieldKey, VehicleVariant } from './types';
 
 const parseVariantItem = (item: any): VehicleVariant => ({
@@ -393,7 +394,7 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = () => {
   const handleSaveSinglePrice = async (item: VehicleVariant) => {
     const row = priceRows[item.id] || buildRowFromVariant(item);
     if (row.csd_price !== '' && (isNaN(Number(row.csd_price)) || Number(row.csd_price) < 0)) {
-      Alert.alert('Invalid Price', 'Please enter a valid CSD price (0 or greater).');
+      showErrorToast('Invalid Price', 'Please enter a valid CSD price (0 or greater).');
       return;
     }
 
@@ -407,6 +408,11 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = () => {
         name: item.name,
         status: item.status || 'Active',
       });
+      const apiErr = getApiResponseError(res, 'Unable to update price.');
+      if (apiErr) {
+        showErrorToast('Update Failed', apiErr);
+        return;
+      }
       const backendUpdated = Array.isArray(res?.data) ? res.data[0] : res?.data;
       setVariants((prev) =>
         prev.map((v) =>
@@ -432,11 +438,11 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = () => {
       triggerHaptic('notificationSuccess');
       showSuccessToast(
         'Pricing Saved',
-        `Pricing breakdown for "${item.name}" saved successfully.`,
+        res?.message || 'Vehicle price updated successfully!',
       );
     } catch (err: any) {
       console.log('Error updating price:', err);
-      Alert.alert('Update Failed', err?.response?.data?.message || err?.message || 'Unable to update price.');
+      showErrorToast('Update Failed', extractApiErrorMessage(err, 'Unable to update price.'));
     } finally {
       setSavingRowId(null);
     }
@@ -447,7 +453,7 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = () => {
     const hasBatchVal = batchPrice.trim() !== '';
     const rawBatch = parseFloat(batchPrice.replace(/[^0-9.]/g, ''));
     if (hasBatchVal && (isNaN(rawBatch) || rawBatch < 0)) {
-      Alert.alert('Invalid Amount', 'Please enter a valid non-negative bulk amount.');
+      showErrorToast('Invalid Amount', 'Please enter a valid non-negative bulk amount.');
       return;
     }
 
@@ -466,13 +472,18 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = () => {
     }
 
     if (itemsToUpdate.length === 0) {
-      Alert.alert('No Selection', 'Please select at least one variant.');
+      showErrorToast('No Selection', 'Please select at least one variant.');
       return;
     }
 
     try {
       setIsBulkSaving(true);
       const res = await priceMasterApi.bulkUpdatePrices(itemsToUpdate);
+      const apiErr = getApiResponseError(res, 'Unable to apply bulk revision.');
+      if (apiErr) {
+        showErrorToast('Bulk Update Failed', apiErr);
+        return;
+      }
       const backendMap = new Map<number, any>();
       if (Array.isArray(res?.data)) {
         res.data.forEach((bItem: any) => backendMap.set(Number(bItem.id), bItem));
@@ -510,11 +521,11 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = () => {
       triggerHaptic('notificationSuccess');
       showSuccessToast(
         'Bulk Revision Saved',
-        `Updated pricing breakdown for ${itemsToUpdate.length} variants.`,
+        res?.message || 'Vehicle price updated successfully!',
       );
     } catch (err: any) {
       console.log('Error bulk updating:', err);
-      Alert.alert('Bulk Update Failed', err?.response?.data?.message || err?.message || 'Unable to apply bulk revision.');
+      showErrorToast('Bulk Update Failed', extractApiErrorMessage(err, 'Unable to apply bulk revision.'));
     } finally {
       setIsBulkSaving(false);
     }

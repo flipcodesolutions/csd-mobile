@@ -20,7 +20,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
-import { showSuccessToast } from '../../core/utils/toast';
+import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 import { FabSpeedDial } from '../../shared';
 import { leadSourceApi } from './masterService';
 import {
@@ -319,7 +320,9 @@ export const LeadSourceScreen: React.FC<LeadSourceScreenProps> = () => {
   ) => {
     try {
       if (editingItem) {
-        await leadSourceApi.update(editingItem.id, payload);
+        const res = await leadSourceApi.update(editingItem.id, payload);
+        const apiErr = getApiResponseError(res, 'Failed to update lead source.');
+        if (apiErr) throw new Error(apiErr);
         setSources(prev =>
           prev.map(s =>
             s.id === editingItem.id
@@ -335,12 +338,14 @@ export const LeadSourceScreen: React.FC<LeadSourceScreenProps> = () => {
         triggerHaptic('notificationSuccess');
         showSuccessToast(
           'Channel Updated',
-          `Lead source "${payload.title}" updated.`,
+          res?.message || `Lead source "${payload.title}" updated.`,
         );
       } else {
         const res = await leadSourceApi.create(
           payload as CreateLeadSourcePayload,
         );
+        const apiErr = getApiResponseError(res, 'Failed to create lead source.');
+        if (apiErr) throw new Error(apiErr);
         const newId =
           res?.data?.id ||
           (sources.length > 0 ? Math.max(...sources.map(s => s.id)) + 1 : 1);
@@ -354,7 +359,7 @@ export const LeadSourceScreen: React.FC<LeadSourceScreenProps> = () => {
         triggerHaptic('notificationSuccess');
         showSuccessToast(
           'Channel Saved',
-          `Lead source "${payload.title}" registered.`,
+          res?.message || `Lead source "${payload.title}" registered.`,
         );
       }
     } catch (err: any) {
@@ -371,26 +376,30 @@ export const LeadSourceScreen: React.FC<LeadSourceScreenProps> = () => {
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
+    const target = deleteTarget;
     try {
       setIsDeleting(true);
-      await leadSourceApi.delete(deleteTarget.id);
-      setSources(prev => prev.filter(s => s.id !== deleteTarget.id));
+      const res = await leadSourceApi.delete(target.id);
+      const apiErr = getApiResponseError(res, 'Failed to delete lead source.');
+      if (apiErr) {
+        triggerHaptic('notificationError');
+        showErrorToast('Delete Failed', apiErr);
+        return;
+      }
+      setSources(prev => prev.filter(s => s.id !== target.id));
       triggerHaptic('notificationSuccess');
       setDeleteModalVisible(false);
       setDeleteTarget(null);
       showSuccessToast(
         'Channel Deleted',
-        `Lead source "${deleteTarget.title}" removed from catalog.`,
+        res?.message || `Lead source "${target.title}" removed from catalog.`,
       );
     } catch (err: any) {
       console.log('Error deleting lead source:', err);
-      // Demo optimistic delete
-      setSources(prev => prev.filter(s => s.id !== deleteTarget.id));
-      setDeleteModalVisible(false);
-      setDeleteTarget(null);
-      showSuccessToast(
-        'Channel Deleted',
-        `Lead source "${deleteTarget.title}" removed from catalog.`,
+      triggerHaptic('notificationError');
+      showErrorToast(
+        'Delete Failed',
+        extractApiErrorMessage(err, 'Unable to delete lead source.'),
       );
     } finally {
       setIsDeleting(false);

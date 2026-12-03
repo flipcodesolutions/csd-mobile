@@ -24,6 +24,13 @@ import { Deal, UpdateDealPayload } from '../types';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
+import {
+  extractApiErrorMessage,
+  getApiResponseError,
+  hasAccessoriesValue,
+  normalizeAccessoriesDiscount,
+  parseAccessoriesNumeric,
+} from '../../../core/utils/followUpOptions';
 import { dealService } from '../dealService';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 
@@ -104,7 +111,7 @@ export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
       setRegistrationNo(deal.registration_number || deal.rto_no || '');
       setNotes(deal.notes || '');
       setCashDiscount(String(Number(deal.cash_discount || 0)));
-      setAccessoriesDiscount(String(Number(deal.accessories_discount || 0)));
+      setAccessoriesDiscount(normalizeAccessoriesDiscount(deal.accessories_discount));
       setOtherDiscount(String(Number(deal.other_discount || 0)));
     }
   }, [deal]);
@@ -115,7 +122,7 @@ export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
         ? 'pending'
         : String(deal?.raw_status || deal?.deal_status || '').toLowerCase() === 'discount_rejected'
         ? 'rejected'
-        : Number(deal?.discount_amount || 0) > 0
+        : Number(deal?.discount_amount || 0) > 0 || hasAccessoriesValue(deal?.accessories_discount)
         ? 'approved'
         : 'none')
   ).toLowerCase();
@@ -126,7 +133,8 @@ export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
     return Number.isFinite(n) && n > 0 ? n : 0;
   };
   const cashNum = toInt(cashDiscount);
-  const accNum = toInt(accessoriesDiscount);
+  const accVal = normalizeAccessoriesDiscount(accessoriesDiscount);
+  const accNum = parseAccessoriesNumeric(accVal);
   const otherNum = toInt(otherDiscount);
   const editedTotalDiscount = cashNum + accNum + otherNum;
   const dealTotalAmt = Number(deal?.total_amount || 0);
@@ -154,19 +162,24 @@ export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
 
       if (canEditDiscount) {
         payload.cash_discount = cashNum;
-        payload.accessories_discount = accNum;
+        payload.accessories_discount = accVal || 0;
         payload.other_discount = otherNum;
         payload.discount_amount = editedTotalDiscount;
       }
 
-      await dealService.update(deal.id, payload);
-      showSuccessToast('Deal Updated', `Deal ${deal.deal_number || deal.id} updated.`);
+      const res = await dealService.update(deal.id, payload);
+      const apiErr = getApiResponseError(res, 'Could not update deal stage.');
+      if (apiErr) {
+        showErrorToast('Update Failed', apiErr);
+        return;
+      }
+      showSuccessToast('Deal Updated', res?.message || `Deal ${deal.deal_number || deal.id} updated.`);
       onSuccess();
       onClose();
     } catch (err: any) {
       showErrorToast(
         'Update Failed',
-        err?.response?.data?.message || err?.message || 'Could not update deal stage.'
+        extractApiErrorMessage(err, 'Could not update deal stage.')
       );
     } finally {
       setSubmitting(false);
@@ -483,7 +496,7 @@ export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
                     </View>
                     <View style={styles.gridCol}>
                       <Text style={[styles.fieldLabel, { fontSize: 10.5, color: isDark ? '#CBD5E1' : '#475569' }]}>
-                        Accessories (₹)
+                        Accessories Disc. (₹ / Items)
                       </Text>
                       <TextInput
                         style={[
@@ -495,9 +508,8 @@ export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
                           },
                         ]}
                         value={accessoriesDiscount}
-                        onChangeText={(t) => setAccessoriesDiscount(t.replace(/\D/g, ''))}
-                        keyboardType="numeric"
-                        placeholder="0"
+                        onChangeText={setAccessoriesDiscount}
+                        placeholder="e.g. 5000 or Matting"
                       />
                     </View>
                   </View>

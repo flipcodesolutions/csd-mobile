@@ -1,7 +1,6 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -29,6 +28,9 @@ import {
   X,
 } from 'lucide-react-native';
 import { triggerHaptic } from '../../core/utils/haptics';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
+import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
+import { FieldValidationTip } from '../../shared';
 import { api } from '../../core/api/client';
 import { leadApi } from './leadService';
 import { brandApi, modelApi, variantApi, leadSourceApi, leadStatusApi, userApi } from '../masters/masterService';
@@ -128,6 +130,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
   // ----------------------------------------------------
   // UI & Loading States
   // ----------------------------------------------------
+  const scrollRef = useRef<any>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -250,6 +253,9 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
   // ----------------------------------------------------
   const handleSelectBrand = async (brand: BrandItem) => {
     setSelectedBrand(brand);
+    if (errors.brand) {
+      setErrors((prev) => ({ ...prev, brand: '' }));
+    }
     setSelectedModel(null);
     setSelectedVariant(null);
     setVariantPrice('');
@@ -293,6 +299,9 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
   // ----------------------------------------------------
   const handleSelectModel = async (model: ModelItem) => {
     setSelectedModel(model);
+    if (errors.model) {
+      setErrors((prev) => ({ ...prev, model: '' }));
+    }
     setSelectedVariant(null);
     setVariantPrice('');
 
@@ -349,24 +358,33 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
 
     // 1. Name validation
     if (!name.trim()) {
-      newErrors.name = 'Customer name is required';
+      newErrors.name = 'Please fill in this field.';
     }
 
     // 2. Phone validation: 10 digits starting with 6, 7, 8, or 9
     const cleanPhone = phone.replace(/\D/g, '');
     if (!cleanPhone) {
-      newErrors.phone = 'Mobile number is required';
+      newErrors.phone = 'Please fill in this field.';
     } else if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
-      newErrors.phone = 'Enter valid 10-digit number starting with 6, 7, 8, or 9';
+      newErrors.phone = 'Enter 10-digit number.';
     }
 
     // 3. Email validation if entered
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      newErrors.email = 'Please enter a valid email address';
+      newErrors.email = 'Enter valid email address.';
+    }
+
+    // 4. Vehicle brand, model & variant validation
+    if (!selectedBrand?.id) {
+      newErrors.brand = 'Please select a brand.';
+    } else if (!selectedModel?.id) {
+      newErrors.model = 'Please select a model.';
+    } else if (!selectedVariant?.id) {
+      newErrors.variant = 'Please select a variant.';
     }
 
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    return newErrors;
   };
 
   const buildLeadPayload = () => {
@@ -410,32 +428,32 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
   const executeCreateLead = async (payload: Record<string, any>) => {
     setIsSubmitting(true);
     try {
-      await leadApi.create(payload as any);
+      const res = await leadApi.create(payload as any);
+      const apiErr = getApiResponseError(res, 'Failed to create customer lead.');
+      if (apiErr) {
+        showErrorToast('Submission Failed', apiErr);
+        return;
+      }
       triggerHaptic('notificationSuccess');
       setDuplicateLeadInfo(null);
       setConfirmedDuplicatePhone('');
-      Alert.alert(
-        'Lead Created Successfully',
-        `Lead for "${name.trim()}" has been added to the pipeline.`,
-        [
-          {
-            text: 'OK',
-            onPress: () => {
-              if (onSuccess) {
-                onSuccess();
-              } else if (onBack) {
-                onBack();
-              } else if (navigation) {
-                navigation.goBack();
-              }
-            },
-          },
-        ]
+      showSuccessToast(
+        'Lead Created',
+        res?.message || 'Lead created successfully!'
       );
+      if (onSuccess) {
+        onSuccess();
+      } else if (onBack) {
+        onBack();
+      } else if (navigation) {
+        navigation.goBack();
+      }
     } catch (err: any) {
       console.log('Create lead API error:', err);
-      const msg = err?.response?.data?.message || err?.message || 'Failed to create lead. Please check details and try again.';
-      Alert.alert('Submission Failed', msg);
+      showErrorToast(
+        'Submission Failed',
+        extractApiErrorMessage(err, 'Failed to create customer lead.')
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -446,8 +464,14 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
   // ----------------------------------------------------
   const handleSubmit = async () => {
     triggerHaptic('impactMedium');
-    if (!validateForm()) {
-      Alert.alert('Validation Error', 'Please correct the highlighted fields before submitting.');
+    const validationErrors = validateForm();
+    if (Object.keys(validationErrors).length > 0) {
+      triggerHaptic('notificationWarning');
+      if (validationErrors.name || validationErrors.phone || validationErrors.email) {
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
+      } else {
+        scrollRef.current?.scrollTo({ y: 420, animated: true });
+      }
       return;
     }
 
@@ -510,6 +534,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -543,7 +568,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                 if (errors.name) setErrors((prev) => ({ ...prev, name: '' }));
               }}
             />
-            {!!errors.name && <Text style={styles.errorText}>{errors.name}</Text>}
+            <FieldValidationTip message={errors.name} />
           </View>
 
           {/* Phone Field */}
@@ -563,13 +588,13 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                 maxLength={10}
                 value={phone}
                 onChangeText={(val) => {
-                  const clean = val.replace(/\D/g, '');
+                  const clean = val.replace(/\D/g, '').slice(0, 10);
                   setPhone(clean);
                   if (errors.phone) setErrors((prev) => ({ ...prev, phone: '' }));
                 }}
               />
             </View>
-            {!!errors.phone && <Text style={styles.errorText}>{errors.phone}</Text>}
+            <FieldValidationTip message={errors.phone} />
           </View>
 
           {/* Email Field */}
@@ -587,7 +612,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                 if (errors.email) setErrors((prev) => ({ ...prev, email: '' }));
               }}
             />
-            {!!errors.email && <Text style={styles.errorText}>{errors.email}</Text>}
+            <FieldValidationTip message={errors.email} />
           </View>
 
           {/* Home Town / City & State (Two column row) */}
@@ -714,9 +739,11 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
 
           {/* 1. Brand Dropdown */}
           <View style={styles.formGroup}>
-            <Text style={styles.inputLabel}>Brand</Text>
+            <Text style={styles.inputLabel}>
+              Brand <Text style={styles.requiredStar}>*</Text>
+            </Text>
             <TouchableOpacity
-              style={styles.dropdownSelector}
+              style={[styles.dropdownSelector, errors.brand ? styles.inputErrorBorder : null]}
               onPress={() =>
                 openPicker(
                   'Select Brand',
@@ -731,13 +758,20 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
               </Text>
               <ChevronDown size={18} color={THEME.textSecondary} />
             </TouchableOpacity>
+            {!!errors.brand ? <FieldValidationTip message={errors.brand} /> : null}
           </View>
 
           {/* 2. Model Dropdown (Cascading) */}
           <View style={styles.formGroup}>
-            <Text style={styles.inputLabel}>Model</Text>
+            <Text style={styles.inputLabel}>
+              Model <Text style={styles.requiredStar}>*</Text>
+            </Text>
             <TouchableOpacity
-              style={[styles.dropdownSelector, !selectedBrand && styles.dropdownDisabled]}
+              style={[
+                styles.dropdownSelector,
+                !selectedBrand && styles.dropdownDisabled,
+                errors.model ? styles.inputErrorBorder : null,
+              ]}
               disabled={!selectedBrand || isLoadingModels}
               onPress={() => {
                 const availableModels =
@@ -774,13 +808,20 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
               )}
               <ChevronDown size={18} color={THEME.textSecondary} />
             </TouchableOpacity>
+            <FieldValidationTip message={errors.model} />
           </View>
 
           {/* 3. Variant Dropdown (Cascading) */}
           <View style={styles.formGroup}>
-            <Text style={styles.inputLabel}>Variant & Trim</Text>
+            <Text style={styles.inputLabel}>
+              Variant & Trim <Text style={styles.requiredStar}>*</Text>
+            </Text>
             <TouchableOpacity
-              style={[styles.dropdownSelector, !selectedModel && styles.dropdownDisabled]}
+              style={[
+                styles.dropdownSelector,
+                !selectedModel && styles.dropdownDisabled,
+                errors.variant ? styles.inputErrorBorder : null,
+              ]}
               disabled={!selectedModel || isLoadingVariants}
               onPress={() => {
                 const availableVariants =
@@ -807,6 +848,9 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                       name: item.label,
                       price: matched?.price,
                     });
+                    if (errors.variant) {
+                      setErrors((prev) => ({ ...prev, variant: '' }));
+                    }
                     setVariantPrice(vPrice ? String(vPrice) : '');
                   }
                 );
@@ -825,6 +869,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
               )}
               <ChevronDown size={18} color={THEME.textSecondary} />
             </TouchableOpacity>
+            <FieldValidationTip message={errors.variant} />
           </View>
 
           {/* Variant Price (Auto-filled & Locked) */}

@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -36,6 +35,8 @@ import {
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
+import { FieldValidationTip } from '../../shared';
 import { brandApi, modelApi, variantApi } from '../masters/masterService';
 import { leadApi } from '../leads/leadService';
 import { DatePickerModal } from '../leads/components/DatePickerModal';
@@ -119,6 +120,12 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
 
   // Status & Previews
   const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{
+    clientName?: string;
+    clientMobile?: string;
+    car?: string;
+  }>({});
+  const scrollRef = useRef<any>(null);
   const [savedQuotationId, setSavedQuotationId] = useState<number | undefined>();
   const [savedQuotationNo, setSavedQuotationNo] = useState<string | undefined>();
   const [showPreviewModal, setShowPreviewModal] = useState(false);
@@ -621,12 +628,20 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
   };
 
   const handleSaveQuotation = async () => {
+    const errors: { clientName?: string; clientMobile?: string; car?: string } = {};
     if (!clientName.trim()) {
-      showErrorToast('Client Name Required', 'Please enter customer name.');
-      return;
+      errors.clientName = 'Please fill in this field.';
+    }
+    const mobileDigits = clientMobile.replace(/\D/g, '');
+    if (mobileDigits.length > 0 && mobileDigits.length !== 10) {
+      errors.clientMobile = 'Please enter a valid 10-digit mobile number.';
     }
     if (!sheetCarTitle.trim() && !selectedBrand) {
-      showErrorToast('Car Details Required', 'Please select or enter car brand/title.');
+      errors.car = 'Please fill in this field.';
+    }
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      scrollRef.current?.scrollTo({ y: errors.clientName || errors.clientMobile ? 0 : 220, animated: true });
       return;
     }
 
@@ -762,6 +777,11 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
       };
 
       const res = await quotationService.create(payload);
+      const apiErr = getApiResponseError(res, 'Could not save quotation.');
+      if (apiErr) {
+        showErrorToast('Save Failed', apiErr);
+        return;
+      }
       const createdQuote = res?.data;
       if (createdQuote?.id) {
         setSavedQuotationId(createdQuote.id);
@@ -770,7 +790,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
 
       showSuccessToast(
         'Quotation Saved!',
-        `Saved successfully to CRM Pipeline. Grand Total: ${formatInr(effectiveTotal)}`
+        res?.message || `Saved successfully to CRM Pipeline. Grand Total: ${formatInr(effectiveTotal)}`
       );
 
       // Task: Redirect to Saved Pipeline (archive) view immediately on save
@@ -781,18 +801,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
       }
     } catch (err: any) {
       console.log('Error saving quotation:', err, err?.response?.data);
-      const backendErrors = err?.response?.data?.errors
-        ? Object.entries(err.response.data.errors)
-          .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(', ') : msgs}`)
-          .join('\n')
-        : null;
-      const errorMsg =
-        backendErrors ||
-        err?.response?.data?.message ||
-        err.message ||
-        'Could not save quotation.';
-      Alert.alert('Save Failed', errorMsg);
-      showErrorToast('Save Failed', errorMsg);
+      showErrorToast('Save Failed', extractApiErrorMessage(err, 'Could not save quotation.'));
     } finally {
       setSaving(false);
     }
@@ -896,6 +905,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
 
       {/* Main Builder Scroll Form */}
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.formScroll, { paddingBottom: insets.bottom + 120 }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -968,14 +978,18 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
                   {
                     backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
                     color: isDark ? '#FFFFFF' : '#0F172A',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                    borderColor: fieldErrors.clientName ? '#EA580C' : isDark ? '#334155' : '#CBD5E1',
                   },
                 ]}
                 value={clientName}
-                onChangeText={setClientName}
+                onChangeText={(t) => {
+                  setClientName(t);
+                  if (fieldErrors.clientName) setFieldErrors((p) => ({ ...p, clientName: undefined }));
+                }}
                 placeholder="Enter client name"
                 placeholderTextColor="#94A3B8"
               />
+              <FieldValidationTip message={fieldErrors.clientName} />
             </View>
 
             <View style={styles.inputCol}>
@@ -988,16 +1002,20 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
                   {
                     backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
                     color: isDark ? '#FFFFFF' : '#0F172A',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                    borderColor: fieldErrors.clientMobile ? '#EA580C' : isDark ? '#334155' : '#CBD5E1',
                   },
                 ]}
                 value={clientMobile}
-                onChangeText={(t) => setClientMobile(t.replace(/\D/g, '').slice(0, 10))}
+                onChangeText={(t) => {
+                  setClientMobile(t.replace(/\D/g, '').slice(0, 10));
+                  if (fieldErrors.clientMobile) setFieldErrors((p) => ({ ...p, clientMobile: undefined }));
+                }}
                 maxLength={10}
                 placeholder="98XXXXXXXX"
                 placeholderTextColor="#94A3B8"
                 keyboardType="number-pad"
               />
+              <FieldValidationTip message={fieldErrors.clientMobile} />
             </View>
           </View>
 
@@ -1193,14 +1211,18 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
                   {
                     backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
                     color: isDark ? '#FFFFFF' : '#0F172A',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                    borderColor: fieldErrors.car ? '#EA580C' : isDark ? '#334155' : '#CBD5E1',
                   },
                 ]}
                 value={sheetCarTitle}
-                onChangeText={setSheetCarTitle}
+                onChangeText={(t) => {
+                  setSheetCarTitle(t);
+                  if (fieldErrors.car) setFieldErrors((p) => ({ ...p, car: undefined }));
+                }}
                 placeholder="e.g. HYUNDAI VENUE"
                 placeholderTextColor="#94A3B8"
               />
+              <FieldValidationTip message={fieldErrors.car} />
             </View>
 
             <View style={styles.inputCol}>

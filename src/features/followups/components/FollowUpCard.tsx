@@ -76,7 +76,6 @@ export const FollowUpCard: React.FC<FollowUpCardProps> = memo(({
   const leadStatusLower = (item.lead?.status_name || '').toLowerCase().trim();
 
   const isQuotationReq =
-    canonicalOutcome === 'Quotation Requested' ||
     statusLower.includes('quotation req') ||
     statusLower.includes('quote req') ||
     statusLower.includes('quotation request') ||
@@ -281,16 +280,16 @@ export const FollowUpCard: React.FC<FollowUpCardProps> = memo(({
         {(() => {
           const canonical = normalizeOutcome(item.status) || item.status || 'Interested / Call Back';
           const isQuotationSent = canonical === 'Quotation Sent';
-          const isQuotationReq = canonical === 'Quotation Requested';
+          const isDelivered = canonical === 'Delivered';
           const isWon = canonical === 'Booking Done';
           const isLost = canonical === 'Lost to Competitor';
           const isInterested = canonical === 'Interested / Call Back';
-          const isNegotiation = canonical === 'Price Negotiation';
+          const isNegotiation = canonical === 'Negotiation / Price Discussion';
 
           const chipColor = isQuotationSent
             ? '#7C3AED'
-            : isQuotationReq
-            ? '#D97706'
+            : isDelivered
+            ? '#059669'
             : isWon
             ? '#16A34A'
             : isLost
@@ -425,7 +424,7 @@ export const FollowUpCard: React.FC<FollowUpCardProps> = memo(({
               <Clock size={10} color="#D97706" strokeWidth={2.2} />
               <Text style={styles.nextDueText}>
                 Next: {item.next_follow_up_date}{' '}
-                {item.next_follow_up_time || '10:00 AM'}
+                {item.next_follow_up_time || '10:00'}
               </Text>
             </View>
           ) : null}

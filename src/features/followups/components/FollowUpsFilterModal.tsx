@@ -234,7 +234,7 @@ export const FollowUpsFilterModal: React.FC<FollowUpsFilterModalProps> = ({
                     { color: colors.textSecondary },
                   ]}
                 >
-                  INTERACTION DATE RANGE
+                  FOLLOW UP DATE RANGE
                 </Text>
 
                 <View style={styles.dateInputsRow}>
@@ -517,7 +517,7 @@ export const FollowUpsFilterModal: React.FC<FollowUpsFilterModalProps> = ({
                     { color: colors.textSecondary },
                   ]}
                 >
-                  CALL OUTCOME STATUS
+                  STATUS
                 </Text>
                 <View style={styles.chipsWrap}>
                   {/* Option: All Outcomes */}
@@ -565,7 +565,7 @@ export const FollowUpsFilterModal: React.FC<FollowUpsFilterModalProps> = ({
                         },
                       ]}
                     >
-                      All Outcomes
+                      All Statuses
                     </Text>
                     <View
                       style={[

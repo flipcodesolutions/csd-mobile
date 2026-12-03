@@ -4,3 +4,4 @@ export * from './Modal';
 export * from './KpiCard';
 export * from './StartAlignedInput';
 export * from './FabSpeedDial';
+export * from './FieldValidationTip';

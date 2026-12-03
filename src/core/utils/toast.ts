@@ -37,7 +37,7 @@ export const showSuccessToast = (
     text1: title,
     text2: message,
     position: 'top',
-    visibilityTime: 3500,
+    visibilityTime: 4500,
     autoHide: true,
     topOffset: 50,
     onPress: onTap || (() => Toast.hide()),

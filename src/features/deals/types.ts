@@ -59,7 +59,7 @@ export interface Deal {
   total_amount: number;
   discount_amount?: number;
   cash_discount?: number;
-  accessories_discount?: number;
+  accessories_discount?: string | number;
   other_discount?: number;
   discount_approval_status?: 'pending' | 'approved' | 'rejected' | 'none' | string;
   raw_status?: string;
@@ -67,7 +67,7 @@ export interface Deal {
     id?: number;
     status?: string;
     cash_discount?: number;
-    accessories_discount?: number;
+    accessories_discount?: string | number;
     other_discount?: number;
     requested_discount?: number;
     proposed_price?: number;
@@ -121,7 +121,7 @@ export interface UpdateDealPayload {
   expected_delivery_date?: string;
   notes?: string;
   cash_discount?: number;
-  accessories_discount?: number;
+  accessories_discount?: string | number;
   other_discount?: number;
   discount_amount?: number;
   has_insurance?: boolean | string;

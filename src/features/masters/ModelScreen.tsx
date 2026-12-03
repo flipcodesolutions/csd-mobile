@@ -36,6 +36,7 @@ import { DeleteModelModal } from './components/DeleteModelModal';
 import { FabSpeedDial } from '../../shared/FabSpeedDial';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
+import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 
 interface ModelScreenProps {
   onOpenDrawer?: () => void;
@@ -353,7 +354,9 @@ export const ModelScreen: React.FC<ModelScreenProps> = () => {
       const bName = selectedBrand?.name || 'Generic OEM';
 
       if (editingItem) {
-        await modelApi.update(editingItem.id, payload);
+        const res = await modelApi.update(editingItem.id, payload);
+        const apiErr = getApiResponseError(res, 'Unable to update model.');
+        if (apiErr) throw new Error(apiErr);
         setModels(prev =>
           prev.map(m =>
             m.id === editingItem.id
@@ -371,11 +374,13 @@ export const ModelScreen: React.FC<ModelScreenProps> = () => {
         triggerHaptic('notificationSuccess');
         showSuccessToast(
           'Model Updated',
-          `Vehicle model "${payload.name}" updated successfully.`,
+          res?.message || `Vehicle model "${payload.name}" updated successfully.`,
         );
       } else {
         const createData = payload as CreateModelPayload;
         const res = await modelApi.create(createData);
+        const apiErr = getApiResponseError(res, 'Unable to save model.');
+        if (apiErr) throw new Error(apiErr);
         const newId =
           res?.data?.id ||
           (models.length > 0 ? Math.max(...models.map(m => m.id)) + 1 : 1);
@@ -391,7 +396,7 @@ export const ModelScreen: React.FC<ModelScreenProps> = () => {
         triggerHaptic('notificationSuccess');
         showSuccessToast(
           'Model Saved',
-          `Model "${payload.name}" added to catalog.`,
+          res?.message || `Model "${payload.name}" added to catalog.`,
         );
       }
     } catch (err: any) {
@@ -433,11 +438,7 @@ export const ModelScreen: React.FC<ModelScreenProps> = () => {
       fetchData(1, false, perPage);
     } catch (err: any) {
       console.log('Error deleting model:', err);
-      const msg =
-        err?.response?.data?.message ||
-        err?.response?.data?.error ||
-        err?.message ||
-        'Failed to delete model.';
+      const msg = extractApiErrorMessage(err, 'Failed to delete model.');
       setDeleteError(msg);
       triggerHaptic('notificationError');
       showErrorToast('Delete Failed', msg);

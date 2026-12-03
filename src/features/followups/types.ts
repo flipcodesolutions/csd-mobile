@@ -3,10 +3,17 @@ import { CustomerLead } from '../leads/types';
 export type FollowUpTab = 'all' | 'overdue' | 'today' | 'upcoming';
 
 export type InteractionType =
+  | 'Telephonic'
+  | 'Walk-in'
+  | 'Reference'
+  | 'Digital Marketing'
+  | 'Event Inquiry'
+  | 'Website / Application'
   | 'Phone Call'
   | 'Showroom Visit'
   | 'WhatsApp'
-  | 'Email';
+  | 'Email'
+  | string;
 
 export type OutcomeStatus =
   | 'Interested / Call Back'
@@ -15,6 +22,7 @@ export type OutcomeStatus =
   | 'Negotiation / Price Discussion'
   | 'Not Reachable / Busy'
   | 'Booking Done'
+  | 'Delivered'
   | 'Deal Won'
   | 'Deal Won / Booking'
   | 'Lost to Competitor'
@@ -22,7 +30,7 @@ export type OutcomeStatus =
 
 export const CANONICAL_CALL_OUTCOMES = [
   'Interested / Call Back',
-  'Quotation Requested',
+  'Delivered',
   'Quotation Sent',
   'Negotiation / Price Discussion',
   'Not Reachable / Busy',
@@ -34,8 +42,8 @@ export type CanonicalOutcome = (typeof CANONICAL_CALL_OUTCOMES)[number];
 
 export const OUTCOME_SUBTITLES: Record<CanonicalOutcome, string> = {
   'Interested / Call Back': 'Positive prospect calls',
-  'Quotation Requested': 'Awaiting quotation',
-  'Quotation Sent': 'Delivered to client',
+  Delivered: 'Vehicles delivered',
+  'Quotation Sent': 'Sent to client',
   'Negotiation / Price Discussion': 'Price & deal discussion',
   'Not Reachable / Busy': 'Callback retries needed',
   'Booking Done': 'Won conversions',
@@ -45,6 +53,9 @@ export const OUTCOME_SUBTITLES: Record<CanonicalOutcome, string> = {
 export const normalizeOutcome = (raw?: string | null): CanonicalOutcome | null => {
   if (!raw || typeof raw !== 'string') return null;
   const s = raw.toLowerCase().trim();
+  if (s === 'delivered' || s.includes('deliver')) {
+    return 'Delivered';
+  }
   if (
     s.includes('quotation sent') ||
     s.includes('quotation send') ||
@@ -59,7 +70,7 @@ export const normalizeOutcome = (raw?: string | null): CanonicalOutcome | null =
     s.includes('quotation request') ||
     s.includes('quotation requested')
   ) {
-    return 'Quotation Requested';
+    return 'Quotation Sent';
   }
   if (s.includes('interested') || s.includes('call back') || s.includes('callback')) {
     return 'Interested / Call Back';
