@@ -46,7 +46,7 @@ import { ConvertToDealModal } from './components/ConvertToDealModal';
 import { EditProspectModal } from './components/EditProspectModal';
 
 interface Props {
-  onSelectLead: (leadId: number) => void;
+  onSelectLead?: (leadId: number) => void;
   userRole?: string;
 }
 
@@ -63,7 +63,7 @@ const STATUS_FILTERS = [
 ];
 
 export const SalesExecutiveLeadsScreen: React.FC<Props> = ({
-  onSelectLead,
+  onSelectLead: _onSelectLead,
   userRole,
 }) => {
   const insets = useSafeAreaInsets();
@@ -312,7 +312,7 @@ export const SalesExecutiveLeadsScreen: React.FC<Props> = ({
       <TouchableOpacity
         style={styles.card}
         activeOpacity={0.7}
-        onPress={() => onSelectLead(item.id)}
+        onPress={() => handleOpenLeadProfile(item)}
       >
         {/* Card Header: Customer Name & Priority Badge */}
         <View style={styles.cardHeader}>
@@ -384,9 +384,9 @@ export const SalesExecutiveLeadsScreen: React.FC<Props> = ({
 
           <TouchableOpacity
             style={styles.viewButton}
-            onPress={() => onSelectLead(item.id)}
+            onPress={() => handleOpenLeadProfile(item)}
           >
-            <Text style={styles.viewButtonText}>View & Follow-Up →</Text>
+            <Text style={styles.viewButtonText}>View</Text>
           </TouchableOpacity>
         </View>
       </TouchableOpacity>

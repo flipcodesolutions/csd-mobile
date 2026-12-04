@@ -11,7 +11,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Camera, Download, Globe, Mail, X } from 'lucide-react-native';
+import { Download, Globe, Mail, X } from 'lucide-react-native';
+import Svg, { Circle, Rect } from 'react-native-svg';
 import { QuotationFormData } from '../types';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { showSuccessToast, showErrorToast } from '../../../core/utils/toast';
@@ -385,7 +386,26 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
                     onPress={() => Linking.openURL('https://instagram.com/defenceautolink').catch(() => { })}
                     activeOpacity={0.7}
                   >
-                    <Camera size={13} color="#DC2626" />
+                    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
+                      <Rect
+                        x={2}
+                        y={2}
+                        width={20}
+                        height={20}
+                        rx={5}
+                        ry={5}
+                        stroke="#E1306C"
+                        strokeWidth={2.2}
+                      />
+                      <Circle
+                        cx={12}
+                        cy={12}
+                        r={4.5}
+                        stroke="#E1306C"
+                        strokeWidth={2.2}
+                      />
+                      <Circle cx={17.5} cy={6.5} r={1.25} fill="#E1306C" />
+                    </Svg>
                     <Text style={styles.socialLinkText}>defenceautolink</Text>
                   </TouchableOpacity>
                 </View>
