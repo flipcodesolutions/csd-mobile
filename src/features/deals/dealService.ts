@@ -47,19 +47,19 @@ export const normalizeDeal = (d: any): Deal => {
 
   const netAmount =
     d.net_amount !== undefined &&
-    d.net_amount !== null &&
-    approvalStatus !== 'rejected'
+      d.net_amount !== null &&
+      approvalStatus !== 'rejected'
       ? Number(d.net_amount)
       : Math.max(
-          0,
-          totalAmount - (approvalStatus === 'rejected' ? 0 : discountAmount)
-        );
+        0,
+        totalAmount - (approvalStatus === 'rejected' ? 0 : discountAmount)
+      );
 
   const totalPaid = Number(d.total_paid ?? d.paid_amount ?? 0);
   const balanceDue =
     d.balance_due !== undefined &&
-    d.balance_due !== null &&
-    approvalStatus !== 'rejected'
+      d.balance_due !== null &&
+      approvalStatus !== 'rejected'
       ? Number(d.balance_due)
       : Math.max(0, netAmount - totalPaid);
 
@@ -311,7 +311,7 @@ export const dealApi = {
       if (pid) {
         try {
           await api.post(`/payments/${pid}/verify`, { action: 'clear' });
-        } catch (_) {}
+        } catch (_) { }
       }
       return response.data;
     } catch (err: any) {

@@ -466,16 +466,16 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
     return Math.max(
       0,
       parseNum(breakdown.csdPrice) +
-        parseNum(breakdown.gjRto) +
-        parseNum(breakdown.bhRto) +
-        parseNum(breakdown.crtm) +
-        parseNum(breakdown.insurance) +
-        parseNum(breakdown.accessories) +
-        parseNum(breakdown.amc) +
-        parseNum(breakdown.msReward) +
-        parseNum(breakdown.serviceCharge) +
-        parseNum(breakdown.modelDifference) +
-        parseNum(breakdown.transportation),
+      parseNum(breakdown.gjRto) +
+      parseNum(breakdown.bhRto) +
+      parseNum(breakdown.crtm) +
+      parseNum(breakdown.insurance) +
+      parseNum(breakdown.accessories) +
+      parseNum(breakdown.amc) +
+      parseNum(breakdown.msReward) +
+      parseNum(breakdown.serviceCharge) +
+      parseNum(breakdown.modelDifference) +
+      parseNum(breakdown.transportation),
     );
   }, [breakdown]);
 

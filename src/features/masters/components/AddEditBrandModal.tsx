@@ -61,7 +61,7 @@ export const AddEditBrandModal: React.FC<AddEditBrandModalProps> = ({
   const insets = useSafeAreaInsets();
 
   const [name, setName] = useState('');
-  const [vehicleTypes, setVehicleTypes] = useState<string[]>(['4 Wheeler']);
+  const [vehicleTypes, setVehicleTypes] = useState<string[]>([]);
   const [status, setStatus] = useState<'Active' | 'Inactive'>('Active');
   const [logoUrl, setLogoUrl] = useState<string>('');
   const [selectedFile, setSelectedFile] = useState<SelectedFile | null>(null);
@@ -103,7 +103,7 @@ export const AddEditBrandModal: React.FC<AddEditBrandModalProps> = ({
         setSelectedFile(null);
       } else {
         setName('');
-        setVehicleTypes(['4 Wheeler']);
+        setVehicleTypes([]);
         setStatus('Active');
         setLogoUrl('');
         setSelectedFile(null);
@@ -354,6 +354,8 @@ export const AddEditBrandModal: React.FC<AddEditBrandModalProps> = ({
                         : '#F8FAFC',
                       borderColor: vehicleTypes.includes('4 Wheeler')
                         ? '#3B82F6'
+                        : fieldErrors.vehicleTypes
+                        ? '#EA580C'
                         : isDark
                         ? '#1E293B'
                         : '#CBD5E1',
@@ -426,6 +428,8 @@ export const AddEditBrandModal: React.FC<AddEditBrandModalProps> = ({
                         : '#F8FAFC',
                       borderColor: vehicleTypes.includes('2 Wheeler')
                         ? '#EE6800'
+                        : fieldErrors.vehicleTypes
+                        ? '#EA580C'
                         : isDark
                         ? '#1E293B'
                         : '#CBD5E1',

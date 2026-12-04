@@ -104,8 +104,8 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
 
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
-  const [interactionType, setInteractionType] = useState<string>('Telephonic');
-  const [outcome, setOutcome] = useState<string>('Interested / Call Back');
+  const [interactionType, setInteractionType] = useState<string>('');
+  const [outcome, setOutcome] = useState<string>('');
 
   // Dates & Times
   const [interactionDate, setInteractionDate] = useState('');
@@ -139,8 +139,8 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
       setNextActionDate(threeDaysLater);
       setNextActionTime('10:00');
 
-      setInteractionType(FOLLOW_UP_INQUIRY_SOURCES[0].value);
-      setOutcome('Interested / Call Back');
+      setInteractionType('');
+      setOutcome('');
       setNotes('');
       setFieldErrors({});
       setSubmitError(null);
@@ -151,6 +151,8 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
     if (!lead) return;
     setSubmitError(null);
     const nextErrors: Record<string, string> = {};
+    if (!interactionType) nextErrors.interactionType = 'Please select inquiry source.';
+    if (!outcome) nextErrors.outcome = 'Please select status.';
     if (!interactionDate) nextErrors.interactionDate = 'Please select date.';
     if (!interactionTime) nextErrors.interactionTime = 'Please select time.';
     if (!notes.trim()) nextErrors.notes = 'Please fill in this field.';
@@ -353,12 +355,19 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
                             : '#F1F5F9',
                           borderColor: isSel
                             ? colors.primaryDark
+                            : fieldErrors.interactionType
+                            ? '#EA580C'
                             : isDark
                             ? '#1E293B'
                             : '#CBD5E1',
                         },
                       ]}
-                      onPress={() => setInteractionType(t.label)}
+                      onPress={() => {
+                        setInteractionType(t.label);
+                        if (fieldErrors.interactionType) {
+                          setFieldErrors((prev) => ({ ...prev, interactionType: '' }));
+                        }
+                      }}
                     >
                       <Text
                         style={[
@@ -378,6 +387,7 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
                   );
                 })}
               </View>
+              <FieldValidationTip message={fieldErrors.interactionType} />
             </View>
 
             {/* Status */}
@@ -401,12 +411,19 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
                             : '#F1F5F9',
                           borderColor: isSel
                             ? colors.primaryDark
+                            : fieldErrors.outcome
+                            ? '#EA580C'
                             : isDark
                             ? '#1E293B'
                             : '#CBD5E1',
                         },
                       ]}
-                      onPress={() => setOutcome(oc)}
+                      onPress={() => {
+                        setOutcome(oc);
+                        if (fieldErrors.outcome) {
+                          setFieldErrors((prev) => ({ ...prev, outcome: '' }));
+                        }
+                      }}
                     >
                       <Text
                         style={[
@@ -426,6 +443,7 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
                   );
                 })}
               </View>
+              <FieldValidationTip message={fieldErrors.outcome} />
             </View>
 
             {/* Follow Up Date & Time */}

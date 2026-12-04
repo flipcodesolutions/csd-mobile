@@ -1,7 +1,6 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Keyboard,
   KeyboardAvoidingView,
@@ -43,7 +42,7 @@ import {
   parseAccessoriesNumeric,
 } from '../../../core/utils/followUpOptions';
 import { showErrorToast } from '../../../core/utils/toast';
-import { StartAlignedInput } from '../../../shared';
+import { FieldValidationTip, StartAlignedInput } from '../../../shared';
 import { CustomerLead, INSURANCE_TYPE_OPTIONS, REMINDER_DAYS_OPTIONS } from '../types';
 import { ConvertLeadDealPayload } from '../../deals/dealService';
 import { quotationApi } from '../../quotations/quotationService';
@@ -123,6 +122,27 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
 
   // Keyboard avoidance tracking
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const sectionYRef = useRef<{ pricing?: number; vehicle?: number; payment?: number }>({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const clearFieldError = (...keys: string[]) => {
+    setFieldErrors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const key of keys) {
+        if (next[key]) {
+          next[key] = '';
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  };
+
+  const getInputBorderColor = (hasError?: string) =>
+    hasError ? '#EA580C' : isDark ? '#1E293B' : '#CBD5E1';
 
   useEffect(() => {
     const showSub = Keyboard.addListener(
@@ -152,15 +172,15 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
   const [hasInsurance, setHasInsurance] = useState<'No' | 'Yes'>('No');
 
   // Section 2: Vehicle Specification & Delivery
-  const [vehicleColor, setVehicleColor] = useState('Standard');
+  const [vehicleColor, setVehicleColor] = useState('');
   const [vinChassis, setVinChassis] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
   const [showDeliveryDatePicker, setShowDeliveryDatePicker] = useState(false);
 
   // Section 3: Initial Payment (Booking Amount)
   const [advanceAmount, setAdvanceAmount] = useState('');
-  const [paymentType, setPaymentType] = useState<string>('Booking Amount');
-  const [paymentMode, setPaymentMode] = useState<string>('UPI / QR Code');
+  const [paymentType, setPaymentType] = useState<string>('');
+  const [paymentMode, setPaymentMode] = useState<string>('');
   const [transactionRef, setTransactionRef] = useState('');
   const [bankName, setBankName] = useState('');
   const [receivedBy, setReceivedBy] = useState('');
@@ -206,10 +226,10 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
     const days = insReminderDays.includes('15')
       ? 15
       : insReminderDays.includes('30')
-      ? 30
-      : insReminderDays.includes('45')
-      ? 45
-      : 60;
+        ? 30
+        : insReminderDays.includes('45')
+          ? 45
+          : 60;
 
     const reminder = new Date(expiry.getTime() - days * 86400000);
     return reminder.toISOString().split('T')[0];
@@ -229,12 +249,12 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
       setOtherDiscount('0');
 
       setSelectedQuotationId(null);
-      setVehicleColor('Standard');
+      setVehicleColor('');
       setVinChassis('');
       setHasInsurance('No');
       setAdvanceAmount('');
-      setPaymentType('Booking Amount');
-      setPaymentMode('UPI / QR Code');
+      setPaymentType('');
+      setPaymentMode('');
       setTransactionRef('');
       setBankName('');
       getLoggedInUserReceivedBy()
@@ -255,6 +275,8 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
       setInsPolicyNumber('');
       setInsVehicleNumber('');
       setInsNotes('');
+      setFieldErrors({});
+      setSubmitError(null);
 
       // Fetch quotations (do not auto-select, keep blank until user taps quotation)
       setIsLoadingQuotations(true);
@@ -284,57 +306,85 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
       q.total_amount ||
       q.total ||
       q.subtotal;
-    if (grand) setTotalAmount(String(grand));
+    if (grand) {
+      setTotalAmount(String(grand));
+      clearFieldError('totalAmount', 'discount', 'advanceAmount');
+    }
   };
 
   const handleClearQuotation = () => {
     triggerHaptic('selection');
     setSelectedQuotationId(null);
     setTotalAmount('');
+    clearFieldError('totalAmount', 'discount', 'advanceAmount');
   };
 
   const validateBeforeConversion = (): boolean => {
     if (!lead) return false;
-    if (!totalAmount.trim() || totalNum <= 0) {
-      Alert.alert('Required Field', 'Please enter a valid Total Deal Amount.');
-      return false;
+    setSubmitError(null);
+    const nextErrors: Record<string, string> = {};
+
+    if (!totalAmount.trim()) {
+      nextErrors.totalAmount = 'Please fill in this field.';
+    } else if (totalNum <= 0) {
+      nextErrors.totalAmount = 'Enter a valid Total Deal Amount.';
     }
-    if (discountNum > totalNum) {
-      Alert.alert(
-        'Invalid Discount',
-        'Total discount cannot exceed the Total Deal Amount.'
-      );
-      return false;
+
+    if (totalNum > 0 && discountNum > totalNum) {
+      nextErrors.discount = 'Total discount cannot exceed Total Deal Amount.';
     }
+
     if (!vehicleColor.trim()) {
-      Alert.alert('Required Field', 'Please enter vehicle color.');
-      return false;
+      nextErrors.vehicleColor = 'Please fill in this field.';
     }
+
     if (!deliveryDate.trim()) {
-      Alert.alert('Required Field', 'Please select expected delivery date.');
+      nextErrors.deliveryDate = 'Please select expected delivery date.';
+    }
+
+    if (!advanceAmount.trim()) {
+      nextErrors.advanceAmount = 'Please fill in this field.';
+    } else if (advanceNum <= 0) {
+      nextErrors.advanceAmount = 'Enter a valid advance payment amount.';
+    } else if (totalNum > 0 && discountNum <= totalNum && advanceNum > netPayable) {
+      nextErrors.advanceAmount = 'Advance amount cannot exceed net payable amount.';
+    }
+
+    if (!paymentType.trim()) {
+      nextErrors.paymentType = 'Please select payment type.';
+    }
+
+    if (!paymentMode.trim()) {
+      nextErrors.paymentMode = 'Please select payment mode.';
+    }
+
+    if (paymentMode && mapPaymentMode(paymentMode) === 'cash' && !receivedBy.trim()) {
+      nextErrors.receivedBy = 'Please fill in this field.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      triggerHaptic('notificationWarning');
+      if (nextErrors.totalAmount || nextErrors.discount) {
+        scrollRef.current?.scrollTo({
+          y: Math.max(0, (sectionYRef.current.pricing ?? 0) - 8),
+          animated: true,
+        });
+      } else if (nextErrors.vehicleColor || nextErrors.deliveryDate) {
+        scrollRef.current?.scrollTo({
+          y: Math.max(0, (sectionYRef.current.vehicle ?? 280) - 8),
+          animated: true,
+        });
+      } else {
+        scrollRef.current?.scrollTo({
+          y: Math.max(0, (sectionYRef.current.payment ?? 520) - 8),
+          animated: true,
+        });
+      }
       return false;
     }
-    if (!advanceAmount.trim() || advanceNum <= 0) {
-      Alert.alert(
-        'Advance Payment Pending',
-        'Advance payment is pending. Please enter the advance payment amount before confirming.'
-      );
-      return false;
-    }
-    if (advanceNum > netPayable) {
-      Alert.alert(
-        'Invalid Advance Amount',
-        'Advance payment amount cannot exceed the net payable amount.'
-      );
-      return false;
-    }
-    if (mapPaymentMode(paymentMode) === 'cash' && !receivedBy.trim()) {
-      Alert.alert(
-        'Required Field',
-        'Please enter who received the cash booking payment.'
-      );
-      return false;
-    }
+
+    setFieldErrors({});
     return true;
   };
 
@@ -369,7 +419,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
           amount: advanceNum,
           payment_type:
             paymentType.toLowerCase().includes('booking') ||
-            paymentType.toLowerCase().includes('token')
+              paymentType.toLowerCase().includes('token')
               ? 'token_advance'
               : paymentType.toLowerCase().replace(/\s+/g, '_'),
           payment_mode: normalizedMode,
@@ -394,8 +444,8 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
       onClose();
     } catch (err: any) {
       const apiMsg = extractApiErrorMessage(err, 'Failed to convert lead to booking.');
+      setSubmitError(apiMsg);
       showErrorToast('Conversion Failed', apiMsg);
-      Alert.alert('Conversion Failed', apiMsg);
     } finally {
       setIsSubmitting(false);
     }
@@ -504,6 +554,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
 
           {/* Scrollable Form */}
           <ScrollView
+            ref={scrollRef}
             style={styles.formScroll}
             contentContainerStyle={[
               styles.formContent,
@@ -578,8 +629,8 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                                 ? 'rgba(59, 130, 246, 0.15)'
                                 : '#EFF6FF'
                               : isDark
-                              ? '#101726'
-                              : '#FFFFFF',
+                                ? '#101726'
+                                : '#FFFFFF',
                             borderColor: isSel ? '#3B82F6' : isDark ? '#1E293B' : '#CBD5E1',
                           },
                         ]}
@@ -606,6 +657,9 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
 
             {/* 1. Deal Pricing & Discount */}
             <View
+              onLayout={(e) => {
+                sectionYRef.current.pricing = e.nativeEvent.layout.y;
+              }}
               style={[
                 styles.formSectionCard,
                 {
@@ -636,16 +690,20 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                     styles.input,
                     {
                       backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                      borderColor: getInputBorderColor(fieldErrors.totalAmount),
                       color: colors.textPrimary,
                     },
                   ]}
                   value={totalAmount}
-                  onChangeText={setTotalAmount}
+                  onChangeText={(val) => {
+                    setTotalAmount(val);
+                    clearFieldError('totalAmount', 'discount', 'advanceAmount');
+                  }}
                   placeholder="e.g. 1450000"
                   placeholderTextColor={colors.textMuted}
                   keyboardType="numeric"
                 />
+                <FieldValidationTip message={fieldErrors.totalAmount} />
                 <Text style={[styles.inWordsText, { color: colors.textSecondary }]}>
                   🗣️ {numberToWordsIndian(totalAmount)}
                 </Text>
@@ -672,12 +730,15 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                         styles.input,
                         {
                           backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                          borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                          borderColor: getInputBorderColor(fieldErrors.discount),
                           color: colors.textPrimary,
                         },
                       ]}
                       value={cashDiscount}
-                      onChangeText={(t) => setCashDiscount(t.replace(/\D/g, ''))}
+                      onChangeText={(t) => {
+                        setCashDiscount(t.replace(/\D/g, ''));
+                        clearFieldError('discount', 'advanceAmount');
+                      }}
                       placeholder="0"
                       placeholderTextColor={colors.textMuted}
                       keyboardType="numeric"
@@ -693,12 +754,15 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                         styles.input,
                         {
                           backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                          borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                          borderColor: getInputBorderColor(fieldErrors.discount),
                           color: colors.textPrimary,
                         },
                       ]}
                       value={accessoriesDiscount}
-                      onChangeText={setAccessoriesDiscount}
+                      onChangeText={(val) => {
+                        setAccessoriesDiscount(val);
+                        clearFieldError('discount', 'advanceAmount');
+                      }}
                       placeholder="0 or items"
                       placeholderTextColor={colors.textMuted}
                     />
@@ -713,18 +777,22 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                         styles.input,
                         {
                           backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                          borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                          borderColor: getInputBorderColor(fieldErrors.discount),
                           color: colors.textPrimary,
                         },
                       ]}
                       value={otherDiscount}
-                      onChangeText={(t) => setOtherDiscount(t.replace(/\D/g, ''))}
+                      onChangeText={(t) => {
+                        setOtherDiscount(t.replace(/\D/g, ''));
+                        clearFieldError('discount', 'advanceAmount');
+                      }}
                       placeholder="0"
                       placeholderTextColor={colors.textMuted}
                       keyboardType="numeric"
                     />
                   </View>
                 </View>
+                <FieldValidationTip message={fieldErrors.discount} />
 
                 {(discountNum > 0 || hasAccDiscount) && (
                   <View
@@ -772,13 +840,13 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                             backgroundColor: isSel
                               ? colors.primary
                               : isDark
-                              ? '#131B2E'
-                              : '#F1F5F9',
+                                ? '#131B2E'
+                                : '#F1F5F9',
                             borderColor: isSel
                               ? colors.primaryDark
                               : isDark
-                              ? '#1E293B'
-                              : '#CBD5E1',
+                                ? '#1E293B'
+                                : '#CBD5E1',
                           },
                         ]}
                         onPress={() => setHasInsurance(opt)}
@@ -802,6 +870,9 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
 
             {/* 2. Vehicle Specification & Delivery */}
             <View
+              onLayout={(e) => {
+                sectionYRef.current.vehicle = e.nativeEvent.layout.y;
+              }}
               style={[
                 styles.formSectionCard,
                 {
@@ -828,15 +899,19 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                     styles.input,
                     {
                       backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                      borderColor: getInputBorderColor(fieldErrors.vehicleColor),
                       color: colors.textPrimary,
                     },
                   ]}
                   value={vehicleColor}
-                  onChangeText={setVehicleColor}
+                  onChangeText={(val) => {
+                    setVehicleColor(val);
+                    clearFieldError('vehicleColor');
+                  }}
                   placeholder="Standard / Polar White / Phantom Black"
                   placeholderTextColor={colors.textMuted}
                 />
+                <FieldValidationTip message={fieldErrors.vehicleColor} />
               </View>
 
               {/* Expected Delivery Date */}
@@ -849,7 +924,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                     styles.input,
                     {
                       backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                      borderColor: getInputBorderColor(fieldErrors.deliveryDate),
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -873,11 +948,15 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                   </Text>
                   <Calendar size={16} color={colors.primary} />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.deliveryDate} />
               </View>
             </View>
 
             {/* 3. Initial Payment (Token Advance) */}
             <View
+              onLayout={(e) => {
+                sectionYRef.current.payment = e.nativeEvent.layout.y;
+              }}
               style={[
                 styles.formSectionCard,
                 {
@@ -909,16 +988,20 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                     styles.input,
                     {
                       backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                      borderColor: getInputBorderColor(fieldErrors.advanceAmount),
                       color: colors.textPrimary,
                     },
                   ]}
                   value={advanceAmount}
-                  onChangeText={setAdvanceAmount}
+                  onChangeText={(val) => {
+                    setAdvanceAmount(val);
+                    clearFieldError('advanceAmount');
+                  }}
                   placeholder="e.g. 51000"
                   placeholderTextColor={colors.textMuted}
                   keyboardType="numeric"
                 />
+                <FieldValidationTip message={fieldErrors.advanceAmount} />
                 <Text style={[styles.inWordsText, { color: colors.textSecondary }]}>
                   🗣️ {numberToWordsIndian(advanceAmount)}
                 </Text>
@@ -927,7 +1010,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
               {/* Payment Type */}
               <View style={styles.fieldGroup}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  PAYMENT TYPE
+                  PAYMENT TYPE <Text style={styles.reqStar}>*</Text>
                 </Text>
                 <View style={styles.radioGroupRow}>
                   {PAYMENT_TYPES.map((pt) => {
@@ -941,16 +1024,21 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                             backgroundColor: isSel
                               ? colors.primary
                               : isDark
-                              ? '#131B2E'
-                              : '#F1F5F9',
+                                ? '#131B2E'
+                                : '#F1F5F9',
                             borderColor: isSel
                               ? colors.primaryDark
-                              : isDark
-                              ? '#1E293B'
-                              : '#CBD5E1',
+                              : fieldErrors.paymentType
+                                ? '#EA580C'
+                                : isDark
+                                  ? '#1E293B'
+                                  : '#CBD5E1',
                           },
                         ]}
-                        onPress={() => setPaymentType(pt)}
+                        onPress={() => {
+                          setPaymentType(pt);
+                          clearFieldError('paymentType');
+                        }}
                       >
                         <Text
                           style={[
@@ -967,12 +1055,13 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                     );
                   })}
                 </View>
+                <FieldValidationTip message={fieldErrors.paymentType} />
               </View>
 
               {/* Payment Mode */}
               <View style={styles.fieldGroup}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  PAYMENT MODE
+                  PAYMENT MODE <Text style={styles.reqStar}>*</Text>
                 </Text>
                 <View style={styles.radioGroupRow}>
                   {PAYMENT_MODES.map((pm) => {
@@ -986,16 +1075,24 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                             backgroundColor: isSel
                               ? colors.primary
                               : isDark
-                              ? '#131B2E'
-                              : '#F1F5F9',
+                                ? '#131B2E'
+                                : '#F1F5F9',
                             borderColor: isSel
                               ? colors.primaryDark
-                              : isDark
-                              ? '#1E293B'
-                              : '#CBD5E1',
+                              : fieldErrors.paymentMode
+                                ? '#EA580C'
+                                : isDark
+                                  ? '#1E293B'
+                                  : '#CBD5E1',
                           },
                         ]}
-                        onPress={() => setPaymentMode(pm)}
+                        onPress={() => {
+                          setPaymentMode(pm);
+                          clearFieldError('paymentMode');
+                          if (mapPaymentMode(pm) !== 'cash') {
+                            clearFieldError('receivedBy');
+                          }
+                        }}
                       >
                         <Text
                           style={[
@@ -1012,10 +1109,11 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                     );
                   })}
                 </View>
+                <FieldValidationTip message={fieldErrors.paymentMode} />
               </View>
 
               {/* Conditional Non-Cash Handling */}
-              {paymentMode !== 'Cash' && (
+              {!!paymentMode && paymentMode !== 'Cash' && (
                 <>
                   <View style={styles.fieldGroup}>
                     <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
@@ -1070,15 +1168,19 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                       styles.input,
                       {
                         backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                        borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                        borderColor: getInputBorderColor(fieldErrors.receivedBy),
                         color: colors.textPrimary,
                       },
                     ]}
                     value={receivedBy}
-                    onChangeText={setReceivedBy}
+                    onChangeText={(val) => {
+                      setReceivedBy(val);
+                      clearFieldError('receivedBy');
+                    }}
                     placeholder="Executive Name (Role)"
                     placeholderTextColor={colors.textMuted}
                   />
+                  <FieldValidationTip message={fieldErrors.receivedBy} />
                 </View>
               )}
 
@@ -1134,6 +1236,29 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                 </Text>
               </View>
             </View>
+
+            {!!submitError && (
+              <View
+                style={{
+                  marginTop: 12,
+                  padding: 10,
+                  borderRadius: 8,
+                  backgroundColor: isDark ? '#450A0A' : '#FEF2F2',
+                  borderWidth: 1,
+                  borderColor: isDark ? '#7F1D1D' : '#FECACA',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '600',
+                    color: isDark ? '#FCA5A5' : '#991B1B',
+                  }}
+                >
+                  {submitError}
+                </Text>
+              </View>
+            )}
           </ScrollView>
 
           {/* Modal Footer */}
@@ -1345,13 +1470,13 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                             backgroundColor: isSel
                               ? colors.primary
                               : isDark
-                              ? '#101726'
-                              : '#F8FAFC',
+                                ? '#101726'
+                                : '#F8FAFC',
                             borderColor: isSel
                               ? colors.primaryDark
                               : isDark
-                              ? '#1E293B'
-                              : '#CBD5E1',
+                                ? '#1E293B'
+                                : '#CBD5E1',
                           },
                         ]}
                         onPress={() => setInsType(t)}
@@ -1509,13 +1634,13 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                             backgroundColor: isSel
                               ? colors.primary
                               : isDark
-                              ? '#101726'
-                              : '#F1F5F9',
+                                ? '#101726'
+                                : '#F1F5F9',
                             borderColor: isSel
                               ? colors.primaryDark
                               : isDark
-                              ? '#1E293B'
-                              : '#CBD5E1',
+                                ? '#1E293B'
+                                : '#CBD5E1',
                           },
                         ]}
                         onPress={() => setInsReminderDays(interval)}
@@ -1630,7 +1755,10 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
         initialDate={deliveryDate}
         allowFuture={true}
         onClose={() => setShowDeliveryDatePicker(false)}
-        onSelectDate={(formatted) => setDeliveryDate(formatted)}
+        onSelectDate={(formatted) => {
+          setDeliveryDate(formatted);
+          clearFieldError('deliveryDate');
+        }}
       />
 
       {/* Insurance Policy Date Picker Modal */}

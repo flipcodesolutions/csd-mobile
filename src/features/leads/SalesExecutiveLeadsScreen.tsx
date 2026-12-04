@@ -109,7 +109,7 @@ export const SalesExecutiveLeadsScreen: React.FC<Props> = ({
           setStoredRole(rawRole);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [userRole]);
 
   const isSuperAdmin = isSuperAdminRole(userRole || storedRole);
@@ -121,10 +121,10 @@ export const SalesExecutiveLeadsScreen: React.FC<Props> = ({
         Array.isArray(res)
           ? res
           : Array.isArray(res?.data)
-          ? res.data
-          : Array.isArray(res?.data?.data)
-          ? res.data.data
-          : [];
+            ? res.data
+            : Array.isArray(res?.data?.data)
+              ? res.data.data
+              : [];
       const [bRes, mRes, vRes, sRes, stRes, uRes] = await Promise.allSettled([
         brandApi.getAll({ all: 1, per_page: 500 }),
         modelApi.getAll({ all: 1, per_page: 500 }),
@@ -159,10 +159,10 @@ export const SalesExecutiveLeadsScreen: React.FC<Props> = ({
         const list = Array.isArray(res?.data)
           ? res.data
           : Array.isArray(res?.data?.data)
-          ? res.data.data
-          : Array.isArray(res)
-          ? res
-          : [];
+            ? res.data.data
+            : Array.isArray(res)
+              ? res
+              : [];
         setLeads(list);
       } else {
         setErrorMessage(res?.message || 'Unable to load leads.');
@@ -216,11 +216,11 @@ export const SalesExecutiveLeadsScreen: React.FC<Props> = ({
       prev.map((l) =>
         l.id === dealData.lead_id
           ? {
-              ...l,
-              is_converted: true,
-              status_name: 'Booking Done',
-              lead_status: 'Booking Done',
-            }
+            ...l,
+            is_converted: true,
+            status_name: 'Booking Done',
+            lead_status: 'Booking Done',
+          }
           : l
       )
     );
@@ -527,8 +527,8 @@ export const SalesExecutiveLeadsScreen: React.FC<Props> = ({
         onDeleteLead={
           isSuperAdmin
             ? (ld) => {
-                handleDeleteLead(ld.id, ld.name);
-              }
+              handleDeleteLead(ld.id, ld.name);
+            }
             : undefined
         }
         userRole={userRole || storedRole}

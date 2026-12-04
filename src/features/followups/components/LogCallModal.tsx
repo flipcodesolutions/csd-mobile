@@ -95,8 +95,8 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
   const [vehicle, setVehicle] = useState('');
-  const [outcome, setOutcome] = useState<OutcomeStatus>('Interested / Call Back');
-  const [interactionType, setInteractionType] = useState<InteractionType>('Telephonic');
+  const [outcome, setOutcome] = useState<OutcomeStatus | ''>('');
+  const [interactionType, setInteractionType] = useState<InteractionType | ''>('');
   const [interactionDate, setInteractionDate] = useState('');
   const [interactionTime, setInteractionTime] = useState(() => getCurrentTimeHHMM());
   const [datePickerTarget, setDatePickerTarget] = useState<'interaction' | 'next' | null>(null);
@@ -122,9 +122,9 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
         setPhone(d.length > 10 ? d.slice(-10) : d);
         setVehicle(prefillItem.vehicle || '');
         setOutcome(
-          (prefillItem.status as OutcomeStatus) || 'Interested / Call Back'
+          (prefillItem.status as OutcomeStatus) || ''
         );
-        setInteractionType(prefillItem.type || 'Telephonic');
+        setInteractionType(prefillItem.type || '');
         setInteractionDate(
           prefillItem.follow_up_date || new Date().toISOString().split('T')[0]
         );
@@ -142,8 +142,8 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
         setCustomerName('');
         setPhone('');
         setVehicle('');
-        setOutcome('Interested / Call Back');
-        setInteractionType('Telephonic');
+        setOutcome('');
+        setInteractionType('');
         setInteractionDate(new Date().toISOString().split('T')[0]);
         setInteractionTime(getCurrentTimeHHMM());
         setNextDate(
@@ -177,6 +177,8 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
     const cleanPhone = phone.replace(/\D/g, '');
     if (!interactionDate) nextErrors.interactionDate = 'Please select date.';
     if (!interactionTime) nextErrors.interactionTime = 'Please select time.';
+    if (!outcome) nextErrors.outcome = 'Please select status.';
+    if (!interactionType) nextErrors.interactionType = 'Please select inquiry source.';
     if (!customerName.trim()) nextErrors.customerName = 'Please fill in this field.';
     if (!cleanPhone) {
       nextErrors.phone = 'Please fill in this field.';
@@ -204,11 +206,11 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
         phone: cleanPhone,
         follow_up_date: interactionDate || todayStr,
         follow_up_time: toTimeInputValue(interactionTime, getCurrentTimeHHMM()),
-        type: interactionType,
+        type: interactionType as InteractionType,
         notes: notes.trim(),
         next_follow_up_date: nextDate || interactionDate || todayStr,
         next_follow_up_time: toTimeInputValue(nextTime, '10:00'),
-        status: outcome,
+        status: outcome as OutcomeStatus,
         lead_status_name: 'In Follow-Up',
       };
 
@@ -634,6 +636,8 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                             : '#FFFFFF',
                           borderColor: isActive
                             ? colors.primaryDark
+                            : fieldErrors.outcome
+                            ? '#EA580C'
                             : isDark
                             ? '#1E293B'
                             : '#CBD5E1',
@@ -642,6 +646,9 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                       onPress={() => {
                         triggerHaptic('selection');
                         setOutcome(item);
+                        if (fieldErrors.outcome) {
+                          setFieldErrors((prev) => ({ ...prev, outcome: '' }));
+                        }
                       }}
                       activeOpacity={0.7}
                     >
@@ -672,6 +679,7 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                   );
                 })}
               </View>
+              <FieldValidationTip message={fieldErrors.outcome} />
             </View>
 
             {/* 4. Inquiry Source Selection */}
@@ -695,6 +703,8 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                             : '#FFFFFF',
                           borderColor: isActive
                             ? colors.primaryDark
+                            : fieldErrors.interactionType
+                            ? '#EA580C'
                             : isDark
                             ? '#1E293B'
                             : '#CBD5E1',
@@ -703,6 +713,9 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                       onPress={() => {
                         triggerHaptic('selection');
                         setInteractionType(type);
+                        if (fieldErrors.interactionType) {
+                          setFieldErrors((prev) => ({ ...prev, interactionType: '' }));
+                        }
                       }}
                       activeOpacity={0.7}
                     >
@@ -725,6 +738,7 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                   );
                 })}
               </View>
+              <FieldValidationTip message={fieldErrors.interactionType} />
             </View>
 
             {/* 5. Next Follow Up Date & Next Follow Up Time */}

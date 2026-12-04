@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -28,6 +28,7 @@ import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { showSuccessToast, showErrorToast } from '../../../core/utils/toast';
 import { extractApiErrorMessage, getApiResponseError } from '../../../core/utils/followUpOptions';
+import { FieldValidationTip } from '../../../shared';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 import {
   INSURANCE_TYPES,
@@ -132,14 +133,31 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const fieldYRef = useRef<Record<string, number>>({});
+
+  const clearFieldError = (...keys: string[]) => {
+    setFieldErrors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const key of keys) {
+        if (next[key]) {
+          next[key] = '';
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  };
+
+  const getFieldBorderColor = (hasError?: string) =>
+    hasError ? '#EA580C' : isDark ? '#334155' : '#CBD5E1';
 
   useEffect(() => {
     if (visible) {
       insuranceService.getCompanies().then((res) => {
-        if (res && res.length > 0) {
-          setCompanyList(res);
-          setCompany((current) => (current && res.includes(current) ? current : res[0]));
-        }
+        setCompanyList(Array.isArray(res) ? res : []);
       });
     }
   }, [visible]);
@@ -147,6 +165,8 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
   useEffect(() => {
     if (visible && deal) {
       const today = getTodayDisplay();
+      setCompany('');
+      setCompanySearch('');
       setStartDate(today);
       setExpiryDate(calculateExpiryFromStart(today));
       setPolicyNumber('');
@@ -155,6 +175,8 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
       setPremiumAmount('');
       setReminderDays(15);
       setNotes('');
+      setFieldErrors({});
+      setSubmitError(null);
     }
   }, [visible, deal?.id]);
 
@@ -162,27 +184,42 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
     setStartDate(selectedDate);
     const calculated = calculateExpiryFromStart(selectedDate);
     setExpiryDate(calculated);
+    clearFieldError('startDate', 'expiryDate');
   };
 
   const handleSubmit = async () => {
     if (!deal) return;
     setSubmitError(null);
+    const nextErrors: Record<string, string> = {};
 
-    if (!company) {
-      setSubmitError('Please select an Insurance Company.');
-      showErrorToast('Required Field', 'Please select an Insurance Company.');
-      return;
+    if (!company.trim()) {
+      nextErrors.company = 'Please select an insurance company.';
     }
     if (!policyNumber.trim()) {
-      setSubmitError('Please fill in Policy Number.');
-      showErrorToast('Required Field', 'Please enter Policy Number.');
+      nextErrors.policyNumber = 'Please fill in this field.';
+    }
+    if (!startDate.trim()) {
+      nextErrors.startDate = 'Please select date.';
+    }
+    if (!expiryDate.trim()) {
+      nextErrors.expiryDate = 'Please select date.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      triggerHaptic('notificationWarning');
+      const targetKey = nextErrors.company
+        ? 'company'
+        : nextErrors.policyNumber
+          ? 'policyNumber'
+          : 'datesRow';
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, (fieldYRef.current[targetKey] ?? 0) - 8),
+        animated: true,
+      });
       return;
     }
-    if (!startDate) {
-      setSubmitError('Please select Policy Start Date.');
-      showErrorToast('Required Field', 'Please select Policy Start Date.');
-      return;
-    }
+    setFieldErrors({});
 
     triggerHaptic('notificationSuccess');
     setIsSubmitting(true);
@@ -308,6 +345,7 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
           </View>
 
           <ScrollView
+            ref={scrollRef}
             style={styles.scrollBody}
             contentContainerStyle={[
               styles.scrollContent,
@@ -378,7 +416,12 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
             </View>
 
             {/* Insurance Provider / Company */}
-            <View style={styles.formGroup}>
+            <View
+              style={styles.formGroup}
+              onLayout={(e) => {
+                fieldYRef.current.company = e.nativeEvent.layout.y;
+              }}
+            >
               <Text
                 style={[
                   styles.formLabel,
@@ -392,7 +435,7 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
                   styles.selectInput,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                    borderColor: getFieldBorderColor(fieldErrors.company),
                   },
                 ]}
                 onPress={() => setShowCompanyPicker(true)}
@@ -400,7 +443,7 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
                 <Text
                   style={[
                     styles.selectValue,
-                    { color: isDark ? '#F1F5F9' : '#0F172A' },
+                    { color: company ? (isDark ? '#F1F5F9' : '#0F172A') : '#94A3B8' },
                   ]}
                   numberOfLines={1}
                 >
@@ -408,10 +451,16 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
                 </Text>
                 <ChevronDown size={18} color={isDark ? '#94A3B8' : '#64748B'} />
               </TouchableOpacity>
+              <FieldValidationTip message={fieldErrors.company} />
             </View>
 
             {/* Policy Number */}
-            <View style={styles.formGroup}>
+            <View
+              style={styles.formGroup}
+              onLayout={(e) => {
+                fieldYRef.current.policyNumber = e.nativeEvent.layout.y;
+              }}
+            >
               <Text
                 style={[
                   styles.formLabel,
@@ -425,15 +474,19 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
                   styles.textInput,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                    borderColor: getFieldBorderColor(fieldErrors.policyNumber),
                     color: isDark ? '#F1F5F9' : '#0F172A',
                   },
                 ]}
                 placeholder="e.g. POL-2026-987654"
                 placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
                 value={policyNumber}
-                onChangeText={setPolicyNumber}
+                onChangeText={(val) => {
+                  setPolicyNumber(val);
+                  clearFieldError('policyNumber');
+                }}
               />
+              <FieldValidationTip message={fieldErrors.policyNumber} />
             </View>
 
             {/* Insurance Plan / Type */}
@@ -495,7 +548,12 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
             </View>
 
             {/* Policy Dates: Start & Expiry */}
-            <View style={styles.twoColRow}>
+            <View
+              style={styles.twoColRow}
+              onLayout={(e) => {
+                fieldYRef.current.datesRow = e.nativeEvent.layout.y;
+              }}
+            >
               <View style={styles.col}>
                 <Text
                   style={[
@@ -510,7 +568,7 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
                     styles.dateBtn,
                     {
                       backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.startDate),
                     },
                   ]}
                   onPress={() => setShowStartDatePicker(true)}
@@ -525,6 +583,7 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
                   </Text>
                   <Calendar size={16} color={isDark ? '#94A3B8' : '#64748B'} />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.startDate} />
               </View>
 
               <View style={styles.col}>
@@ -541,7 +600,7 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
                     styles.dateBtn,
                     {
                       backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.expiryDate),
                     },
                   ]}
                   onPress={() => setShowExpiryDatePicker(true)}
@@ -556,6 +615,7 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
                   </Text>
                   <Calendar size={16} color={isDark ? '#94A3B8' : '#64748B'} />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.expiryDate} />
               </View>
             </View>
 
@@ -730,6 +790,7 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
         onClose={() => setShowExpiryDatePicker(false)}
         onSelectDate={(d) => {
           setExpiryDate(d);
+          clearFieldError('expiryDate');
           setShowExpiryDatePicker(false);
         }}
       />
@@ -816,37 +877,15 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
               style={{ maxHeight: keyboardVisible ? 220 : 340 }}
               keyboardShouldPersistTaps="handled"
             >
-              {companySearch.trim() &&
-              !companyList.some(
-                (c) => c.toLowerCase() === companySearch.trim().toLowerCase()
-              ) ? (
-                <TouchableOpacity
-                  style={[
-                    styles.pickerItem,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(88, 99, 42, 0.15)'
-                        : '#EFF3DF',
-                    },
-                  ]}
-                  onPress={() => {
-                    const customComp = companySearch.trim();
-                    setCompany(customComp);
-                    setCompanyList((prev) => [customComp, ...prev]);
-                    Keyboard.dismiss();
-                    setShowCompanyPicker(false);
-                    setCompanySearch('');
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.pickerItemText,
-                      { color: colors.primary, fontWeight: '700' },
-                    ]}
-                  >
-                    + Use &quot;{companySearch.trim()}&quot;
+              {companyList.filter((item) =>
+                !companySearch.trim() ||
+                item.toLowerCase().includes(companySearch.trim().toLowerCase())
+              ).length === 0 ? (
+                <View style={{ paddingVertical: 20, paddingHorizontal: 18, alignItems: 'center' }}>
+                  <Text style={{ fontSize: 13, color: isDark ? '#94A3B8' : '#64748B', textAlign: 'center' }}>
+                    No insurance companies found in Company Master.
                   </Text>
-                </TouchableOpacity>
+                </View>
               ) : null}
 
               {companyList
@@ -867,6 +906,7 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
                     ]}
                     onPress={() => {
                       setCompany(item);
+                      clearFieldError('company');
                       Keyboard.dismiss();
                       setShowCompanyPicker(false);
                       setCompanySearch('');

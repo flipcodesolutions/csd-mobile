@@ -154,12 +154,12 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = () => {
           raw && raw.status && Array.isArray(raw.data)
             ? raw.data
             : Array.isArray(raw?.data)
-            ? raw.data
-            : Array.isArray(raw?.data?.data)
-            ? raw.data.data
-            : Array.isArray(raw)
-            ? raw
-            : [];
+              ? raw.data
+              : Array.isArray(raw?.data?.data)
+                ? raw.data.data
+                : Array.isArray(raw)
+                  ? raw
+                  : [];
 
         const pagination =
           raw?.pagination ||
@@ -245,12 +245,12 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = () => {
           raw && raw.status && Array.isArray(raw.data)
             ? raw.data
             : Array.isArray(raw?.data)
-            ? raw.data
-            : Array.isArray(raw?.data?.data)
-            ? raw.data.data
-            : Array.isArray(raw)
-            ? raw
-            : [];
+              ? raw.data
+              : Array.isArray(raw?.data?.data)
+                ? raw.data.data
+                : Array.isArray(raw)
+                  ? raw
+                  : [];
         const parsed: VehicleVariant[] = list.map(parseVariantItem);
         setVariants((prev) => {
           const ids = new Set(prev.map((item) => item.id));
@@ -367,8 +367,8 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = () => {
       backendItem?.previous_price !== undefined
         ? backendItem.previous_price
         : oldCsd !== nextCsd && oldCsd > 0
-        ? oldCsd
-        : oldVariant.previous_price;
+          ? oldCsd
+          : oldVariant.previous_price;
 
     return {
       ...oldVariant,
@@ -669,13 +669,13 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = () => {
                             backgroundColor: isSel
                               ? colors.primary
                               : isDark
-                              ? '#101726'
-                              : '#FFFFFF',
+                                ? '#101726'
+                                : '#FFFFFF',
                             borderColor: isSel
                               ? colors.primaryDark
                               : isDark
-                              ? '#1E293B'
-                              : '#CBD5E1',
+                                ? '#1E293B'
+                                : '#CBD5E1',
                           },
                         ]}
                         onPress={() => {
@@ -693,8 +693,8 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = () => {
                               color: isSel
                                 ? '#FFFFFF'
                                 : isDark
-                                ? '#CBD5E1'
-                                : '#475569',
+                                  ? '#CBD5E1'
+                                  : '#475569',
                               fontWeight: isSel ? '800' : '600',
                             },
                           ]}
@@ -727,13 +727,13 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = () => {
                             backgroundColor: isSel
                               ? '#0284C7'
                               : isDark
-                              ? '#101726'
-                              : '#FFFFFF',
+                                ? '#101726'
+                                : '#FFFFFF',
                             borderColor: isSel
                               ? '#0369A1'
                               : isDark
-                              ? '#1E293B'
-                              : '#CBD5E1',
+                                ? '#1E293B'
+                                : '#CBD5E1',
                           },
                         ]}
                         onPress={() => {
@@ -750,8 +750,8 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = () => {
                               color: isSel
                                 ? '#FFFFFF'
                                 : isDark
-                                ? '#CBD5E1'
-                                : '#475569',
+                                  ? '#CBD5E1'
+                                  : '#475569',
                               fontWeight: isSel ? '800' : '600',
                             },
                           ]}

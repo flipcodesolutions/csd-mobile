@@ -710,14 +710,14 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
                         activeFiltersCount > 0
                           ? colors.primary
                           : isDark
-                          ? '#101726'
-                          : '#FFFFFF',
+                            ? '#101726'
+                            : '#FFFFFF',
                       borderColor:
                         activeFiltersCount > 0
                           ? colors.primaryDark
                           : isDark
-                          ? '#1E293B'
-                          : '#CBD5E1',
+                            ? '#1E293B'
+                            : '#CBD5E1',
                     },
                   ]}
                   onPress={() => {
@@ -759,13 +759,13 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
                       backgroundColor: isTrashView
                         ? '#EF4444'
                         : isDark
-                        ? '#101726'
-                        : '#FFFFFF',
+                          ? '#101726'
+                          : '#FFFFFF',
                       borderColor: isTrashView
                         ? '#DC2626'
                         : isDark
-                        ? '#1E293B'
-                        : '#CBD5E1',
+                          ? '#1E293B'
+                          : '#CBD5E1',
                     },
                   ]}
                   onPress={() => {

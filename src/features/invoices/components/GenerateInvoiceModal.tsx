@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -35,7 +34,9 @@ import {
   getLoggedInUserReceivedBy,
 } from '../../../core/utils/followUpOptions';
 import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
+import { FieldValidationTip } from '../../../shared';
 import { invoiceService } from '../invoiceService';
+import { appStorage } from '../../../core/storage/storage';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 import { DealPickerModal } from './DealPickerModal';
 import { numberToWordsIndian } from '../../leads/components/ConvertToDealModal';
@@ -119,6 +120,26 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
   const [invoiceItems, setInvoiceItems] = useState<InvoiceItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const rowYRef = useRef<Record<string, number>>({});
+
+  const clearFieldError = (...keys: string[]) => {
+    setFieldErrors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const key of keys) {
+        if (next[key]) {
+          next[key] = '';
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  };
+
+  const getFieldBorderColor = (hasError?: string, defaultLight = '#CBD5E1') =>
+    hasError ? '#EA580C' : isDark ? '#334155' : defaultLight;
 
   const formatInr = (val?: number | string) => {
     const num = Number(val || 0);
@@ -135,6 +156,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
     setBankName('');
     setRemarks('');
     setErrorMessage('');
+    setFieldErrors({});
     onClose();
   };
 
@@ -142,6 +164,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
   useEffect(() => {
     if (visible) {
       setErrorMessage('');
+      setFieldErrors({});
 
       const today = new Date();
       const yr = today.getFullYear();
@@ -159,6 +182,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
         );
 
         setTransactionRef('');
+        setReceivedBy('');
         setBankName('');
 
         setInvoiceItems([
@@ -176,6 +200,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
         setSelectedDeal(null);
         setAmountPaid('');
         setTransactionRef('');
+        setReceivedBy('');
         setBankName('');
         setRemarks('');
         setInvoiceItems([
@@ -201,6 +226,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
   // When deal is selected from DealPickerModal
   const handleDealSelected = (d: Deal) => {
     setSelectedDeal(d);
+    clearFieldError('deal', 'amountPaid');
     setAmountPaid('');
 
     const vName = d.model_variant || d.model_name || 'Vehicle';
@@ -222,15 +248,16 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
 
   const handleAmountPaidChange = (text: string) => {
     setAmountPaid(text);
+    clearFieldError('amountPaid');
     const num = parseFloat(text.replace(/[^0-9.-]+/g, '')) || 0;
     setInvoiceItems((prev) =>
       prev.map((item, idx) =>
         idx === 0
           ? {
-              ...item,
-              rate: num,
-              amount: num * (item.quantity || 1),
-            }
+            ...item,
+            rate: num,
+            amount: num * (item.quantity || 1),
+          }
           : item
       )
     );
@@ -254,7 +281,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
   const handleRemoveItem = (index: number) => {
     triggerHaptic('impactLight');
     if (invoiceItems.length <= 1) {
-      Alert.alert('Cannot Remove', 'At least one invoice line item is required.');
+      showErrorToast('Cannot Remove', 'At least one invoice line item is required.');
       return;
     }
     setInvoiceItems((prev) => prev.filter((_, i) => i !== index));
@@ -263,24 +290,57 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
   const handleSaveInvoice = async () => {
     triggerHaptic();
     setErrorMessage('');
+    const nextErrors: Record<string, string> = {};
 
     if (!selectedDeal) {
-      setErrorMessage('Please select a vehicle deal to link this invoice.');
-      return;
+      nextErrors.deal = 'Please select a vehicle deal.';
+    }
+    if (!invoiceDate.trim()) {
+      nextErrors.invoiceDate = 'Please select date.';
+    }
+    if (!paymentType.trim()) {
+      nextErrors.paymentType = 'Please select payment type.';
     }
 
     const paidNum = parseFloat(amountPaid.replace(/[^0-9.-]+/g, '')) || 0;
-    if (paidNum <= 0) {
-      setErrorMessage('Please enter a valid amount paid greater than ₹0.');
-      return;
-    }
-    if (isCash && !receivedBy.trim()) {
-      setErrorMessage('Please enter who received the cash payment.');
-      return;
+    if (!amountPaid.trim()) {
+      nextErrors.amountPaid = 'Please fill in this field.';
+    } else if (paidNum <= 0) {
+      nextErrors.amountPaid = 'Enter a valid amount.';
     }
 
-    const finalRef = (transactionRef || '').trim() ||
-      (isCash ? 'CASH-RECEIPT' : `UTR${Math.floor(100000000 + Math.random() * 900000000)}`);
+    if (!paymentMode.trim()) {
+      nextErrors.paymentMode = 'Please select payment mode.';
+    }
+    if (isCash && !receivedBy.trim()) {
+      nextErrors.receivedBy = 'Please fill in this field.';
+    }
+    if (!isCash && !transactionRef.trim()) {
+      nextErrors.transactionRef = 'Please fill in this field.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      triggerHaptic('notificationWarning');
+      const targetRow = nextErrors.deal
+        ? 'deal'
+        : nextErrors.invoiceDate
+          ? 'dateRow'
+          : nextErrors.paymentType || nextErrors.amountPaid
+            ? 'amountRow'
+            : nextErrors.paymentMode || nextErrors.receivedBy
+              ? 'modeRow'
+              : 'refRow';
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, (rowYRef.current[targetRow] ?? 0) - 8),
+        animated: true,
+      });
+      return;
+    }
+    setFieldErrors({});
+    if (!selectedDeal) return;
+
+    const finalRef = transactionRef.trim() || 'CASH-RECEIPT';
 
     setSubmitting(true);
     try {
@@ -371,6 +431,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
           </View>
 
           <ScrollView
+            ref={scrollRef}
             contentContainerStyle={[
               styles.scrollContent,
               keyboardVisible ? { paddingBottom: 60 } : undefined,
@@ -379,7 +440,12 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
             keyboardShouldPersistTaps="handled"
           >
             {/* 1. Select Vehicle Deal */}
-            <View style={styles.formGroup}>
+            <View
+              style={styles.formGroup}
+              onLayout={(e) => {
+                rowYRef.current.deal = e.nativeEvent.layout.y;
+              }}
+            >
               <View style={styles.labelRow}>
                 <Text style={[styles.fieldLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                   Select Vehicle Deal <Text style={styles.req}>*</Text>
@@ -405,43 +471,46 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
                 >
                   <Lock size={14} color="#94A3B8" />
                   <Text style={[styles.lockedDealText, { color: isDark ? '#F1F5F9' : '#0F172A' }]}>
-                    {deal.customer_name} ({deal.deal_number || `DEAL-${deal.id}`})
+                    {deal.customer_name} ({deal.deal_number || `DEAL - ${ deal.id }`})
                   </Text>
                 </View>
               ) : (
                 // Searchable deal picker button
-                <TouchableOpacity
-                  style={[
-                    styles.dealPickerBtn,
-                    {
-                      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
-                    },
-                  ]}
-                  onPress={() => setDealPickerVisible(true)}
-                  activeOpacity={0.7}
-                >
-                  <Search size={15} color="#64748B" />
-                  <Text
+                <>
+                  <TouchableOpacity
                     style={[
-                      styles.dealPickerText,
+                      styles.dealPickerBtn,
                       {
-                        color: selectedDeal
-                          ? isDark
-                            ? '#FFFFFF'
-                            : '#0F172A'
-                          : '#94A3B8',
-                        fontWeight: selectedDeal ? '700' : '500',
+                        backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                        borderColor: getFieldBorderColor(fieldErrors.deal),
                       },
                     ]}
-                    numberOfLines={1}
+                    onPress={() => setDealPickerVisible(true)}
+                    activeOpacity={0.7}
                   >
-                    {selectedDeal
-                      ? `${selectedDeal.customer_name} (${selectedDeal.deal_number || `DEAL-${selectedDeal.id}`})`
-                      : 'Search & choose deal by customer name or deal number...'}
-                  </Text>
-                  <ChevronDown size={16} color="#64748B" />
-                </TouchableOpacity>
+                    <Search size={15} color="#64748B" />
+                    <Text
+                      style={[
+                        styles.dealPickerText,
+                        {
+                          color: selectedDeal
+                            ? isDark
+                              ? '#FFFFFF'
+                              : '#0F172A'
+                            : '#94A3B8',
+                          fontWeight: selectedDeal ? '700' : '500',
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {selectedDeal
+                        ? `${ selectedDeal.customer_name }(${ selectedDeal.deal_number || `DEAL-${selectedDeal.id}` })`
+                        : 'Search & choose deal by customer name or deal number...'}
+                    </Text>
+                    <ChevronDown size={16} color="#64748B" />
+                  </TouchableOpacity>
+                  <FieldValidationTip message={fieldErrors.deal} />
+                </>
               )}
             </View>
 
@@ -458,7 +527,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
               >
                 <View style={styles.particularsHeader}>
                   <Text style={styles.particularsTitle} numberOfLines={2}>
-                    Selected Deal Particulars ({selectedDeal.deal_number || `DEAL-${selectedDeal.id}`})
+                    Selected Deal Particulars ({selectedDeal.deal_number || `DEAL - ${ selectedDeal.id }`})
                   </Text>
                   <View style={styles.stagePill}>
                     <Text style={styles.stagePillText}>
@@ -556,7 +625,12 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
             )}
 
             {/* 3. Invoice Number & Invoice Date */}
-            <View style={styles.gridRow}>
+            <View
+              style={styles.gridRow}
+              onLayout={(e) => {
+                rowYRef.current.dateRow = e.nativeEvent.layout.y;
+              }}
+            >
               <View style={styles.gridCol}>
                 <Text style={[styles.fieldLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                   Invoice Number (DAL-/)
@@ -586,7 +660,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
                     styles.selector,
                     {
                       backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.invoiceDate),
                     },
                   ]}
                   onPress={() => setShowDatePicker(true)}
@@ -597,11 +671,17 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
                   </Text>
                   <Calendar size={15} color="#64748B" />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.invoiceDate} />
               </View>
             </View>
 
             {/* 4. Payment Type & Amount Paid */}
-            <View style={styles.gridRow}>
+            <View
+              style={styles.gridRow}
+              onLayout={(e) => {
+                rowYRef.current.amountRow = e.nativeEvent.layout.y;
+              }}
+            >
               <View style={styles.gridCol}>
                 <Text style={[styles.fieldLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                   Payment Type <Text style={styles.req}>*</Text>
@@ -611,7 +691,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
                     styles.selector,
                     {
                       backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.paymentType),
                     },
                   ]}
                   onPress={() => setShowTypePicker(!showTypePicker)}
@@ -622,6 +702,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
                   </Text>
                   <ChevronDown size={16} color="#64748B" />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.paymentType} />
 
                 {showTypePicker && (
                   <View
@@ -642,6 +723,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
                         ]}
                         onPress={() => {
                           setPaymentType(t);
+                          clearFieldError('paymentType');
                           setShowTypePicker(false);
                         }}
                       >
@@ -673,7 +755,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
                     {
                       backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
                       color: isDark ? '#FFFFFF' : '#0F172A',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.amountPaid),
                       fontWeight: '800',
                     },
                   ]}
@@ -683,6 +765,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
                   placeholder="e.g. 50000"
                   placeholderTextColor="#94A3B8"
                 />
+                <FieldValidationTip message={fieldErrors.amountPaid} />
               </View>
             </View>
 
@@ -694,7 +777,12 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
             ) : null}
 
             {/* 5. Payment Mode */}
-            <View style={styles.gridRow}>
+            <View
+              style={styles.gridRow}
+              onLayout={(e) => {
+                rowYRef.current.modeRow = e.nativeEvent.layout.y;
+              }}
+            >
               <View style={[styles.gridCol, isCash && { flex: 1 }]}>
                 <Text style={[styles.fieldLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                   Payment Mode <Text style={styles.req}>*</Text>
@@ -704,7 +792,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
                     styles.selector,
                     {
                       backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.paymentMode),
                     },
                   ]}
                   onPress={() => setShowModePicker(!showModePicker)}
@@ -715,6 +803,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
                   </Text>
                   <ChevronDown size={16} color="#64748B" />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.paymentMode} />
 
                 {showModePicker && (
                   <View
@@ -735,6 +824,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
                         ]}
                         onPress={() => {
                           setPaymentMode(m);
+                          clearFieldError('paymentMode', 'receivedBy', 'transactionRef');
                           setShowModePicker(false);
                         }}
                       >
@@ -764,21 +854,30 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
                       {
                         backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
                         color: isDark ? '#FFFFFF' : '#0F172A',
-                        borderColor: isDark ? '#334155' : '#CBD5E1',
+                        borderColor: getFieldBorderColor(fieldErrors.receivedBy),
                       },
                     ]}
                     value={receivedBy}
-                    onChangeText={setReceivedBy}
+                    onChangeText={(val) => {
+                      setReceivedBy(val);
+                      clearFieldError('receivedBy');
+                    }}
                     placeholder="e.g. Name (Role)"
                     placeholderTextColor="#94A3B8"
                   />
+                  <FieldValidationTip message={fieldErrors.receivedBy} />
                 </View>
               )}
             </View>
 
             {/* UTR & Bank Name - Hidden if Cash */}
             {!isCash ? (
-              <View style={styles.gridRow}>
+              <View
+                style={styles.gridRow}
+                onLayout={(e) => {
+                  rowYRef.current.refRow = e.nativeEvent.layout.y;
+                }}
+              >
                 <View style={styles.gridCol}>
                   <Text style={[styles.fieldLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                     UTR / Transaction Reference <Text style={styles.req}>*</Text>
@@ -789,15 +888,19 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
                       {
                         backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
                         color: isDark ? '#FFFFFF' : '#0F172A',
-                        borderColor: isDark ? '#334155' : '#CBD5E1',
+                        borderColor: getFieldBorderColor(fieldErrors.transactionRef),
                       },
                     ]}
                     value={transactionRef}
-                    onChangeText={setTransactionRef}
+                    onChangeText={(val) => {
+                      setTransactionRef(val);
+                      clearFieldError('transactionRef');
+                    }}
                     placeholder="e.g. UTR192837482"
                     placeholderTextColor="#94A3B8"
                     autoCapitalize="characters"
                   />
+                  <FieldValidationTip message={fieldErrors.transactionRef} />
                 </View>
 
                 <View style={styles.gridCol}>
@@ -1040,6 +1143,7 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
         onClose={() => setShowDatePicker(false)}
         onSelectDate={(d) => {
           setInvoiceDate(d);
+          clearFieldError('invoiceDate');
           setShowDatePicker(false);
         }}
       />

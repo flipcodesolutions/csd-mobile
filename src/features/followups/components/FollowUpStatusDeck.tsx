@@ -122,8 +122,8 @@ export const FollowUpStatusDeck: React.FC<FollowUpStatusDeckProps> = ({
                   borderColor: isActive
                     ? card.accentColor
                     : isDark
-                    ? '#1E293B'
-                    : '#E2E8F0',
+                      ? '#1E293B'
+                      : '#E2E8F0',
                   borderTopColor: card.accentColor,
                   borderTopWidth: 3,
                 },
@@ -175,8 +175,8 @@ export const FollowUpStatusDeck: React.FC<FollowUpStatusDeckProps> = ({
                       isActive
                         ? card.accentColor
                         : isDark
-                        ? '#F8FAFC'
-                        : '#0F172A',
+                          ? '#F8FAFC'
+                          : '#0F172A',
                   },
                 ]}
               >
@@ -190,8 +190,8 @@ export const FollowUpStatusDeck: React.FC<FollowUpStatusDeckProps> = ({
                     color: isActive
                       ? card.accentColor
                       : isDark
-                      ? '#E2E8F0'
-                      : '#1E293B',
+                        ? '#E2E8F0'
+                        : '#1E293B',
                   },
                 ]}
                 numberOfLines={1}

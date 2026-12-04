@@ -96,7 +96,7 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
   const handleCall = (phone: string) => {
     const cleaned = phone.replace(/[^\d+]/g, '');
     if (cleaned) {
-      Linking.openURL(`tel:${cleaned}`).catch(() => {});
+      Linking.openURL(`tel:${cleaned}`).catch(() => { });
     }
   };
 
@@ -242,10 +242,10 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
         q.quotation_date || q.created_at?.slice(0, 10) || '',
         Number(
           q.final_on_road_price ||
-            q.grand_total ||
-            q.total_amount ||
-            q.total ||
-            0,
+          q.grand_total ||
+          q.total_amount ||
+          q.total ||
+          0,
         ),
         q.status || 'Sent',
       ]);
@@ -320,10 +320,10 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
 
     const csdPriceVal = String(
       firstItem?.unit_price ||
-        (q as any).csd_base_price ||
-        (q as any).ex_showroom_price ||
-        q.subtotal ||
-        0,
+      (q as any).csd_base_price ||
+      (q as any).ex_showroom_price ||
+      q.subtotal ||
+      0,
     );
 
     const gjRtoVal =
@@ -348,21 +348,21 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
       getVal(['amc', 'warranty', 'extended']) ||
       String(
         (q as any).amc ||
-          (q as any).warranty ||
-          (q as any).extended_warranty ||
-          (q as any).warranty_tenure ||
-          '',
+        (q as any).warranty ||
+        (q as any).extended_warranty ||
+        (q as any).warranty_tenure ||
+        '',
       );
 
     const msRewardVal =
       getVal(['ms rewards', 'reword', 'reward', 'm.s']) ||
       String(
         (q as any).ms_rewards ||
-          (q as any).ms_reward ||
-          (q as any).ms_reword ||
-          (q as any).discount_amount ||
-          (q as any).discount ||
-          '',
+        (q as any).ms_reward ||
+        (q as any).ms_reword ||
+        (q as any).discount_amount ||
+        (q as any).discount ||
+        '',
       );
 
     const serviceChargeVal =
@@ -417,10 +417,10 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
       },
       grandTotal: Number(
         q.final_on_road_price ||
-          q.grand_total ||
-          q.total_amount ||
-          q.total ||
-          0,
+        q.grand_total ||
+        q.total_amount ||
+        q.total ||
+        0,
       ),
     };
   };
@@ -480,7 +480,7 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
       const path = await quotationService.downloadPdf(q.id, q.quotation_number);
       showSuccessToast('Downloaded', `Saved to ${path}`);
       // Task 1: Update status to 'print' on PDF download/print
-      await quotationService.updateStatus(q.id, 'print').catch(() => {});
+      await quotationService.updateStatus(q.id, 'print').catch(() => { });
       setQuotations(prev =>
         prev.map(item =>
           item.id === q.id ? { ...item, status: 'print' } : item,
@@ -498,8 +498,7 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
     triggerHaptic();
     Alert.alert(
       'Move to Trash',
-      `Are you sure you want to move quotation ${
-        q.quotation_number || q.id
+      `Are you sure you want to move quotation ${q.quotation_number || q.id
       } to trash?`,
       [
         { text: 'Cancel', style: 'cancel' },
@@ -598,8 +597,8 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
                 borderColor: isTrashView
                   ? '#EF4444'
                   : isDark
-                  ? '#334155'
-                  : '#CBD5E1',
+                    ? '#334155'
+                    : '#CBD5E1',
               },
             ]}
             onPress={() => {
@@ -663,8 +662,8 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
                 borderColor: fromDate
                   ? '#1E3A8A'
                   : isDark
-                  ? '#334155'
-                  : '#CBD5E1',
+                    ? '#334155'
+                    : '#CBD5E1',
               },
             ]}
             onPress={() => {
@@ -695,8 +694,8 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
                 borderColor: toDate
                   ? '#1E3A8A'
                   : isDark
-                  ? '#334155'
-                  : '#CBD5E1',
+                    ? '#334155'
+                    : '#CBD5E1',
               },
             ]}
             onPress={() => {
@@ -750,8 +749,8 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
                     backgroundColor: isActive
                       ? '#1E3A8A'
                       : isDark
-                      ? '#0F172A'
-                      : '#F1F5F9',
+                        ? '#0F172A'
+                        : '#F1F5F9',
                   },
                 ]}
                 onPress={() => {
@@ -767,8 +766,8 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
                       color: isActive
                         ? '#FFFFFF'
                         : isDark
-                        ? '#CBD5E1'
-                        : '#475569',
+                          ? '#CBD5E1'
+                          : '#475569',
                     },
                   ]}
                 >
@@ -898,7 +897,7 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
             const sentId = emailQuote.id;
             setEmailQuote(null);
             // Task 1: Update status to 'sent' on successful email dispatch
-            quotationService.updateStatus(sentId, 'sent').catch(() => {});
+            quotationService.updateStatus(sentId, 'sent').catch(() => { });
             setQuotations(prev =>
               prev.map(item =>
                 item.id === sentId ? { ...item, status: 'sent' } : item,

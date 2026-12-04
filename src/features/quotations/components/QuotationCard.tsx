@@ -72,10 +72,10 @@ export const QuotationCard: React.FC<QuotationCardProps> = ({
   const statusBadge = getStatusBadge(quotation.status);
   const totalAmount = Number(
     quotation.final_on_road_price ||
-      quotation.grand_total ||
-      quotation.total_amount ||
-      quotation.total ||
-      0
+    quotation.grand_total ||
+    quotation.total_amount ||
+    quotation.total ||
+    0
   );
   const leadId = quotation.lead_id || (quotation as any).lead?.id;
 

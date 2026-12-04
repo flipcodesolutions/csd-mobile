@@ -459,20 +459,20 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
 
     leads.forEach(l => {
       const clean = getCleanLeadStatus(l, statuses);
-        if (clean === 'Booking Done') {
-          counts['Booking Done']++;
-        } else if (clean === 'Drop') {
-          counts.Drop++;
-        } else if (clean === 'Lost') {
-          counts.Lost++;
-        } else if (clean === 'Follow-up') {
-          counts['Follow-up']++;
-        } else if (clean === 'Quotation Sent') {
-          counts['Quotation Sent']++;
-        } else {
-          counts.New++;
-        }
-      });
+      if (clean === 'Booking Done') {
+        counts['Booking Done']++;
+      } else if (clean === 'Drop') {
+        counts.Drop++;
+      } else if (clean === 'Lost') {
+        counts.Lost++;
+      } else if (clean === 'Follow-up') {
+        counts['Follow-up']++;
+      } else if (clean === 'Quotation Sent') {
+        counts['Quotation Sent']++;
+      } else {
+        counts.New++;
+      }
+    });
 
     return counts;
   }, [leads, statuses]);
@@ -1681,8 +1681,8 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
         onDeleteLead={
           isSuperAdmin
             ? ld => {
-                handleDeleteLead(ld.id, ld.name);
-              }
+              handleDeleteLead(ld.id, ld.name);
+            }
             : undefined
         }
         userRole={userRole || storedRole}

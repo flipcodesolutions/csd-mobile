@@ -94,12 +94,12 @@ export const ExpenseMasterScreen: React.FC<ExpenseMasterScreenProps> = () => {
         raw && raw.status && Array.isArray(raw.data)
           ? raw.data
           : Array.isArray(raw?.data)
-          ? raw.data
-          : Array.isArray(raw?.data?.data)
-          ? raw.data.data
-          : Array.isArray(raw)
-          ? raw
-          : [];
+            ? raw.data
+            : Array.isArray(raw?.data?.data)
+              ? raw.data.data
+              : Array.isArray(raw)
+                ? raw
+                : [];
 
       const pagination =
         raw?.pagination ||
@@ -174,12 +174,12 @@ export const ExpenseMasterScreen: React.FC<ExpenseMasterScreenProps> = () => {
             raw && raw.status && Array.isArray(raw.data)
               ? raw.data
               : Array.isArray(raw?.data)
-              ? raw.data
-              : Array.isArray(raw?.data?.data)
-              ? raw.data.data
-              : Array.isArray(raw)
-              ? raw
-              : [];
+                ? raw.data
+                : Array.isArray(raw?.data?.data)
+                  ? raw.data.data
+                  : Array.isArray(raw)
+                    ? raw
+                    : [];
           const parsed: ExpenseCategory[] = rawList.map((c: any) => ({
             id: Number(c.id),
             title: c.name || c.title || 'Expense Category',
@@ -250,12 +250,12 @@ export const ExpenseMasterScreen: React.FC<ExpenseMasterScreenProps> = () => {
           prev.map(c =>
             c.id === editingItem.id
               ? {
-                  ...c,
-                  title: payload.name,
-                  name: payload.name,
-                  description: payload.description,
-                  status: payload.status === 1 ? 'Active' : 'Inactive',
-                }
+                ...c,
+                title: payload.name,
+                name: payload.name,
+                description: payload.description,
+                status: payload.status === 1 ? 'Active' : 'Inactive',
+              }
               : c,
           ),
         );

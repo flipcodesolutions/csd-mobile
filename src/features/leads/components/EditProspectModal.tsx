@@ -100,11 +100,11 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
   const [activeDatePicker, setActiveDatePicker] = useState<'birthDate' | 'anniversaryDate' | null>(null);
 
   // 2. Vehicle Requirement & Lead Priority
-  const [segment, setSegment] = useState<'4 Wheeler' | '2 Wheeler'>('4 Wheeler');
+  const [segment, setSegment] = useState<'4 Wheeler' | '2 Wheeler' | null>(null);
   const [brandId, setBrandId] = useState<number | null>(null);
   const [modelId, setModelId] = useState<number | null>(null);
   const [variantId, setVariantId] = useState<number | null>(null);
-  const [priority, setPriority] = useState<'Hot' | 'Warm' | 'Cold'>('Hot');
+  const [priority, setPriority] = useState<'Hot' | 'Warm' | 'Cold' | null>(null);
   const [timeline, setTimeline] = useState<string>('Immediate (< 7 Days)');
   const [variantPrice, setVariantPrice] = useState('');
   const [budget, setBudget] = useState('');
@@ -156,7 +156,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
           setDynamicModels(list);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       active = false;
     };
@@ -178,7 +178,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
         const list = Array.isArray(res) ? res : res?.data || res?.data?.data || [];
         setDynamicVariants(Array.isArray(list) ? list : []);
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => {
         if (active) setIsLoadingVariants(false);
       });
@@ -188,19 +188,25 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
   }, [visible, modelId]);
 
   // Strict cascading filters: Segment -> Brand -> Model -> Variant
-  const filteredBrands = brands.filter((b) => matchesVehicleSegment(b, segment));
-  const filteredModels = brandId
-    ? mergedModels.filter(
+  const filteredBrands = segment
+    ? brands.filter((b) => matchesVehicleSegment(b, segment))
+    : [];
+  const filteredModels =
+    segment && brandId
+      ? mergedModels.filter(
         (m) =>
           Number(m.brand_id) === Number(brandId) &&
           matchesVehicleSegment(m, segment)
       )
-    : [];
+      : [];
   const filteredVariants = modelId
     ? mergedVariants.filter((v) => Number(v.model_id) === Number(modelId))
     : [];
 
   const handleSelectSegment = (nextSegment: '4 Wheeler' | '2 Wheeler') => {
+    if (fieldErrors.segment) {
+      setFieldErrors((prev) => ({ ...prev, segment: '' }));
+    }
     if (nextSegment === segment) return;
     setSegment(nextSegment);
     setBrandId(null);
@@ -236,14 +242,14 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
       const lowerSt = rawSt.toLowerCase();
       const normalizedSt =
         lowerSt === 'deal won' ||
-        lowerSt === 'deal & booking' ||
-        lowerSt === 'deal_won' ||
-        lowerSt.includes('booking') ||
-        lowerSt.includes('deal')
+          lowerSt === 'deal & booking' ||
+          lowerSt === 'deal_won' ||
+          lowerSt.includes('booking') ||
+          lowerSt.includes('deal')
           ? 'Booking Done'
           : lowerSt.includes('drop')
-          ? 'Drop'
-          : rawSt;
+            ? 'Drop'
+            : rawSt;
       setStatusName(normalizedSt);
       const existingAssignedId =
         lead.assigned_to ??
@@ -264,11 +270,11 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
       setState('');
       setBirthDate('');
       setAnniversaryDate('');
-      setSegment('4 Wheeler');
+      setSegment(null);
       setBrandId(null);
       setModelId(null);
       setVariantId(null);
-      setPriority('Hot');
+      setPriority(null);
       setTimeline('Immediate (< 7 Days)');
       setVariantPrice('');
       setBudget(''); // Default Blank
@@ -306,7 +312,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
         birth_date: birthDate.trim(),
         birthday: birthDate.trim(),
         anniversary_date: anniversaryDate.trim(),
-        vehicle_segment: segment,
+        vehicle_segment: segment || '4 Wheeler',
         brand_id: brandId,
         brand_name: selectedBrand?.name,
         model_id: modelId,
@@ -316,7 +322,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
         model_variant:
           `${selectedModel?.name || ''} ${selectedVariant?.name || ''}`.trim() ||
           (selectedBrand ? `${selectedBrand.name} Vehicle` : 'CSD Vehicle'),
-        priority,
+        priority: priority || 'Hot',
         purchase_timeline: timeline,
         budget: budget.trim() ? parseFloat(budget.trim()) : null,
         source_id: sourceId,
@@ -359,12 +365,17 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
     } else if (cleanPhone.length !== 10) {
       nextErrors.phone = 'Enter 10-digit number.';
     }
-    if (!brandId) {
+    if (!segment) {
+      nextErrors.segment = 'Please select a vehicle segment.';
+    } else if (!brandId) {
       nextErrors.brand = 'Please select a brand.';
     } else if (!modelId) {
       nextErrors.model = 'Please select a model.';
     } else if (!variantId) {
       nextErrors.variant = 'Please select a variant.';
+    }
+    if (!priority) {
+      nextErrors.priority = 'Please select lead priority.';
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -562,8 +573,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                       borderColor: fieldErrors.name
                         ? '#EA580C'
                         : isDark
-                        ? '#1E293B'
-                        : '#CBD5E1',
+                          ? '#1E293B'
+                          : '#CBD5E1',
                       color: colors.textPrimary,
                     },
                   ]}
@@ -595,8 +606,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                           borderColor: fieldErrors.phone
                             ? '#EA580C'
                             : isDark
-                            ? '#1E293B'
-                            : '#CBD5E1',
+                              ? '#1E293B'
+                              : '#CBD5E1',
                         },
                       ]}
                     >
@@ -612,8 +623,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                           borderColor: fieldErrors.phone
                             ? '#EA580C'
                             : isDark
-                            ? '#1E293B'
-                            : '#CBD5E1',
+                              ? '#1E293B'
+                              : '#CBD5E1',
                           color: colors.textPrimary,
                         },
                       ]}
@@ -819,7 +830,11 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                     styles.segmentToggleBox,
                     {
                       backgroundColor: isDark ? '#131B2E' : '#F1F5F9',
-                      borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                      borderColor: fieldErrors.segment
+                        ? '#EA580C'
+                        : isDark
+                          ? '#1E293B'
+                          : '#E2E8F0',
                     },
                   ]}
                 >
@@ -875,6 +890,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                     </Text>
                   </TouchableOpacity>
                 </View>
+                <FieldValidationTip message={fieldErrors.segment} />
               </View>
 
               {/* Brand Selection Chips (Filtered by Selected Segment) */}
@@ -882,7 +898,11 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
                   BRAND NAME <Text style={styles.reqStar}>*</Text>
                 </Text>
-                {filteredBrands.length === 0 ? (
+                {!segment ? (
+                  <Text style={{ fontSize: 12, color: colors.textMuted, paddingVertical: 4 }}>
+                    Select Vehicle Segment first.
+                  </Text>
+                ) : filteredBrands.length === 0 ? (
                   <Text style={{ fontSize: 12, color: colors.textMuted, paddingVertical: 4 }}>
                     No brands available for {segment}.
                   </Text>
@@ -1121,12 +1141,19 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                                 : '#F1F5F9',
                             borderColor: isActive
                               ? '#FFFFFF'
-                              : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
+                              : fieldErrors.priority
+                                ? '#EA580C'
+                                : isDark
+                                  ? '#1E293B'
+                                  : '#CBD5E1',
                           },
                         ]}
-                        onPress={() => setPriority(p)}
+                        onPress={() => {
+                          setPriority(p);
+                          if (fieldErrors.priority) {
+                            setFieldErrors((prev) => ({ ...prev, priority: '' }));
+                          }
+                        }}
                       >
                         <Text
                           style={[
@@ -1146,6 +1173,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                     );
                   })}
                 </View>
+                <FieldValidationTip message={fieldErrors.priority} />
               </View>
 
               {/* Planning In (Purchase Timeline) - 3 Options like Priority */}

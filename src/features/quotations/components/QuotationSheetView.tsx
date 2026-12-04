@@ -192,204 +192,204 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
                 </View>
               </View>
 
-            {/* Main Itemized Breakdown Table */}
-            <View style={styles.table}>
-              {/* Row 1: Car & Model */}
-              <View style={styles.tableRow}>
-                <View style={[styles.cell, styles.colLeft, styles.headerCell]}>
-                  <Text style={styles.cellLabel}>CAR: {data.sheetCarTitle || data.brandName || '-'}</Text>
+              {/* Main Itemized Breakdown Table */}
+              <View style={styles.table}>
+                {/* Row 1: Car & Model */}
+                <View style={styles.tableRow}>
+                  <View style={[styles.cell, styles.colLeft, styles.headerCell]}>
+                    <Text style={styles.cellLabel}>CAR: {data.sheetCarTitle || data.brandName || '-'}</Text>
+                  </View>
+                  <View style={[styles.cell, styles.colRight, styles.headerCell]}>
+                    <Text style={styles.cellLabel}>MODEL: {data.sheetModelTitle || data.variantName || '-'}</Text>
+                  </View>
                 </View>
-                <View style={[styles.cell, styles.colRight, styles.headerCell]}>
-                  <Text style={styles.cellLabel}>MODEL: {data.sheetModelTitle || data.variantName || '-'}</Text>
+
+                {/* Row 2: CSD Price */}
+                <View style={styles.tableRow}>
+                  <View style={[styles.cell, styles.colLeft]}>
+                    <Text style={styles.rowLabel}>CSD PRICE</Text>
+                  </View>
+                  <View style={[styles.cell, styles.colRight]}>
+                    <Text style={styles.rowValue}>{formatRowVal(b.csdPrice)}</Text>
+                  </View>
+                </View>
+
+                {/* Row 3: GUJARAT RTO */}
+                <View style={styles.tableRow}>
+                  <View style={[styles.cell, styles.colLeft]}>
+                    <Text style={styles.rowLabel}>GUJARAT RTO</Text>
+                  </View>
+                  <View style={[styles.cell, styles.colRight]}>
+                    <Text style={styles.rowValue}>{formatRowVal(b.gjRto)}</Text>
+                  </View>
+                </View>
+
+                {/* Row 4: BH RTO */}
+                <View style={styles.tableRow}>
+                  <View style={[styles.cell, styles.colLeft]}>
+                    <Text style={styles.rowLabel}>BH RTO</Text>
+                  </View>
+                  <View style={[styles.cell, styles.colRight]}>
+                    <Text style={styles.rowValue}>{formatRowVal(b.bhRto)}</Text>
+                  </View>
+                </View>
+
+                {/* Row 5: CRTM */}
+                <View style={styles.tableRow}>
+                  <View style={[styles.cell, styles.colLeft]}>
+                    <Text style={styles.rowLabel}>CRTM</Text>
+                  </View>
+                  <View style={[styles.cell, styles.colRight]}>
+                    <Text style={styles.rowValue}>{formatRowVal(b.crtm)}</Text>
+                  </View>
+                </View>
+
+                {/* Row 6: Insurance */}
+                <View style={styles.tableRow}>
+                  <View style={[styles.cell, styles.colLeft]}>
+                    <Text style={styles.rowLabel}>INSURANCE</Text>
+                  </View>
+                  <View style={[styles.cell, styles.colRight]}>
+                    <Text style={styles.rowValue}>{formatRowVal(b.insurance)}</Text>
+                  </View>
+                </View>
+
+                {/* Row 7: Accessories */}
+                <View style={styles.tableRow}>
+                  <View style={[styles.cell, styles.colLeft]}>
+                    <Text style={styles.rowLabel}>ACCESSORIES</Text>
+                  </View>
+                  <View style={[styles.cell, styles.colRight]}>
+                    <Text style={styles.rowValue}>{formatRowVal(b.accessories)}</Text>
+                  </View>
+                </View>
+
+                {/* Row 8: AMC */}
+                <View style={styles.tableRow}>
+                  <View style={[styles.cell, styles.colLeft]}>
+                    <Text style={styles.rowLabel}>AMC</Text>
+                  </View>
+                  <View style={[styles.cell, styles.colRight]}>
+                    <Text style={styles.rowValue}>{formatRowVal(b.amc)}</Text>
+                  </View>
+                </View>
+
+                {/* Row 9: MS Rewards */}
+                <View style={styles.tableRow}>
+                  <View style={[styles.cell, styles.colLeft]}>
+                    <Text style={styles.rowLabel}>MS REWARDS</Text>
+                  </View>
+                  <View style={[styles.cell, styles.colRight]}>
+                    <Text style={styles.rowValue}>{formatRowVal(b.msReward)}</Text>
+                  </View>
+                </View>
+
+                {/* Row 10: Service Charge */}
+                <View style={styles.tableRow}>
+                  <View style={[styles.cell, styles.colLeft]}>
+                    <Text style={styles.rowLabel}>SERVICE CHARGE</Text>
+                  </View>
+                  <View style={[styles.cell, styles.colRight]}>
+                    <Text style={styles.rowValue}>{formatRowVal(b.serviceCharge)}</Text>
+                  </View>
+                </View>
+
+                {/* Row 11: Model Difference */}
+                <View style={styles.tableRow}>
+                  <View style={[styles.cell, styles.colLeft]}>
+                    <Text style={styles.rowLabel}>MODEL DIFFERENCE</Text>
+                  </View>
+                  <View style={[styles.cell, styles.colRight]}>
+                    <Text style={styles.rowValue}>{formatRowVal(b.modelDifference)}</Text>
+                  </View>
+                </View>
+
+                {/* Row 12: Transportation */}
+                <View style={styles.tableRow}>
+                  <View style={[styles.cell, styles.colLeft]}>
+                    <Text style={styles.rowLabel}>TRANSPORTATION</Text>
+                  </View>
+                  <View style={[styles.cell, styles.colRight]}>
+                    <Text style={styles.rowValue}>{formatRowVal(b.transportation)}</Text>
+                  </View>
+                </View>
+
+                {/* Row 13: ON ROAD */}
+                <View style={[styles.tableRow, styles.grandTotalRow]}>
+                  <View style={[styles.cell, styles.colLeft, styles.grandTotalCell]}>
+                    <Text style={styles.grandTotalLabel}>ON ROAD</Text>
+                  </View>
+                  <View style={[styles.cell, styles.colRight, styles.grandTotalCell]}>
+                    <Text style={styles.grandTotalValue}>{formatInr(data.grandTotal)}</Text>
+                  </View>
+                </View>
+
+                {/* Delivery Price Note Row */}
+                <View style={[styles.tableRow, styles.deliveryNoticeRow]}>
+                  <Text style={styles.deliveryNoticeText}>
+                    Price applicable at the time of delivery
+                  </Text>
                 </View>
               </View>
 
-              {/* Row 2: CSD Price */}
-              <View style={styles.tableRow}>
-                <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>CSD PRICE</Text>
-                </View>
-                <View style={[styles.cell, styles.colRight]}>
-                  <Text style={styles.rowValue}>{formatRowVal(b.csdPrice)}</Text>
-                </View>
-              </View>
-
-              {/* Row 3: GUJARAT RTO */}
-              <View style={styles.tableRow}>
-                <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>GUJARAT RTO</Text>
-                </View>
-                <View style={[styles.cell, styles.colRight]}>
-                  <Text style={styles.rowValue}>{formatRowVal(b.gjRto)}</Text>
-                </View>
-              </View>
-
-              {/* Row 4: BH RTO */}
-              <View style={styles.tableRow}>
-                <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>BH RTO</Text>
-                </View>
-                <View style={[styles.cell, styles.colRight]}>
-                  <Text style={styles.rowValue}>{formatRowVal(b.bhRto)}</Text>
-                </View>
-              </View>
-
-              {/* Row 5: CRTM */}
-              <View style={styles.tableRow}>
-                <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>CRTM</Text>
-                </View>
-                <View style={[styles.cell, styles.colRight]}>
-                  <Text style={styles.rowValue}>{formatRowVal(b.crtm)}</Text>
-                </View>
-              </View>
-
-              {/* Row 6: Insurance */}
-              <View style={styles.tableRow}>
-                <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>INSURANCE</Text>
-                </View>
-                <View style={[styles.cell, styles.colRight]}>
-                  <Text style={styles.rowValue}>{formatRowVal(b.insurance)}</Text>
-                </View>
-              </View>
-
-              {/* Row 7: Accessories */}
-              <View style={styles.tableRow}>
-                <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>ACCESSORIES</Text>
-                </View>
-                <View style={[styles.cell, styles.colRight]}>
-                  <Text style={styles.rowValue}>{formatRowVal(b.accessories)}</Text>
-                </View>
-              </View>
-
-              {/* Row 8: AMC */}
-              <View style={styles.tableRow}>
-                <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>AMC</Text>
-                </View>
-                <View style={[styles.cell, styles.colRight]}>
-                  <Text style={styles.rowValue}>{formatRowVal(b.amc)}</Text>
-                </View>
-              </View>
-
-              {/* Row 9: MS Rewards */}
-              <View style={styles.tableRow}>
-                <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>MS REWARDS</Text>
-                </View>
-                <View style={[styles.cell, styles.colRight]}>
-                  <Text style={styles.rowValue}>{formatRowVal(b.msReward)}</Text>
-                </View>
-              </View>
-
-              {/* Row 10: Service Charge */}
-              <View style={styles.tableRow}>
-                <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>SERVICE CHARGE</Text>
-                </View>
-                <View style={[styles.cell, styles.colRight]}>
-                  <Text style={styles.rowValue}>{formatRowVal(b.serviceCharge)}</Text>
-                </View>
-              </View>
-
-              {/* Row 11: Model Difference */}
-              <View style={styles.tableRow}>
-                <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>MODEL DIFFERENCE</Text>
-                </View>
-                <View style={[styles.cell, styles.colRight]}>
-                  <Text style={styles.rowValue}>{formatRowVal(b.modelDifference)}</Text>
-                </View>
-              </View>
-
-              {/* Row 12: Transportation */}
-              <View style={styles.tableRow}>
-                <View style={[styles.cell, styles.colLeft]}>
-                  <Text style={styles.rowLabel}>TRANSPORTATION</Text>
-                </View>
-                <View style={[styles.cell, styles.colRight]}>
-                  <Text style={styles.rowValue}>{formatRowVal(b.transportation)}</Text>
-                </View>
-              </View>
-
-              {/* Row 13: ON ROAD */}
-              <View style={[styles.tableRow, styles.grandTotalRow]}>
-                <View style={[styles.cell, styles.colLeft, styles.grandTotalCell]}>
-                  <Text style={styles.grandTotalLabel}>ON ROAD</Text>
-                </View>
-                <View style={[styles.cell, styles.colRight, styles.grandTotalCell]}>
-                  <Text style={styles.grandTotalValue}>{formatInr(data.grandTotal)}</Text>
-                </View>
-              </View>
-
-              {/* Delivery Price Note Row */}
-              <View style={[styles.tableRow, styles.deliveryNoticeRow]}>
-                <Text style={styles.deliveryNoticeText}>
-                  Price applicable at the time of delivery
-                </Text>
-              </View>
-            </View>
-
-            {/* Terms & Conditions */}
-            <View style={styles.termsBox}>
-              <Text style={styles.termsHeading}>Terms &amp; Conditions:</Text>
-              <Text style={styles.termItem}>1. Insurance &amp; Registration charge may change at the time of delivery in case price change of car.</Text>
-              <Text style={styles.termItem}>2. Bank loan Quotation and Availability Certificate only issue after booking of car.</Text>
-              <Text style={styles.termItem}>3. Manufacturer reserves right to change model, colour, cosmetic parts w/o any prior notice.</Text>
-              <Text style={styles.termItem}>4. No interest will be paid on the deposit amount.</Text>
-              <Text style={styles.termItem}>5. Price will be applicable at the time of delivery.</Text>
-              <Text style={styles.termItem}>6. Subject to Ahmedabad Jurisdiction only.</Text>
-              <Text style={[styles.termItem, styles.termHighlight]}>
-                7. Municipal tax will be extra if applicable in your city.
-              </Text>
-            </View>
-
-            {/* Footer: Executive & Authorized Signatory */}
-            <View style={styles.sheetFooter}>
-              <View style={styles.execSection}>
-                <Text style={styles.execLine}>
-                  Executive: <Text style={styles.execName}>{data.executiveName || 'Admin User'}</Text>
-                </Text>
-                <Text style={styles.execContact}>
-                  Contact: <Text style={{ color: '#0F172A', fontWeight: '600' }}>{data.executivePhone ? `+91 ${String(data.executivePhone).replace(/^\+?91\s*/, '')}` : '+91 98000 11111'}</Text>
+              {/* Terms & Conditions */}
+              <View style={styles.termsBox}>
+                <Text style={styles.termsHeading}>Terms &amp; Conditions:</Text>
+                <Text style={styles.termItem}>1. Insurance &amp; Registration charge may change at the time of delivery in case price change of car.</Text>
+                <Text style={styles.termItem}>2. Bank loan Quotation and Availability Certificate only issue after booking of car.</Text>
+                <Text style={styles.termItem}>3. Manufacturer reserves right to change model, colour, cosmetic parts w/o any prior notice.</Text>
+                <Text style={styles.termItem}>4. No interest will be paid on the deposit amount.</Text>
+                <Text style={styles.termItem}>5. Price will be applicable at the time of delivery.</Text>
+                <Text style={styles.termItem}>6. Subject to Ahmedabad Jurisdiction only.</Text>
+                <Text style={[styles.termItem, styles.termHighlight]}>
+                  7. Municipal tax will be extra if applicable in your city.
                 </Text>
               </View>
 
-              <View style={styles.signatorySection}>
-                <Text style={styles.signatoryCompany}>For DEFENCE AUTOLINK</Text>
-                <Text style={styles.signatorySub}>
-                  (Authorized Multi-Brand Dealership Signatory)
-                </Text>
-              </View>
-            </View>
+              {/* Footer: Executive & Authorized Signatory */}
+              <View style={styles.sheetFooter}>
+                <View style={styles.execSection}>
+                  <Text style={styles.execLine}>
+                    Executive: <Text style={styles.execName}>{data.executiveName || 'Admin User'}</Text>
+                  </Text>
+                  <Text style={styles.execContact}>
+                    Contact: <Text style={{ color: '#0F172A', fontWeight: '600' }}>{data.executivePhone ? `+91 ${String(data.executivePhone).replace(/^\+?91\s*/, '')}` : '+91 98000 11111'}</Text>
+                  </Text>
+                </View>
 
-            {/* Official Letterhead Branches & Social Footer */}
-            <View style={styles.branchesFooter}>
-              <Text style={styles.branchesLabel}>: Branches :</Text>
-              <Text style={styles.branchesList}>
-                Ahmedabad - Gandhinagar - Dhrangadhra - Vadodara - Bhavnagar
-              </Text>
-              <View style={styles.socialRow}>
-                <TouchableOpacity
-                  style={styles.socialLink}
-                  onPress={() => Linking.openURL('https://www.defenceautolink.com').catch(() => {})}
-                  activeOpacity={0.7}
-                >
-                  <Globe size={13} color="#0284C7" />
-                  <Text style={styles.socialLinkText}>Website : www.defenceautolink.com</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.socialLink}
-                  onPress={() => Linking.openURL('https://instagram.com/defenceautolink').catch(() => {})}
-                  activeOpacity={0.7}
-                >
-                  <Camera size={13} color="#DC2626" />
-                  <Text style={styles.socialLinkText}>defenceautolink</Text>
-                </TouchableOpacity>
+                <View style={styles.signatorySection}>
+                  <Text style={styles.signatoryCompany}>For DEFENCE AUTOLINK</Text>
+                  <Text style={styles.signatorySub}>
+                    (Authorized Multi-Brand Dealership Signatory)
+                  </Text>
+                </View>
               </View>
-            </View>
+
+              {/* Official Letterhead Branches & Social Footer */}
+              <View style={styles.branchesFooter}>
+                <Text style={styles.branchesLabel}>: Branches :</Text>
+                <Text style={styles.branchesList}>
+                  Ahmedabad - Gandhinagar - Dhrangadhra - Vadodara - Bhavnagar
+                </Text>
+                <View style={styles.socialRow}>
+                  <TouchableOpacity
+                    style={styles.socialLink}
+                    onPress={() => Linking.openURL('https://www.defenceautolink.com').catch(() => { })}
+                    activeOpacity={0.7}
+                  >
+                    <Globe size={13} color="#0284C7" />
+                    <Text style={styles.socialLinkText}>Website : www.defenceautolink.com</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.socialLink}
+                    onPress={() => Linking.openURL('https://instagram.com/defenceautolink').catch(() => { })}
+                    activeOpacity={0.7}
+                  >
+                    <Camera size={13} color="#DC2626" />
+                    <Text style={styles.socialLinkText}>defenceautolink</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
             </View>
           </View>
         </ScrollView>

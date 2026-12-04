@@ -632,646 +632,646 @@ export const StaffCallRecordingsView: React.FC<StaffCallRecordingsViewProps> = (
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
           <View style={styles.listHeaderStack}>
-      {onSwitchToAudit ? (
-        <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
-          <TouchableOpacity
-            onPress={() => {
-              triggerHaptic('selection');
-              onSwitchToAudit();
-            }}
-            activeOpacity={0.85}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              backgroundColor: isDark ? '#1E293B' : '#E2E8F0',
-              paddingVertical: 9,
-              paddingHorizontal: 14,
-              borderRadius: 10,
-            }}
-          >
-            <ChevronLeft size={16} color={colors.textPrimary} />
-            <Text
-              style={{
-                color: colors.textPrimary,
-                fontWeight: '700',
-                fontSize: 13,
-              }}
-            >
-              Back to Team Call Recordings Audit
-            </Text>
-          </TouchableOpacity>
-        </View>
-      ) : null}
-      {/* Single-Line Horizontal KPI Deck (Matching LeadsScreen) */}
-      <View style={styles.kpiDeckWrapper}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.kpiDeckScroll}
-        >
-          {/* Card 1: Call Follow-Ups */}
-          <View
-            style={[
-              styles.kpiCard,
-              {
-                backgroundColor: isDark ? '#101726' : '#FFFFFF',
-                borderColor: cardBorder,
-                borderTopColor: '#2563EB',
-              },
-            ]}
-          >
-            <View style={styles.kpiTopRow}>
-              <View
-                style={[
-                  styles.kpiIconBox,
-                  { backgroundColor: isDark ? '#2563EB25' : '#2563EB15' },
-                ]}
-              >
-                <PhoneOutgoing size={14} color="#2563EB" strokeWidth={2.4} />
-              </View>
-              <Text style={styles.kpiCardLabel}>FOLLOW-UPS</Text>
-            </View>
-            <Text style={[styles.kpiCountText, { color: colors.textPrimary }]}>
-              {summary.call_follow_ups}
-            </Text>
-            <Text
-              style={[styles.kpiSubText, { color: colors.textSecondary }]}
-              numberOfLines={1}
-            >
-              Total Follow-ups: {summary.total_follow_ups}
-            </Text>
-          </View>
-
-          {/* Card 2: Recordings Uploaded */}
-          <View
-            style={[
-              styles.kpiCard,
-              {
-                backgroundColor: isDark ? '#101726' : '#FFFFFF',
-                borderColor: cardBorder,
-                borderTopColor: '#059669',
-              },
-            ]}
-          >
-            <View style={styles.kpiTopRow}>
-              <View
-                style={[
-                  styles.kpiIconBox,
-                  { backgroundColor: isDark ? '#05966925' : '#05966915' },
-                ]}
-              >
-                <Mic size={14} color="#059669" strokeWidth={2.4} />
-              </View>
-              <Text style={styles.kpiCardLabel}>UPLOADED</Text>
-            </View>
-            <Text style={[styles.kpiCountText, { color: colors.textPrimary }]}>
-              {summary.recordings_uploaded}
-            </Text>
-            <Text
-              style={[styles.kpiSubText, { color: colors.textSecondary }]}
-              numberOfLines={1}
-            >
-              {dateRangeLabel}
-            </Text>
-          </View>
-
-          {/* Card 3: Pending / Missing */}
-          <View
-            style={[
-              styles.kpiCard,
-              {
-                backgroundColor: isDark ? '#101726' : '#FFFFFF',
-                borderColor:
-                  summary.missing_count > 0
-                    ? isDark
-                      ? '#2D1B22'
-                      : '#FEE2E2'
-                    : cardBorder,
-                borderTopColor: missingAccent,
-              },
-            ]}
-          >
-            <View style={styles.kpiTopRow}>
-              <View
-                style={[
-                  styles.kpiIconBox,
-                  {
-                    backgroundColor: isDark
-                      ? `${missingAccent}25`
-                      : `${missingAccent}15`,
-                  },
-                ]}
-              >
-                {summary.missing_count > 0 ? (
-                  <AlertTriangle
-                    size={14}
-                    color={missingAccent}
-                    strokeWidth={2.4}
-                  />
-                ) : (
-                  <CheckCircle2
-                    size={14}
-                    color={missingAccent}
-                    strokeWidth={2.4}
-                  />
-                )}
-              </View>
-              <Text style={[styles.kpiCardLabel, { color: missingAccent }]}>
-                MISSING
-              </Text>
-            </View>
-            <Text style={[styles.kpiCountText, { color: missingAccent }]}>
-              {summary.missing_count}
-            </Text>
-            <Text
-              style={[styles.kpiSubText, { color: colors.textSecondary }]}
-              numberOfLines={1}
-            >
-              {summary.missing_count === 0 && summary.call_follow_ups > 0
-                ? 'All calls uploaded!'
-                : 'Upload to match calls'}
-            </Text>
-          </View>
-
-          {/* Card 4: Verification */}
-          <View
-            style={[
-              styles.kpiCard,
-              styles.kpiCardWide,
-              {
-                backgroundColor: isDark ? '#101726' : '#FFFFFF',
-                borderColor: cardBorder,
-                borderTopColor: '#D97706',
-              },
-            ]}
-          >
-            <View style={styles.kpiTopRow}>
-              <View
-                style={[
-                  styles.kpiIconBox,
-                  { backgroundColor: isDark ? '#D9770625' : '#D9770615' },
-                ]}
-              >
-                <ShieldCheck size={14} color="#D97706" strokeWidth={2.4} />
-              </View>
-              <Text style={styles.kpiCardLabel}>VERIFICATION</Text>
-            </View>
-            <View style={styles.kpiPillWrap}>
-              <View
-                style={[
-                  styles.miniBadge,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(16, 185, 129, 0.16)'
-                      : '#ECFDF5',
-                  },
-                ]}
-              >
-                <Text style={[styles.miniBadgeText, { color: colors.success }]}>
-                  {summary.verified_count} Verified
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.miniBadge,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(245, 158, 11, 0.16)'
-                      : '#FFFBEB',
-                  },
-                ]}
-              >
-                <Text style={[styles.miniBadgeText, { color: colors.warning }]}>
-                  {summary.pending_review} Pending
-                </Text>
-              </View>
-              {summary.flagged_count > 0 ? (
-                <View
-                  style={[
-                    styles.miniBadge,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(239, 68, 68, 0.16)'
-                        : '#FEF2F2',
-                    },
-                  ]}
-                >
-                  <Text style={[styles.miniBadgeText, { color: colors.danger }]}>
-                    {summary.flagged_count} Flagged
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          </View>
-        </ScrollView>
-      </View >
-
-      {/* Bulk Upload Card */}
-      < View
-        style={
-          [
-            styles.sectionCard,
-            { backgroundColor: cardSurface, borderColor: cardBorder },
-          ]}
-      >
-        <View style={styles.sectionHeaderRow}>
-          <View style={{ flex: 1 }}>
-            <View style={styles.sectionTitleRow}>
-              <CloudUpload size={18} color={colors.primary} />
-              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-                Bulk Upload Call Recordings
-              </Text>
-            </View>
-            <Text style={[styles.sectionHint, { color: colors.textSecondary }]}>
-              Select all recordings together for {todayStr} (no individual linking required).
-            </Text>
-          </View>
-          {selectedFiles.length > 0 ? (
-            <TouchableOpacity
-              onPress={() => setSelectedFiles([])}
-              disabled={isUploading}
-              style={[
-                styles.clearFilesBtn,
-                {
-                  borderColor: isDark ? 'rgba(239, 68, 68, 0.4)' : '#FECACA',
-                  backgroundColor: isDark ? 'rgba(239, 68, 68, 0.14)' : '#FEF2F2',
-                },
-              ]}
-            >
-              <Text style={[styles.clearFilesText, { color: colors.danger }]}>
-                Clear ({selectedFiles.length})
-              </Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
-
-        <TouchableOpacity
-          onPress={handlePickFiles}
-          disabled={isUploading}
-          activeOpacity={0.8}
-          style={[
-            styles.dropZone,
-            {
-              borderColor: colors.primary,
-              backgroundColor: isDark
-                ? 'rgba(189, 207, 121, 0.06)'
-                : 'rgba(74, 93, 35, 0.04)',
-              opacity: isUploading ? 0.6 : 1,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.dropIconCircle,
-              {
-                backgroundColor: isDark
-                  ? 'rgba(189, 207, 121, 0.14)'
-                  : '#E8F2D0',
-              },
-            ]}
-          >
-            <Mic size={24} color={colors.primary} />
-          </View>
-          <Text style={[styles.dropTitle, { color: colors.textPrimary }]}>
-            Tap to Select Call Recordings
-          </Text>
-          <Text style={[styles.dropSub, { color: colors.textSecondary }]}>
-            Multi-select audio files (.mp3, .m4a, .wav, .aac, .ogg, .amr, .3gp — max {MAX_FILE_SIZE_MB}MB/file)
-          </Text>
-        </TouchableOpacity>
-
-        {
-          selectedFiles.length > 0 ? (
-            <View
-              style={[
-                styles.queueBox,
-                {
-                  backgroundColor: isDark ? '#0D131F' : '#F8FAFC',
-                  borderColor: cardBorder,
-                },
-              ]}
-            >
-              <View style={styles.queueTopRow}>
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={[styles.queueTitle, { color: colors.textPrimary }]}>
-                    Selected: {selectedFiles.length} file
-                    {selectedFiles.length > 1 ? 's' : ''} ({formatBytes(totalSelectedSize)})
-                  </Text>
-                  {selectedFiles.some((f) => f.size > MAX_FILE_BYTES) ? (
-                    <Text style={[styles.oversizedCountHint, { color: colors.danger }]}>
-                      {selectedFiles.filter((f) => f.size > MAX_FILE_BYTES).length} file(s) &gt;{' '}
-                      {MAX_FILE_SIZE_MB}MB (will skip)
-                    </Text>
-                  ) : null}
-                </View>
+            {onSwitchToAudit ? (
+              <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
                 <TouchableOpacity
-                  onPress={handlePickFiles}
-                  disabled={isUploading}
-                  style={[
-                    styles.addMoreBtn,
-                    {
-                      borderColor: colors.primary,
-                      backgroundColor: isDark
-                        ? 'rgba(189, 207, 121, 0.12)'
-                        : '#F2F5E8',
-                    },
-                  ]}
+                  onPress={() => {
+                    triggerHaptic('selection');
+                    onSwitchToAudit();
+                  }}
+                  activeOpacity={0.85}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    backgroundColor: isDark ? '#1E293B' : '#E2E8F0',
+                    paddingVertical: 9,
+                    paddingHorizontal: 14,
+                    borderRadius: 10,
+                  }}
                 >
-                  <Plus size={13} color={colors.primary} />
-                  <Text style={[styles.addMoreText, { color: colors.primary }]}>
-                    Add More
+                  <ChevronLeft size={16} color={colors.textPrimary} />
+                  <Text
+                    style={{
+                      color: colors.textPrimary,
+                      fontWeight: '700',
+                      fontSize: 13,
+                    }}
+                  >
+                    Back to Team Call Recordings Audit
                   </Text>
                 </TouchableOpacity>
               </View>
-
-              <View style={styles.fileChipList}>
-                {selectedFiles.map((file, idx) => {
-                  const isTooLarge = file.size > MAX_FILE_BYTES;
-                  return (
+            ) : null}
+            {/* Single-Line Horizontal KPI Deck (Matching LeadsScreen) */}
+            <View style={styles.kpiDeckWrapper}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.kpiDeckScroll}
+              >
+                {/* Card 1: Call Follow-Ups */}
+                <View
+                  style={[
+                    styles.kpiCard,
+                    {
+                      backgroundColor: isDark ? '#101726' : '#FFFFFF',
+                      borderColor: cardBorder,
+                      borderTopColor: '#2563EB',
+                    },
+                  ]}
+                >
+                  <View style={styles.kpiTopRow}>
                     <View
-                      key={`${file.name}_${file.size}_${idx}`}
                       style={[
-                        styles.fileChip,
+                        styles.kpiIconBox,
+                        { backgroundColor: isDark ? '#2563EB25' : '#2563EB15' },
+                      ]}
+                    >
+                      <PhoneOutgoing size={14} color="#2563EB" strokeWidth={2.4} />
+                    </View>
+                    <Text style={styles.kpiCardLabel}>FOLLOW-UPS</Text>
+                  </View>
+                  <Text style={[styles.kpiCountText, { color: colors.textPrimary }]}>
+                    {summary.call_follow_ups}
+                  </Text>
+                  <Text
+                    style={[styles.kpiSubText, { color: colors.textSecondary }]}
+                    numberOfLines={1}
+                  >
+                    Total Follow-ups: {summary.total_follow_ups}
+                  </Text>
+                </View>
+
+                {/* Card 2: Recordings Uploaded */}
+                <View
+                  style={[
+                    styles.kpiCard,
+                    {
+                      backgroundColor: isDark ? '#101726' : '#FFFFFF',
+                      borderColor: cardBorder,
+                      borderTopColor: '#059669',
+                    },
+                  ]}
+                >
+                  <View style={styles.kpiTopRow}>
+                    <View
+                      style={[
+                        styles.kpiIconBox,
+                        { backgroundColor: isDark ? '#05966925' : '#05966915' },
+                      ]}
+                    >
+                      <Mic size={14} color="#059669" strokeWidth={2.4} />
+                    </View>
+                    <Text style={styles.kpiCardLabel}>UPLOADED</Text>
+                  </View>
+                  <Text style={[styles.kpiCountText, { color: colors.textPrimary }]}>
+                    {summary.recordings_uploaded}
+                  </Text>
+                  <Text
+                    style={[styles.kpiSubText, { color: colors.textSecondary }]}
+                    numberOfLines={1}
+                  >
+                    {dateRangeLabel}
+                  </Text>
+                </View>
+
+                {/* Card 3: Pending / Missing */}
+                <View
+                  style={[
+                    styles.kpiCard,
+                    {
+                      backgroundColor: isDark ? '#101726' : '#FFFFFF',
+                      borderColor:
+                        summary.missing_count > 0
+                          ? isDark
+                            ? '#2D1B22'
+                            : '#FEE2E2'
+                          : cardBorder,
+                      borderTopColor: missingAccent,
+                    },
+                  ]}
+                >
+                  <View style={styles.kpiTopRow}>
+                    <View
+                      style={[
+                        styles.kpiIconBox,
                         {
-                          backgroundColor: isTooLarge
-                            ? isDark
-                              ? 'rgba(239, 68, 68, 0.12)'
-                              : '#FEF2F2'
-                            : cardSurface,
-                          borderColor: isTooLarge ? colors.danger : cardBorder,
+                          backgroundColor: isDark
+                            ? `${missingAccent}25`
+                            : `${missingAccent}15`,
                         },
                       ]}
                     >
-                      {isTooLarge ? (
-                        <AlertTriangle size={14} color={colors.danger} />
+                      {summary.missing_count > 0 ? (
+                        <AlertTriangle
+                          size={14}
+                          color={missingAccent}
+                          strokeWidth={2.4}
+                        />
                       ) : (
-                        <FileAudio size={14} color={colors.primary} />
+                        <CheckCircle2
+                          size={14}
+                          color={missingAccent}
+                          strokeWidth={2.4}
+                        />
                       )}
-                      <View style={{ flex: 1 }}>
-                        <Text
-                          style={[styles.fileName, { color: colors.textPrimary }]}
-                          numberOfLines={1}
-                        >
-                          {file.name}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.fileSize,
-                            { color: isTooLarge ? colors.danger : colors.textMuted },
-                          ]}
-                        >
-                          {formatBytes(file.size)}
-                          {isTooLarge ? ` > ${MAX_FILE_SIZE_MB}MB` : ''}
-                        </Text>
-                      </View>
-                      {!isUploading ? (
-                        <TouchableOpacity
-                          onPress={() => handleRemoveFile(idx)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        >
-                          <X size={16} color={colors.danger} />
-                        </TouchableOpacity>
-                      ) : null}
                     </View>
-                  );
-                })}
-              </View>
-
-              <Text style={[styles.noteLabel, { color: colors.textSecondary }]}>
-                Optional Note (applies to this batch)
-              </Text>
-              <TextInput
-                value={batchNotes}
-                onChangeText={setBatchNotes}
-                editable={!isUploading}
-                placeholder="e.g., Evening follow-up recordings (10 calls)"
-                placeholderTextColor={colors.inputPlaceholder}
-                style={[
-                  styles.noteInput,
-                  {
-                    backgroundColor: colors.inputBg,
-                    borderColor: colors.inputBorder,
-                    color: colors.textPrimary,
-                  },
-                ]}
-              />
-
-              <TouchableOpacity
-                onPress={handleBulkUpload}
-                disabled={isUploading}
-                activeOpacity={0.85}
-                style={[
-                  styles.uploadBtn,
-                  {
-                    backgroundColor: colors.primary,
-                    opacity: isUploading ? 0.8 : 1,
-                  },
-                ]}
-              >
-                {isUploading ? (
-                  <>
-                    <ActivityIndicator
-                      size="small"
-                      color={isDark ? '#0B111A' : '#FFFFFF'}
-                    />
-                    <Text
-                      style={[
-                        styles.uploadBtnText,
-                        { color: isDark ? '#0B111A' : '#FFFFFF' },
-                      ]}
-                    >
-                      Uploading {uploadProgress.completed}/{uploadProgress.total}...
+                    <Text style={[styles.kpiCardLabel, { color: missingAccent }]}>
+                      MISSING
                     </Text>
-                  </>
-                ) : (
-                  <>
-                    <CloudUpload
-                      size={16}
-                      color={isDark ? '#0B111A' : '#FFFFFF'}
-                    />
-                    <Text
-                      style={[
-                        styles.uploadBtnText,
-                        { color: isDark ? '#0B111A' : '#FFFFFF' },
-                      ]}
-                    >
-                      Upload All {selectedFiles.length} Recording
-                      {selectedFiles.length > 1 ? 's' : ''}
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
+                  </View>
+                  <Text style={[styles.kpiCountText, { color: missingAccent }]}>
+                    {summary.missing_count}
+                  </Text>
+                  <Text
+                    style={[styles.kpiSubText, { color: colors.textSecondary }]}
+                    numberOfLines={1}
+                  >
+                    {summary.missing_count === 0 && summary.call_follow_ups > 0
+                      ? 'All calls uploaded!'
+                      : 'Upload to match calls'}
+                  </Text>
+                </View>
 
-              {isUploading ? (
+                {/* Card 4: Verification */}
                 <View
                   style={[
-                    styles.progressTrack,
-                    { backgroundColor: isDark ? '#1E293B' : '#E2E8F0' },
+                    styles.kpiCard,
+                    styles.kpiCardWide,
+                    {
+                      backgroundColor: isDark ? '#101726' : '#FFFFFF',
+                      borderColor: cardBorder,
+                      borderTopColor: '#D97706',
+                    },
                   ]}
                 >
-                  <View
+                  <View style={styles.kpiTopRow}>
+                    <View
+                      style={[
+                        styles.kpiIconBox,
+                        { backgroundColor: isDark ? '#D9770625' : '#D9770615' },
+                      ]}
+                    >
+                      <ShieldCheck size={14} color="#D97706" strokeWidth={2.4} />
+                    </View>
+                    <Text style={styles.kpiCardLabel}>VERIFICATION</Text>
+                  </View>
+                  <View style={styles.kpiPillWrap}>
+                    <View
+                      style={[
+                        styles.miniBadge,
+                        {
+                          backgroundColor: isDark
+                            ? 'rgba(16, 185, 129, 0.16)'
+                            : '#ECFDF5',
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.miniBadgeText, { color: colors.success }]}>
+                        {summary.verified_count} Verified
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.miniBadge,
+                        {
+                          backgroundColor: isDark
+                            ? 'rgba(245, 158, 11, 0.16)'
+                            : '#FFFBEB',
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.miniBadgeText, { color: colors.warning }]}>
+                        {summary.pending_review} Pending
+                      </Text>
+                    </View>
+                    {summary.flagged_count > 0 ? (
+                      <View
+                        style={[
+                          styles.miniBadge,
+                          {
+                            backgroundColor: isDark
+                              ? 'rgba(239, 68, 68, 0.16)'
+                              : '#FEF2F2',
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.miniBadgeText, { color: colors.danger }]}>
+                          {summary.flagged_count} Flagged
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
+              </ScrollView>
+            </View >
+
+            {/* Bulk Upload Card */}
+            < View
+              style={
+                [
+                  styles.sectionCard,
+                  { backgroundColor: cardSurface, borderColor: cardBorder },
+                ]}
+            >
+              <View style={styles.sectionHeaderRow}>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.sectionTitleRow}>
+                    <CloudUpload size={18} color={colors.primary} />
+                    <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+                      Bulk Upload Call Recordings
+                    </Text>
+                  </View>
+                  <Text style={[styles.sectionHint, { color: colors.textSecondary }]}>
+                    Select all recordings together for {todayStr} (no individual linking required).
+                  </Text>
+                </View>
+                {selectedFiles.length > 0 ? (
+                  <TouchableOpacity
+                    onPress={() => setSelectedFiles([])}
+                    disabled={isUploading}
                     style={[
-                      styles.progressFill,
+                      styles.clearFilesBtn,
                       {
-                        width: `${uploadProgress.percent}%`,
-                        backgroundColor: colors.primary,
+                        borderColor: isDark ? 'rgba(239, 68, 68, 0.4)' : '#FECACA',
+                        backgroundColor: isDark ? 'rgba(239, 68, 68, 0.14)' : '#FEF2F2',
                       },
                     ]}
-                  />
-                </View>
-              ) : null}
-            </View>
-          ) : null
-        }
-      </View >
+                  >
+                    <Text style={[styles.clearFilesText, { color: colors.danger }]}>
+                      Clear ({selectedFiles.length})
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
 
-      {/* Date Filter Bar */}
-      < View
-        style={
-          [
-            styles.sectionCard,
-            { backgroundColor: cardSurface, borderColor: cardBorder },
-          ]}
-      >
-        <View style={styles.dateRow}>
-          <TouchableOpacity
-            onPress={() => setDatePickerTarget('from')}
-            style={[
-              styles.dateInputBtn,
-              {
-                backgroundColor: colors.inputBg,
-                borderColor: colors.inputBorder,
-              },
-            ]}
-          >
-            <Calendar size={14} color={colors.primary} />
-            <View>
-              <Text style={[styles.dateInputLabel, { color: colors.textMuted }]}>
-                From Date
-              </Text>
-              <Text style={[styles.dateInputVal, { color: colors.textPrimary }]}>
-                {fromDate || 'Any'}
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => setDatePickerTarget('to')}
-            style={[
-              styles.dateInputBtn,
-              {
-                backgroundColor: colors.inputBg,
-                borderColor: colors.inputBorder,
-              },
-            ]}
-          >
-            <Calendar size={14} color={colors.primary} />
-            <View>
-              <Text style={[styles.dateInputLabel, { color: colors.textMuted }]}>
-                To Date
-              </Text>
-              <Text style={[styles.dateInputVal, { color: colors.textPrimary }]}>
-                {toDate || 'Any'}
-              </Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.quickDateRow}>
-          <Text style={[styles.quickLabel, { color: colors.textSecondary }]}>
-            Quick Date:
-          </Text>
-          {[
-            {
-              label: 'All (Clear)',
-              active: isAllDates,
-              onPress: () => {
-                setFromDate('');
-                setToDate('');
-              },
-            },
-            {
-              label: 'Today',
-              active: isTodaySelected,
-              onPress: () => {
-                const t = getTodayDate();
-                setFromDate(t);
-                setToDate(t);
-              },
-            },
-            {
-              label: 'Yesterday',
-              active: isYesterdaySelected,
-              onPress: () => {
-                const y = getYesterdayDate();
-                setFromDate(y);
-                setToDate(y);
-              },
-            },
-          ].map((pill) => (
-            <TouchableOpacity
-              key={pill.label}
-              onPress={() => {
-                triggerHaptic('selection');
-                pill.onPress();
-              }}
-              style={[
-                styles.quickPill,
-                {
-                  backgroundColor: pill.active
-                    ? colors.primary
-                    : isDark
-                      ? '#1E293B'
-                      : '#F1F5F9',
-                  borderColor: pill.active ? colors.primary : cardBorder,
-                },
-              ]}
-            >
-              <Text
+              <TouchableOpacity
+                onPress={handlePickFiles}
+                disabled={isUploading}
+                activeOpacity={0.8}
                 style={[
-                  styles.quickPillText,
+                  styles.dropZone,
                   {
-                    color: pill.active
-                      ? isDark
-                        ? '#0B111A'
-                        : '#FFFFFF'
-                      : colors.textPrimary,
+                    borderColor: colors.primary,
+                    backgroundColor: isDark
+                      ? 'rgba(189, 207, 121, 0.06)'
+                      : 'rgba(74, 93, 35, 0.04)',
+                    opacity: isUploading ? 0.6 : 1,
                   },
                 ]}
               >
-                {pill.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View >
+                <View
+                  style={[
+                    styles.dropIconCircle,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(189, 207, 121, 0.14)'
+                        : '#E8F2D0',
+                    },
+                  ]}
+                >
+                  <Mic size={24} color={colors.primary} />
+                </View>
+                <Text style={[styles.dropTitle, { color: colors.textPrimary }]}>
+                  Tap to Select Call Recordings
+                </Text>
+                <Text style={[styles.dropSub, { color: colors.textSecondary }]}>
+                  Multi-select audio files (.mp3, .m4a, .wav, .aac, .ogg, .amr, .3gp — max {MAX_FILE_SIZE_MB}MB/file)
+                </Text>
+              </TouchableOpacity>
 
-      {/* Daily Follow-Ups & Call Recordings Header */}
-      <View
-        style={[
-          styles.listTitleCard,
-          { backgroundColor: cardSurface, borderColor: cardBorder },
-        ]}
-      >
-        <View style={styles.listHeaderRow}>
-          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-            Daily Follow-Ups & Recordings
-          </Text>
-          <View
-            style={[
-              styles.countBadge,
-              { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' },
-            ]}
-          >
-            <Text style={[styles.countBadgeText, { color: colors.textSecondary }]}>
-              {totalDays} Days
-            </Text>
+              {
+                selectedFiles.length > 0 ? (
+                  <View
+                    style={[
+                      styles.queueBox,
+                      {
+                        backgroundColor: isDark ? '#0D131F' : '#F8FAFC',
+                        borderColor: cardBorder,
+                      },
+                    ]}
+                  >
+                    <View style={styles.queueTopRow}>
+                      <View style={{ flex: 1, paddingRight: 8 }}>
+                        <Text style={[styles.queueTitle, { color: colors.textPrimary }]}>
+                          Selected: {selectedFiles.length} file
+                          {selectedFiles.length > 1 ? 's' : ''} ({formatBytes(totalSelectedSize)})
+                        </Text>
+                        {selectedFiles.some((f) => f.size > MAX_FILE_BYTES) ? (
+                          <Text style={[styles.oversizedCountHint, { color: colors.danger }]}>
+                            {selectedFiles.filter((f) => f.size > MAX_FILE_BYTES).length} file(s) &gt;{' '}
+                            {MAX_FILE_SIZE_MB}MB (will skip)
+                          </Text>
+                        ) : null}
+                      </View>
+                      <TouchableOpacity
+                        onPress={handlePickFiles}
+                        disabled={isUploading}
+                        style={[
+                          styles.addMoreBtn,
+                          {
+                            borderColor: colors.primary,
+                            backgroundColor: isDark
+                              ? 'rgba(189, 207, 121, 0.12)'
+                              : '#F2F5E8',
+                          },
+                        ]}
+                      >
+                        <Plus size={13} color={colors.primary} />
+                        <Text style={[styles.addMoreText, { color: colors.primary }]}>
+                          Add More
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.fileChipList}>
+                      {selectedFiles.map((file, idx) => {
+                        const isTooLarge = file.size > MAX_FILE_BYTES;
+                        return (
+                          <View
+                            key={`${file.name}_${file.size}_${idx}`}
+                            style={[
+                              styles.fileChip,
+                              {
+                                backgroundColor: isTooLarge
+                                  ? isDark
+                                    ? 'rgba(239, 68, 68, 0.12)'
+                                    : '#FEF2F2'
+                                  : cardSurface,
+                                borderColor: isTooLarge ? colors.danger : cardBorder,
+                              },
+                            ]}
+                          >
+                            {isTooLarge ? (
+                              <AlertTriangle size={14} color={colors.danger} />
+                            ) : (
+                              <FileAudio size={14} color={colors.primary} />
+                            )}
+                            <View style={{ flex: 1 }}>
+                              <Text
+                                style={[styles.fileName, { color: colors.textPrimary }]}
+                                numberOfLines={1}
+                              >
+                                {file.name}
+                              </Text>
+                              <Text
+                                style={[
+                                  styles.fileSize,
+                                  { color: isTooLarge ? colors.danger : colors.textMuted },
+                                ]}
+                              >
+                                {formatBytes(file.size)}
+                                {isTooLarge ? ` > ${MAX_FILE_SIZE_MB}MB` : ''}
+                              </Text>
+                            </View>
+                            {!isUploading ? (
+                              <TouchableOpacity
+                                onPress={() => handleRemoveFile(idx)}
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                              >
+                                <X size={16} color={colors.danger} />
+                              </TouchableOpacity>
+                            ) : null}
+                          </View>
+                        );
+                      })}
+                    </View>
+
+                    <Text style={[styles.noteLabel, { color: colors.textSecondary }]}>
+                      Optional Note (applies to this batch)
+                    </Text>
+                    <TextInput
+                      value={batchNotes}
+                      onChangeText={setBatchNotes}
+                      editable={!isUploading}
+                      placeholder="e.g., Evening follow-up recordings (10 calls)"
+                      placeholderTextColor={colors.inputPlaceholder}
+                      style={[
+                        styles.noteInput,
+                        {
+                          backgroundColor: colors.inputBg,
+                          borderColor: colors.inputBorder,
+                          color: colors.textPrimary,
+                        },
+                      ]}
+                    />
+
+                    <TouchableOpacity
+                      onPress={handleBulkUpload}
+                      disabled={isUploading}
+                      activeOpacity={0.85}
+                      style={[
+                        styles.uploadBtn,
+                        {
+                          backgroundColor: colors.primary,
+                          opacity: isUploading ? 0.8 : 1,
+                        },
+                      ]}
+                    >
+                      {isUploading ? (
+                        <>
+                          <ActivityIndicator
+                            size="small"
+                            color={isDark ? '#0B111A' : '#FFFFFF'}
+                          />
+                          <Text
+                            style={[
+                              styles.uploadBtnText,
+                              { color: isDark ? '#0B111A' : '#FFFFFF' },
+                            ]}
+                          >
+                            Uploading {uploadProgress.completed}/{uploadProgress.total}...
+                          </Text>
+                        </>
+                      ) : (
+                        <>
+                          <CloudUpload
+                            size={16}
+                            color={isDark ? '#0B111A' : '#FFFFFF'}
+                          />
+                          <Text
+                            style={[
+                              styles.uploadBtnText,
+                              { color: isDark ? '#0B111A' : '#FFFFFF' },
+                            ]}
+                          >
+                            Upload All {selectedFiles.length} Recording
+                            {selectedFiles.length > 1 ? 's' : ''}
+                          </Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+
+                    {isUploading ? (
+                      <View
+                        style={[
+                          styles.progressTrack,
+                          { backgroundColor: isDark ? '#1E293B' : '#E2E8F0' },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.progressFill,
+                            {
+                              width: `${uploadProgress.percent}%`,
+                              backgroundColor: colors.primary,
+                            },
+                          ]}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null
+              }
+            </View >
+
+            {/* Date Filter Bar */}
+            < View
+              style={
+                [
+                  styles.sectionCard,
+                  { backgroundColor: cardSurface, borderColor: cardBorder },
+                ]}
+            >
+              <View style={styles.dateRow}>
+                <TouchableOpacity
+                  onPress={() => setDatePickerTarget('from')}
+                  style={[
+                    styles.dateInputBtn,
+                    {
+                      backgroundColor: colors.inputBg,
+                      borderColor: colors.inputBorder,
+                    },
+                  ]}
+                >
+                  <Calendar size={14} color={colors.primary} />
+                  <View>
+                    <Text style={[styles.dateInputLabel, { color: colors.textMuted }]}>
+                      From Date
+                    </Text>
+                    <Text style={[styles.dateInputVal, { color: colors.textPrimary }]}>
+                      {fromDate || 'Any'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => setDatePickerTarget('to')}
+                  style={[
+                    styles.dateInputBtn,
+                    {
+                      backgroundColor: colors.inputBg,
+                      borderColor: colors.inputBorder,
+                    },
+                  ]}
+                >
+                  <Calendar size={14} color={colors.primary} />
+                  <View>
+                    <Text style={[styles.dateInputLabel, { color: colors.textMuted }]}>
+                      To Date
+                    </Text>
+                    <Text style={[styles.dateInputVal, { color: colors.textPrimary }]}>
+                      {toDate || 'Any'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.quickDateRow}>
+                <Text style={[styles.quickLabel, { color: colors.textSecondary }]}>
+                  Quick Date:
+                </Text>
+                {[
+                  {
+                    label: 'All (Clear)',
+                    active: isAllDates,
+                    onPress: () => {
+                      setFromDate('');
+                      setToDate('');
+                    },
+                  },
+                  {
+                    label: 'Today',
+                    active: isTodaySelected,
+                    onPress: () => {
+                      const t = getTodayDate();
+                      setFromDate(t);
+                      setToDate(t);
+                    },
+                  },
+                  {
+                    label: 'Yesterday',
+                    active: isYesterdaySelected,
+                    onPress: () => {
+                      const y = getYesterdayDate();
+                      setFromDate(y);
+                      setToDate(y);
+                    },
+                  },
+                ].map((pill) => (
+                  <TouchableOpacity
+                    key={pill.label}
+                    onPress={() => {
+                      triggerHaptic('selection');
+                      pill.onPress();
+                    }}
+                    style={[
+                      styles.quickPill,
+                      {
+                        backgroundColor: pill.active
+                          ? colors.primary
+                          : isDark
+                            ? '#1E293B'
+                            : '#F1F5F9',
+                        borderColor: pill.active ? colors.primary : cardBorder,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.quickPillText,
+                        {
+                          color: pill.active
+                            ? isDark
+                              ? '#0B111A'
+                              : '#FFFFFF'
+                            : colors.textPrimary,
+                        },
+                      ]}
+                    >
+                      {pill.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View >
+
+            {/* Daily Follow-Ups & Call Recordings Header */}
+            <View
+              style={[
+                styles.listTitleCard,
+                { backgroundColor: cardSurface, borderColor: cardBorder },
+              ]}
+            >
+              <View style={styles.listHeaderRow}>
+                <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+                  Daily Follow-Ups & Recordings
+                </Text>
+                <View
+                  style={[
+                    styles.countBadge,
+                    { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' },
+                  ]}
+                >
+                  <Text style={[styles.countBadgeText, { color: colors.textSecondary }]}>
+                    {totalDays} Days
+                  </Text>
+                </View>
+              </View>
+            </View>
           </View>
-        </View>
-      </View>
-    </View>
         }
         ListEmptyComponent={
           isLoading ? (

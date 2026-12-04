@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -26,6 +26,7 @@ import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { showSuccessToast, showErrorToast } from '../../../core/utils/toast';
 import { extractApiErrorMessage, getApiResponseError } from '../../../core/utils/followUpOptions';
+import { FieldValidationTip } from '../../../shared';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 import {
   INSURANCE_TYPES,
@@ -142,14 +143,31 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const fieldYRef = useRef<Record<string, number>>({});
+
+  const clearFieldError = (...keys: string[]) => {
+    setFieldErrors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const key of keys) {
+        if (next[key]) {
+          next[key] = '';
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  };
+
+  const getFieldBorderColor = (hasError?: string) =>
+    hasError ? '#EA580C' : isDark ? '#334155' : '#CBD5E1';
 
   useEffect(() => {
     if (visible) {
       insuranceService.getCompanies().then((res) => {
-        if (res && res.length > 0) {
-          setCompanyList(res);
-          setCompany((curr) => (curr && res.includes(curr) ? curr : (curr || res[0])));
-        }
+        setCompanyList(Array.isArray(res) ? res : []);
       });
     }
   }, [visible]);
@@ -160,20 +178,23 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
       const initialStart = toDisplayDate(currExp);
       const initialExp = calculateExpiryFromStart(initialStart);
 
-      setCompany(record.insurance_company || '');
+      setCompany('');
+      setCompanySearch('');
       setPolicyNumber(record.policy_number ? `${record.policy_number}-RNW` : '');
       setInsuranceType(record.insurance_type || 'Standard');
       setVehicleNumber(
         record.vehicle_number ||
-          record.registration_number ||
-          record.vin_chassis_number ||
-          ''
+        record.registration_number ||
+        record.vin_chassis_number ||
+        ''
       );
       setStartDate(initialStart);
       setExpiryDate(initialExp);
       setPremiumAmount(record.premium_amount ? String(record.premium_amount) : '');
       setReminderDays(record.reminder_days_before || 15);
       setNotes('');
+      setFieldErrors({});
+      setSubmitError(null);
     }
   }, [visible, record?.id]);
 
@@ -182,22 +203,42 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
     setStartDate(display);
     const calculated = calculateExpiryFromStart(display);
     setExpiryDate(calculated);
+    clearFieldError('startDate', 'expiryDate');
   };
 
   const handleSubmit = async () => {
     if (!record) return;
     setSubmitError(null);
+    const nextErrors: Record<string, string> = {};
 
+    if (!company.trim()) {
+      nextErrors.company = 'Please select an insurance company.';
+    }
     if (!policyNumber.trim()) {
-      setSubmitError('Please fill in New Policy Number.');
-      showErrorToast('Required Field', 'Please enter New Policy Number.');
+      nextErrors.policyNumber = 'Please fill in this field.';
+    }
+    if (!startDate.trim()) {
+      nextErrors.startDate = 'Please select date.';
+    }
+    if (!expiryDate.trim()) {
+      nextErrors.expiryDate = 'Please select date.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      triggerHaptic('notificationWarning');
+      const targetKey = nextErrors.company
+        ? 'company'
+        : nextErrors.policyNumber
+          ? 'policyNumber'
+          : 'datesRow';
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, (fieldYRef.current[targetKey] ?? 0) - 8),
+        animated: true,
+      });
       return;
     }
-    if (!startDate) {
-      setSubmitError('Please select Policy Start Date.');
-      showErrorToast('Required Field', 'Please select Policy Start Date.');
-      return;
-    }
+    setFieldErrors({});
 
     triggerHaptic('notificationSuccess');
     setIsSubmitting(true);
@@ -314,6 +355,7 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
           </View>
 
           <ScrollView
+            ref={scrollRef}
             style={styles.scrollBody}
             contentContainerStyle={[
               styles.scrollContent,
@@ -375,7 +417,12 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
             </View>
 
             {/* Insurance Provider / Company */}
-            <View style={styles.formGroup}>
+            <View
+              style={styles.formGroup}
+              onLayout={(e) => {
+                fieldYRef.current.company = e.nativeEvent.layout.y;
+              }}
+            >
               <Text
                 style={[
                   styles.formLabel,
@@ -389,7 +436,7 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
                   styles.selectInput,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                    borderColor: getFieldBorderColor(fieldErrors.company),
                   },
                 ]}
                 onPress={() => setShowCompanyPicker(true)}
@@ -397,18 +444,24 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
                 <Text
                   style={[
                     styles.selectValue,
-                    { color: isDark ? '#F1F5F9' : '#0F172A' },
+                    { color: company ? (isDark ? '#F1F5F9' : '#0F172A') : '#94A3B8' },
                   ]}
                   numberOfLines={1}
                 >
-                  {company}
+                  {company || 'Select Insurance Company'}
                 </Text>
                 <ChevronDown size={18} color={isDark ? '#94A3B8' : '#64748B'} />
               </TouchableOpacity>
+              <FieldValidationTip message={fieldErrors.company} />
             </View>
 
             {/* New Policy Number */}
-            <View style={styles.formGroup}>
+            <View
+              style={styles.formGroup}
+              onLayout={(e) => {
+                fieldYRef.current.policyNumber = e.nativeEvent.layout.y;
+              }}
+            >
               <Text
                 style={[
                   styles.formLabel,
@@ -422,15 +475,19 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
                   styles.textInput,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                    borderColor: getFieldBorderColor(fieldErrors.policyNumber),
                     color: isDark ? '#F1F5F9' : '#0F172A',
                   },
                 ]}
                 placeholder="e.g. POL-2027-123456"
                 placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
                 value={policyNumber}
-                onChangeText={setPolicyNumber}
+                onChangeText={(val) => {
+                  setPolicyNumber(val);
+                  clearFieldError('policyNumber');
+                }}
               />
+              <FieldValidationTip message={fieldErrors.policyNumber} />
             </View>
 
             {/* Vehicle Number / Reg No */}
@@ -492,7 +549,12 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
             </View>
 
             {/* Dates: New Start & New Expiry */}
-            <View style={styles.twoColRow}>
+            <View
+              style={styles.twoColRow}
+              onLayout={(e) => {
+                fieldYRef.current.datesRow = e.nativeEvent.layout.y;
+              }}
+            >
               <View style={styles.col}>
                 <Text
                   style={[
@@ -507,7 +569,7 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
                     styles.dateBtn,
                     {
                       backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.startDate),
                     },
                   ]}
                   onPress={() => setShowStartDatePicker(true)}
@@ -522,6 +584,7 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
                   </Text>
                   <Calendar size={16} color={isDark ? '#94A3B8' : '#64748B'} />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.startDate} />
               </View>
 
               <View style={styles.col}>
@@ -538,7 +601,7 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
                     styles.dateBtn,
                     {
                       backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.expiryDate),
                     },
                   ]}
                   onPress={() => setShowExpiryDatePicker(true)}
@@ -553,6 +616,7 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
                   </Text>
                   <Calendar size={16} color={isDark ? '#94A3B8' : '#64748B'} />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.expiryDate} />
               </View>
             </View>
 
@@ -727,6 +791,7 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
         onClose={() => setShowExpiryDatePicker(false)}
         onSelectDate={(d) => {
           setExpiryDate(toDisplayDate(d));
+          clearFieldError('expiryDate');
           setShowExpiryDatePicker(false);
         }}
       />
@@ -810,36 +875,15 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
             </View>
 
             <ScrollView style={{ maxHeight: 340 }}>
-              {companySearch.trim() &&
-              !companyList.some(
-                (c) => c.toLowerCase() === companySearch.trim().toLowerCase()
-              ) ? (
-                <TouchableOpacity
-                  style={[
-                    styles.pickerItem,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(88, 99, 42, 0.15)'
-                        : '#EFF3DF',
-                    },
-                  ]}
-                  onPress={() => {
-                    const customComp = companySearch.trim();
-                    setCompany(customComp);
-                    setCompanyList((prev) => [customComp, ...prev]);
-                    setShowCompanyPicker(false);
-                    setCompanySearch('');
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.pickerItemText,
-                      { color: colors.primary, fontWeight: '700' },
-                    ]}
-                  >
-                    + Use &quot;{companySearch.trim()}&quot;
+              {companyList.filter((item) =>
+                !companySearch.trim() ||
+                item.toLowerCase().includes(companySearch.trim().toLowerCase())
+              ).length === 0 ? (
+                <View style={{ paddingVertical: 20, paddingHorizontal: 18, alignItems: 'center' }}>
+                  <Text style={{ fontSize: 13, color: isDark ? '#94A3B8' : '#64748B', textAlign: 'center' }}>
+                    No insurance companies found in Company Master.
                   </Text>
-                </TouchableOpacity>
+                </View>
               ) : null}
 
               {companyList
@@ -860,6 +904,7 @@ export const RenewPolicyModal: React.FC<RenewPolicyModalProps> = ({
                     ]}
                     onPress={() => {
                       setCompany(item);
+                      clearFieldError('company');
                       setShowCompanyPicker(false);
                       setCompanySearch('');
                     }}

@@ -67,13 +67,14 @@ export const UserMasterScreen: React.FC = () => {
   const [formEmail, setFormEmail] = useState('');
   const [formPhone, setFormPhone] = useState('');
   const [formPassword, setFormPassword] = useState('');
-  const [formRole, setFormRole] = useState('Sales Executive');
+  const [formRole, setFormRole] = useState('');
   const [formActive, setFormActive] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{
     name?: string;
     email?: string;
     phone?: string;
+    role?: string;
   }>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -144,7 +145,7 @@ export const UserMasterScreen: React.FC = () => {
     setFormEmail('');
     setFormPhone('');
     setFormPassword('Password@123');
-    setFormRole('Sales Executive');
+    setFormRole('');
     setFormActive(true);
     setFieldErrors({});
     setSubmitError(null);
@@ -167,7 +168,7 @@ export const UserMasterScreen: React.FC = () => {
 
   // 4. Save (Create or Update) via Backend API
   const handleSave = async () => {
-    const errors: { name?: string; email?: string; phone?: string } = {};
+    const errors: { name?: string; email?: string; phone?: string; role?: string } = {};
     if (!formName.trim()) errors.name = 'Please fill in this field.';
     if (!formEmail.trim()) errors.email = 'Please fill in this field.';
     const phoneDigits = formPhone.replace(/\D/g, '');
@@ -176,9 +177,11 @@ export const UserMasterScreen: React.FC = () => {
     } else if (phoneDigits.length !== 10) {
       errors.phone = 'Please enter a valid 10-digit phone number.';
     }
+    if (!formRole.trim()) errors.role = 'Please select a role.';
     setFieldErrors(errors);
     setSubmitError(null);
     if (Object.keys(errors).length > 0) {
+      triggerHaptic('notificationWarning');
       return;
     }
 
@@ -777,7 +780,7 @@ export const UserMasterScreen: React.FC = () => {
 
               {/* Role Picker */}
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>Assign Role</Text>
+                <Text style={styles.label}>Assign Role *</Text>
                 <View style={styles.rolesWrap}>
                   {ROLES.map(r => (
                     <TouchableOpacity
@@ -785,8 +788,14 @@ export const UserMasterScreen: React.FC = () => {
                       style={[
                         styles.roleOption,
                         formRole === r && styles.roleOptionActive,
+                        fieldErrors.role && formRole !== r && { borderColor: '#EA580C' },
                       ]}
-                      onPress={() => setFormRole(r)}
+                      onPress={() => {
+                        setFormRole(r);
+                        if (fieldErrors.role) {
+                          setFieldErrors(p => ({ ...p, role: undefined }));
+                        }
+                      }}
                       disabled={isSubmitting}
                     >
                       <Text
@@ -800,6 +809,7 @@ export const UserMasterScreen: React.FC = () => {
                     </TouchableOpacity>
                   ))}
                 </View>
+                <FieldValidationTip message={fieldErrors.role} />
               </View>
 
               <View style={styles.switchRow}>

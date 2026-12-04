@@ -98,7 +98,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
   // ----------------------------------------------------
   // Section B: Vehicle Requirement
   // ----------------------------------------------------
-  const [segment, setSegment] = useState<'4 Wheeler' | '2 Wheeler'>('4 Wheeler');
+  const [segment, setSegment] = useState<'4 Wheeler' | '2 Wheeler' | null>(null);
   const [selectedBrand, setSelectedBrand] = useState<BrandItem | null>(null);
   const [selectedModel, setSelectedModel] = useState<ModelItem | null>(null);
   const [selectedVariant, setSelectedVariant] = useState<VariantItem | null>(null);
@@ -118,7 +118,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
   // ----------------------------------------------------
   // Section C: Pipeline & Assignment
   // ----------------------------------------------------
-  const [priority, setPriority] = useState<'Hot' | 'Warm' | 'Cold'>('Hot');
+  const [priority, setPriority] = useState<'Hot' | 'Warm' | 'Cold' | null>(null);
   const [selectedSource, setSelectedSource] = useState<SourceItem | null>(null);
   const [statusName, setStatusName] = useState('New');
   const [selectedExecutive, setSelectedExecutive] = useState<UserItem | null>(null);
@@ -244,7 +244,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
 
   // Filtered brands strictly matching selected Vehicle Segment
   const displayedBrands = useMemo(() => {
-    if (!brands || brands.length === 0) return [];
+    if (!segment || !brands || brands.length === 0) return [];
     return brands.filter((b) => matchesVehicleSegment(b, segment));
   }, [brands, segment]);
 
@@ -265,7 +265,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
     const localMatches = allModels.filter(
       (m) =>
         Number(m.brand_id) === Number(brand.id) &&
-        matchesVehicleSegment(m, segment)
+        (!segment || matchesVehicleSegment(m, segment))
     );
     if (localMatches.length > 0) {
       setModels(localMatches);
@@ -285,7 +285,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
             name: m.name,
             vehicle_segment: m.vehicle_segment,
           }))
-          .filter((m: ModelItem) => matchesVehicleSegment(m, segment))
+          .filter((m: ModelItem) => !segment || matchesVehicleSegment(m, segment))
       );
     } catch (err) {
       console.log('Error loading models for brand:', err);
@@ -374,13 +374,20 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
       newErrors.email = 'Enter valid email address.';
     }
 
-    // 4. Vehicle brand, model & variant validation
-    if (!selectedBrand?.id) {
+    // 4. Vehicle segment, brand, model & variant validation
+    if (!segment) {
+      newErrors.segment = 'Please select a vehicle segment.';
+    } else if (!selectedBrand?.id) {
       newErrors.brand = 'Please select a brand.';
     } else if (!selectedModel?.id) {
       newErrors.model = 'Please select a model.';
     } else if (!selectedVariant?.id) {
       newErrors.variant = 'Please select a variant.';
+    }
+
+    // 5. Lead priority validation
+    if (!priority) {
+      newErrors.priority = 'Please select lead priority.';
     }
 
     setErrors(newErrors);
@@ -409,12 +416,12 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
         state: state.trim() || 'Gujarat',
         birth_date: birthDate || undefined,
         anniversary_date: anniversaryDate || undefined,
-        vehicle_segment: segment,
+        vehicle_segment: segment || '4 Wheeler',
         brand_id: selectedBrand?.id || undefined,
         model_id: selectedModel?.id || undefined,
         variant_id: selectedVariant?.id || undefined,
         model_variant: modelVariant,
-        priority,
+        priority: priority || 'Hot',
         purchase_timeline: timeline,
         budget: budget ? Number(budget.replace(/\D/g, '')) : undefined,
         source_id: selectedSource?.id || undefined,
@@ -708,17 +715,24 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
 
           {/* Segment Radio Pills: [4 Wheeler] | [2 Wheeler] */}
           <View style={styles.formGroup}>
-            <Text style={styles.inputLabel}>Vehicle Segment</Text>
+            <Text style={styles.inputLabel}>
+              Vehicle Segment <Text style={styles.requiredStar}>*</Text>
+            </Text>
             <View style={styles.segmentToggleRow}>
               {(['4 Wheeler', '2 Wheeler'] as const).map((seg) => {
                 const isSelected = segment === seg;
                 return (
                   <TouchableOpacity
                     key={seg}
-                    style={[styles.segmentBtn, isSelected ? styles.segmentBtnActive : styles.segmentBtnInactive]}
+                    style={[
+                      styles.segmentBtn,
+                      isSelected ? styles.segmentBtnActive : styles.segmentBtnInactive,
+                      !isSelected && errors.segment ? styles.inputErrorBorder : null,
+                    ]}
                     onPress={() => {
                       triggerHaptic('selection');
                       setSegment(seg);
+                      if (errors.segment) setErrors((prev) => ({ ...prev, segment: '' }));
                       setSelectedBrand(null);
                       setSelectedModel(null);
                       setSelectedVariant(null);
@@ -735,6 +749,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                 );
               })}
             </View>
+            <FieldValidationTip message={errors.segment} />
           </View>
 
           {/* 1. Brand Dropdown */}
@@ -743,7 +758,12 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
               Brand <Text style={styles.requiredStar}>*</Text>
             </Text>
             <TouchableOpacity
-              style={[styles.dropdownSelector, errors.brand ? styles.inputErrorBorder : null]}
+              style={[
+                styles.dropdownSelector,
+                !segment && styles.dropdownDisabled,
+                errors.brand ? styles.inputErrorBorder : null,
+              ]}
+              disabled={!segment}
               onPress={() =>
                 openPicker(
                   'Select Brand',
@@ -754,7 +774,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
               activeOpacity={0.7}
             >
               <Text style={selectedBrand ? styles.dropdownSelectedText : styles.dropdownPlaceholderText}>
-                {selectedBrand ? selectedBrand.name : 'Choose Brand...'}
+                {selectedBrand ? selectedBrand.name : segment ? 'Choose Brand...' : 'Select Segment First'}
               </Text>
               <ChevronDown size={18} color={THEME.textSecondary} />
             </TouchableOpacity>
@@ -780,7 +800,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                     : allModels.filter((m) =>
                       selectedBrand
                         ? Number(m.brand_id) === Number(selectedBrand.id) &&
-                          matchesVehicleSegment(m, segment)
+                        (!segment || matchesVehicleSegment(m, segment))
                         : false
                     );
                 openPicker(
@@ -946,17 +966,21 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
 
           {/* Priority Segmented Radio Pills: [🔥 Hot] | [☀️ Warm] | [❄️ Cold] */}
           <View style={styles.formGroup}>
-            <Text style={styles.inputLabel}>Priority</Text>
+            <Text style={styles.inputLabel}>
+              Lead Priority / Temperature <Text style={styles.requiredStar}>*</Text>
+            </Text>
             <View style={styles.priorityPillsRow}>
               {/* Hot */}
               <TouchableOpacity
                 style={[
                   styles.priorityPill,
                   priority === 'Hot' ? styles.priorityPillHotActive : styles.priorityPillInactive,
+                  priority !== 'Hot' && errors.priority ? styles.inputErrorBorder : null,
                 ]}
                 onPress={() => {
                   triggerHaptic('selection');
                   setPriority('Hot');
+                  if (errors.priority) setErrors((prev) => ({ ...prev, priority: '' }));
                 }}
                 activeOpacity={0.8}
               >
@@ -976,10 +1000,12 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                 style={[
                   styles.priorityPill,
                   priority === 'Warm' ? styles.priorityPillWarmActive : styles.priorityPillInactive,
+                  priority !== 'Warm' && errors.priority ? styles.inputErrorBorder : null,
                 ]}
                 onPress={() => {
                   triggerHaptic('selection');
                   setPriority('Warm');
+                  if (errors.priority) setErrors((prev) => ({ ...prev, priority: '' }));
                 }}
                 activeOpacity={0.8}
               >
@@ -999,10 +1025,12 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                 style={[
                   styles.priorityPill,
                   priority === 'Cold' ? styles.priorityPillColdActive : styles.priorityPillInactive,
+                  priority !== 'Cold' && errors.priority ? styles.inputErrorBorder : null,
                 ]}
                 onPress={() => {
                   triggerHaptic('selection');
                   setPriority('Cold');
+                  if (errors.priority) setErrors((prev) => ({ ...prev, priority: '' }));
                 }}
                 activeOpacity={0.8}
               >
@@ -1017,6 +1045,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                 </Text>
               </TouchableOpacity>
             </View>
+            <FieldValidationTip message={errors.priority} />
           </View>
 
           {/* Lead Source Dropdown */}

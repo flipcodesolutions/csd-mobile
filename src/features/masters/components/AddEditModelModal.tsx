@@ -20,7 +20,12 @@ import { triggerHaptic } from '../../../core/utils/haptics';
 import { showErrorToast } from '../../../core/utils/toast';
 import { extractApiErrorMessage } from '../../../core/utils/followUpOptions';
 import { FieldValidationTip } from '../../../shared';
-import { Brand, CarModel, CreateModelPayload, UpdateModelPayload } from '../types';
+import {
+  Brand,
+  CarModel,
+  CreateModelPayload,
+  UpdateModelPayload,
+} from '../types';
 
 interface AddEditModelModalProps {
   visible: boolean;
@@ -34,15 +39,22 @@ interface AddEditModelModalProps {
  * Replicates the exact web cascading logic from Section 5 of 02_MODEL_MASTER_SPEC.md:
  * Determines if a brand produces vehicles for the selected segment.
  */
-export const isBrandMatchingSegment = (brand: Brand, segment: string): boolean => {
+export const isBrandMatchingSegment = (
+  brand: Brand,
+  segment: string,
+): boolean => {
   if (!segment || !brand) return true;
   const vt = brand.vehicle_type;
   if (!vt) return true;
   const segNormalized = String(segment).toLowerCase().trim();
-  const segNum = segNormalized.includes('2') ? '2' : segNormalized.includes('4') ? '4' : '';
+  const segNum = segNormalized.includes('2')
+    ? '2'
+    : segNormalized.includes('4')
+    ? '4'
+    : '';
 
   if (Array.isArray(vt)) {
-    return vt.some((t) => {
+    return vt.some(t => {
       const s = String(t).toLowerCase().trim();
       return s === segNormalized || (segNum !== '' && s.includes(segNum));
     });
@@ -65,21 +77,25 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
   const insets = useSafeAreaInsets();
 
   const [name, setName] = useState('');
-  const [segment, setSegment] = useState<'4 Wheeler' | '2 Wheeler'>('4 Wheeler');
+  const [segment, setSegment] = useState<'4 Wheeler' | '2 Wheeler' | null>(null);
   const [brandId, setBrandId] = useState<number | null>(null);
   const [status, setStatus] = useState<'Active' | 'Inactive'>('Active');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<{ name?: string; brand?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{
+    segment?: string;
+    name?: string;
+    brand?: string;
+  }>({});
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
     const showSub = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      () => setKeyboardVisible(true)
+      () => setKeyboardVisible(true),
     );
     const hideSub = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => setKeyboardVisible(false)
+      () => setKeyboardVisible(false),
     );
     return () => {
       showSub.remove();
@@ -88,7 +104,9 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
   }, []);
 
   // Filter brands based on current segment
-  const matchingBrands = brands.filter((b) => isBrandMatchingSegment(b, segment));
+  const matchingBrands = segment
+    ? brands.filter(b => isBrandMatchingSegment(b, segment))
+    : [];
 
   // Hydrate or reset state when modal opens
   useEffect(() => {
@@ -96,37 +114,41 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
       setName(editingItem.name || '');
       const itemSegment =
         editingItem.vehicle_segment ||
-        (String(editingItem.vehicle_segment).includes('2') ? '2 Wheeler' : '4 Wheeler');
+        (String(editingItem.vehicle_segment).includes('2')
+          ? '2 Wheeler'
+          : '4 Wheeler');
       setSegment(itemSegment);
       setBrandId(editingItem.brand_id || editingItem.brand?.id || null);
       setStatus(editingItem.status || 'Active');
     } else {
       setName('');
-      setSegment('4 Wheeler');
-      const defaultBrands = brands.filter((b) => isBrandMatchingSegment(b, '4 Wheeler'));
-      setBrandId(defaultBrands.length > 0 ? defaultBrands[0].id : null);
+      setSegment(null);
+      setBrandId(null);
       setStatus('Active');
     }
     setFieldErrors({});
     setIsSubmitting(false);
   }, [editingItem, visible, brands]);
 
-  // Handle Segment Change: cascade and validate brandId
+  // Handle Segment Change: cascade and reset brandId if incompatible
   const handleSegmentChange = (newSeg: '4 Wheeler' | '2 Wheeler') => {
     triggerHaptic('selection');
     setSegment(newSeg);
+    if (fieldErrors.segment) {
+      setFieldErrors(p => ({ ...p, segment: undefined }));
+    }
 
     // Cascading check: does current brandId support new segment?
-    const currentBrand = brands.find((b) => b.id === brandId);
+    const currentBrand = brands.find(b => b.id === brandId);
     if (!currentBrand || !isBrandMatchingSegment(currentBrand, newSeg)) {
-      const newMatching = brands.filter((b) => isBrandMatchingSegment(b, newSeg));
-      setBrandId(newMatching.length > 0 ? newMatching[0].id : null);
+      setBrandId(null);
     }
   };
 
   const handleSave = async () => {
     const trimmedName = name.trim();
-    const errs: { name?: string; brand?: string } = {};
+    const errs: { segment?: string; name?: string; brand?: string } = {};
+    if (!segment) errs.segment = 'Please select a vehicle segment.';
     if (!brandId) errs.brand = 'Please select a brand.';
     if (!trimmedName) errs.name = 'Please fill in this field.';
     setFieldErrors(errs);
@@ -140,13 +162,16 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
       await onSubmit({
         name: trimmedName,
         brand_id: Number(brandId),
-        vehicle_segment: segment,
+        vehicle_segment: segment as '4 Wheeler' | '2 Wheeler',
         status,
       });
       onClose();
     } catch (err: any) {
       console.log('Error saving model:', err);
-      showErrorToast('Save Failed', extractApiErrorMessage(err, 'Unable to save model. Please retry.'));
+      showErrorToast(
+        'Save Failed',
+        extractApiErrorMessage(err, 'Unable to save model. Please retry.'),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -190,7 +215,11 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
                   },
                 ]}
               >
-                <ShieldCheck size={18} color={colors.primary} strokeWidth={2.4} />
+                <ShieldCheck
+                  size={18}
+                  color={colors.primary}
+                  strokeWidth={2.4}
+                />
               </View>
               <View>
                 <Text
@@ -220,14 +249,21 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
               ]}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <X size={16} color={isDark ? '#CBD5E1' : '#64748B'} strokeWidth={2.4} />
+              <X
+                size={16}
+                color={isDark ? '#CBD5E1' : '#64748B'}
+                strokeWidth={2.4}
+              />
             </TouchableOpacity>
           </View>
 
           {/* Form Body */}
           <ScrollView
             style={[styles.formScroll, { flexShrink: 1 }]}
-            contentContainerStyle={[styles.formContent, keyboardVisible ? { paddingBottom: 60 } : undefined]}
+            contentContainerStyle={[
+              styles.formContent,
+              keyboardVisible ? { paddingBottom: 60 } : undefined,
+            ]}
             keyboardShouldPersistTaps="handled"
           >
             {/* 1. Vehicle Segment Selection */}
@@ -257,6 +293,8 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
                       borderColor:
                         segment === '4 Wheeler'
                           ? '#0284C7'
+                          : fieldErrors.segment
+                          ? '#EA580C'
                           : isDark
                           ? '#334155'
                           : '#CBD5E1',
@@ -307,6 +345,8 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
                       borderColor:
                         segment === '2 Wheeler'
                           ? '#EE6800'
+                          : fieldErrors.segment
+                          ? '#EA580C'
                           : isDark
                           ? '#334155'
                           : '#CBD5E1',
@@ -341,6 +381,7 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
                   )}
                 </TouchableOpacity>
               </View>
+              <FieldValidationTip message={fieldErrors.segment} />
             </View>
 
             {/* 2. Select Brand (Filtered by Segment) */}
@@ -355,61 +396,72 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
                   OEM BRAND <Text style={styles.required}>*</Text>
                 </Text>
                 <Text style={styles.helperText}>
-                  {matchingBrands.length} manufacturers in {segment}
+                  {segment
+                    ? `${matchingBrands.length} manufacturers in ${segment}`
+                    : 'Select segment first'}
                 </Text>
               </View>
 
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.brandsScroll}
-              >
-                {matchingBrands.map((b) => {
-                  const isSelected = brandId === b.id;
-                  return (
-                    <TouchableOpacity
-                      key={`brand-opt-${b.id}`}
-                      style={[
-                        styles.brandPill,
-                        {
-                          backgroundColor: isSelected
-                            ? colors.primary
-                            : isDark
-                            ? '#1E293B'
-                            : '#FFFFFF',
-                          borderColor: isSelected
-                            ? colors.primaryDark
-                            : isDark
-                            ? '#334155'
-                            : '#CBD5E1',
-                        },
-                      ]}
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setBrandId(b.id);
-                        if (fieldErrors.brand) setFieldErrors((p) => ({ ...p, brand: undefined }));
-                      }}
-                      activeOpacity={0.8}
-                    >
-                      <Text
+              {!segment ? (
+                <Text style={[styles.helperText, { marginBottom: 4 }]}>
+                  Please select a Vehicle Segment first.
+                </Text>
+              ) : (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.brandsScroll}
+                >
+                  {matchingBrands.map(b => {
+                    const isSelected = brandId === b.id;
+                    return (
+                      <TouchableOpacity
+                        key={`brand-opt-${b.id}`}
                         style={[
-                          styles.brandPillText,
+                          styles.brandPill,
                           {
-                            color: isSelected
-                              ? '#FFFFFF'
+                            backgroundColor: isSelected
+                              ? colors.primary
                               : isDark
-                              ? '#F1F5F9'
-                              : '#334155',
-                            fontWeight: isSelected ? '800' : '600',
+                              ? '#1E293B'
+                              : '#FFFFFF',
+                            borderColor: isSelected
+                              ? colors.primaryDark
+                              : fieldErrors.brand
+                              ? '#EA580C'
+                              : isDark
+                              ? '#334155'
+                              : '#CBD5E1',
                           },
                         ]}
+                        onPress={() => {
+                          triggerHaptic('selection');
+                          setBrandId(b.id);
+                          if (fieldErrors.brand)
+                            setFieldErrors(p => ({ ...p, brand: undefined }));
+                        }}
+                        activeOpacity={0.8}
                       >
-                        {b.name}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
+                        <Text
+                          style={[
+                            styles.brandPillText,
+                            {
+                              color: isSelected
+                                ? '#FFFFFF'
+                                : isDark
+                                ? '#F1F5F9'
+                                : '#334155',
+                              fontWeight: isSelected ? '800' : '600',
+                            },
+                          ]}
+                        >
+                          {b.name}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              )}
               <FieldValidationTip message={fieldErrors.brand} />
             </View>
 
@@ -437,9 +489,10 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
                   },
                 ]}
                 value={name}
-                onChangeText={(t) => {
+                onChangeText={t => {
                   setName(t);
-                  if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }));
+                  if (fieldErrors.name)
+                    setFieldErrors(p => ({ ...p, name: undefined }));
                 }}
                 placeholder="e.g. Brezza, Nexon, Thar, Classic 350..."
                 placeholderTextColor={colors.textMuted}
@@ -579,7 +632,9 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
               {
                 borderTopColor: isDark ? '#1E293B' : '#F1F5F9',
                 backgroundColor: isDark ? '#101726' : '#FFFFFF',
-                paddingBottom: keyboardVisible ? 12 : Math.max(insets.bottom, 16),
+                paddingBottom: keyboardVisible
+                  ? 12
+                  : Math.max(insets.bottom, 16),
               },
             ]}
           >

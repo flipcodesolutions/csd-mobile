@@ -196,7 +196,7 @@ export const DealsScreen: React.FC = () => {
   const handleCall = (phone: string) => {
     const cleaned = phone.replace(/[^\d+]/g, '');
     if (cleaned) {
-      Linking.openURL(`tel:${cleaned}`).catch(() => {});
+      Linking.openURL(`tel:${cleaned}`).catch(() => { });
     }
   };
 

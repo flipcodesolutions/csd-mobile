@@ -485,20 +485,29 @@ export const insuranceService = {
       console.warn('Failed to fetch from /insurance-companies/active-list:', err);
     }
 
-    // 2. Fallback: Check existing insurance records if endpoint returns empty or is restricted
+    // 2. Fallback: Fetch directly from Company Master (/insurance-companies) if active-list fails
     try {
-      const recRes = await api.get('/insurance-records', { params: { per_page: 100 } });
-      const rawRecs = recRes.data;
-      const list = Array.isArray(rawRecs?.data)
-        ? rawRecs.data
-        : Array.isArray(rawRecs)
-          ? rawRecs
-          : [];
-      const existingNames = list
-        .map((r: any) => r?.insurance_company?.trim())
+      const masterRes = await api.get('/insurance-companies', {
+        params: { status: 'active', per_page: 200 },
+      });
+      const rawMaster = masterRes.data;
+      const list = Array.isArray(rawMaster?.data?.data)
+        ? rawMaster.data.data
+        : Array.isArray(rawMaster?.data)
+          ? rawMaster.data
+          : Array.isArray(rawMaster)
+            ? rawMaster
+            : [];
+      const masterNames = list
+        .filter((c: any) => !c?.status || String(c.status).toLowerCase() === 'active')
+        .map((c: any) =>
+          typeof c === 'string'
+            ? c.trim()
+            : (c?.name || c?.company_name || c?.title || c?.company || c?.label || '').trim()
+        )
         .filter(Boolean);
-      if (existingNames.length > 0) {
-        return Array.from(new Set(existingNames));
+      if (masterNames.length > 0) {
+        return Array.from(new Set(masterNames));
       }
     } catch {
       // fallback

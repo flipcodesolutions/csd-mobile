@@ -101,8 +101,8 @@ export const DealCard: React.FC<DealCardProps> = ({
     deal.balance_due !== undefined
       ? deal.balance_due
       : deal.balance_amount !== undefined
-      ? deal.balance_amount
-      : Math.max(0, netAmount - paidAmount)
+        ? deal.balance_amount
+        : Math.max(0, netAmount - paidAmount)
   );
 
   const percentPaid = netAmount > 0 ? Math.min(100, Math.round((paidAmount / netAmount) * 100)) : 0;
@@ -115,12 +115,12 @@ export const DealCard: React.FC<DealCardProps> = ({
   // Initials for FollowUp-style Avatar
   const initials = deal.customer_name
     ? deal.customer_name
-        .trim()
-        .split(' ')
-        .map((n) => n[0])
-        .slice(0, 2)
-        .join('')
-        .toUpperCase()
+      .trim()
+      .split(' ')
+      .map((n) => n[0])
+      .slice(0, 2)
+      .join('')
+      .toUpperCase()
     : 'DL';
 
   // Delivery Stage Badge Styling (5 Stages, separated from discount approval)

@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -35,7 +34,8 @@ import {
   getApiResponseError,
   getLoggedInUserReceivedBy,
 } from '../../../core/utils/followUpOptions';
-import { showErrorToast, showSuccessToast, showWarningToast } from '../../../core/utils/toast';
+import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
+import { FieldValidationTip } from '../../../shared';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 import {
   CreateExpensePayload,
@@ -114,6 +114,26 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
   const [categorySearch, setCategorySearch] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const rowYRef = useRef<Record<string, number>>({});
+
+  const clearFieldError = (...keys: string[]) => {
+    setFieldErrors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const key of keys) {
+        if (next[key]) {
+          next[key] = '';
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  };
+
+  const getFieldBorderColor = (hasError?: string, defaultLight = '#CBD5E1', defaultDark = '#334155') =>
+    hasError ? '#EA580C' : isDark ? defaultDark : defaultLight;
   const [categoryList, setCategoryList] = useState<ExpenseCategory[]>(
     categories.length > 0 ? categories : []
   );
@@ -208,46 +228,21 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
           .then((formatted) => {
             if (formatted) setPayBy(formatted);
           })
-          .catch(() => {});
+          .catch(() => { });
         setPaymentType('Online');
         setReferenceNo('');
         setRemark('');
         setExpenseDate(toDisplayDate(null));
       }
       setFormError(null);
+      setFieldErrors({});
       setIsSubmitting(false);
     }
   }, [visible, editingItem?.id, loggedInUserName]);
 
-  const showValidationError = (msg: string) => {
-    setFormError(msg);
-    showWarningToast('Required Field', msg);
-    Alert.alert('Required Field', msg);
-  };
-
   const handleSave = async () => {
     setFormError(null);
-    if (!title.trim()) {
-      showValidationError('Please select an Expense Title from master list.');
-      return;
-    }
-    const parsedAmount = parseFloat(amount);
-    if (!amount.trim() || isNaN(parsedAmount) || parsedAmount <= 0) {
-      showValidationError('Please enter a valid expense amount.');
-      return;
-    }
-    if (!invoiceNo.trim()) {
-      showValidationError('Please enter the invoice or bill number.');
-      return;
-    }
-    if (!partyName.trim()) {
-      showValidationError('Please enter the party or vendor name.');
-      return;
-    }
-    if (paymentType === 'Online' && !referenceNo.trim()) {
-      showValidationError('Reference No (UTR / Txn ID) is required for Online payment.');
-      return;
-    }
+    const nextErrors: Record<string, string> = {};
 
     const matchedCat =
       categoryList.find((c) => c.id === selectedCatId) ||
@@ -257,10 +252,54 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
           (c.title || '').toLowerCase() === title.trim().toLowerCase()
       );
     const catId = matchedCat?.id ?? selectedCatId;
-    if (!catId) {
-      showValidationError('Please select a valid Expense Title from Expense Master.');
+
+    if (!title.trim()) {
+      nextErrors.title = 'Please select an expense title.';
+    } else if (!catId) {
+      nextErrors.title = 'Please select a valid category.';
+    }
+
+    const parsedAmount = parseFloat(amount);
+    if (!amount.trim()) {
+      nextErrors.amount = 'Please fill in this field.';
+    } else if (isNaN(parsedAmount) || parsedAmount <= 0) {
+      nextErrors.amount = 'Enter a valid amount.';
+    }
+
+    if (!invoiceNo.trim()) {
+      nextErrors.invoiceNo = 'Please fill in this field.';
+    }
+    if (!expenseDate.trim()) {
+      nextErrors.expenseDate = 'Please select date.';
+    }
+    if (!partyName.trim()) {
+      nextErrors.partyName = 'Please fill in this field.';
+    }
+    if (!payBy.trim()) {
+      nextErrors.payBy = 'Please fill in this field.';
+    }
+    if (paymentType === 'Online' && !referenceNo.trim()) {
+      nextErrors.referenceNo = 'Please fill in this field.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      triggerHaptic('notificationWarning');
+      const targetRow = nextErrors.title || nextErrors.amount
+        ? 'row1'
+        : nextErrors.invoiceNo || nextErrors.expenseDate
+          ? 'row2'
+          : nextErrors.partyName || nextErrors.payBy
+            ? 'row3'
+            : 'onlineCard';
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, (rowYRef.current[targetRow] ?? 0) - 8),
+        animated: true,
+      });
       return;
     }
+    setFieldErrors({});
+    if (!catId) return;
     const isoDate = toIsoDate(expenseDate);
 
     // Matches exact description structure from web ERP: "Party Name - Remark / Invoice"
@@ -294,7 +333,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
       triggerHaptic('notificationSuccess');
       showSuccessToast(
         res?.message ||
-          (editingItem ? 'Expense updated successfully!' : 'Expense recorded successfully!')
+        (editingItem ? 'Expense updated successfully!' : 'Expense recorded successfully!')
       );
       onClose();
     } catch (err: any) {
@@ -377,6 +416,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
 
           {/* Form Body */}
           <ScrollView
+            ref={scrollRef}
             style={styles.formScroll}
             contentContainerStyle={[
               styles.formContent,
@@ -408,7 +448,12 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
               </View>
             )}
             {/* Row 1: Expense Title & Amount */}
-            <View style={styles.fieldRow}>
+            <View
+              style={styles.fieldRow}
+              onLayout={(e) => {
+                rowYRef.current.row1 = e.nativeEvent.layout.y;
+              }}
+            >
               {/* Expense Title (Category Master Dropdown) */}
               <View style={styles.fieldCol}>
                 <Text
@@ -424,7 +469,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                     styles.selectBox,
                     {
                       backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.title),
                     },
                   ]}
                   onPress={() => setShowCategoryPicker(true)}
@@ -441,6 +486,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                   </Text>
                   <ChevronDown size={16} color={isDark ? '#94A3B8' : '#64748B'} />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.title} />
                 <Text style={styles.helperText}>Master Category Title</Text>
               </View>
 
@@ -459,7 +505,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                     styles.currencyInputRow,
                     {
                       backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.amount),
                     },
                   ]}
                 >
@@ -487,14 +533,23 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                     placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
                     keyboardType="numeric"
                     value={amount}
-                    onChangeText={setAmount}
+                    onChangeText={(val) => {
+                      setAmount(val);
+                      clearFieldError('amount');
+                    }}
                   />
                 </View>
+                <FieldValidationTip message={fieldErrors.amount} />
               </View>
             </View>
 
             {/* Row 2: Invoice No & Expense Date */}
-            <View style={styles.fieldRow}>
+            <View
+              style={styles.fieldRow}
+              onLayout={(e) => {
+                rowYRef.current.row2 = e.nativeEvent.layout.y;
+              }}
+            >
               {/* Invoice No */}
               <View style={styles.fieldCol}>
                 <Text
@@ -510,13 +565,17 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                     styles.textInput,
                     {
                       backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.invoiceNo),
                       color: isDark ? '#F1F5F9' : '#0F172A',
                     },
                   ]}
                   value={invoiceNo}
-                  onChangeText={setInvoiceNo}
+                  onChangeText={(val) => {
+                    setInvoiceNo(val);
+                    clearFieldError('invoiceNo');
+                  }}
                 />
+                <FieldValidationTip message={fieldErrors.invoiceNo} />
               </View>
 
               {/* Expense Date */}
@@ -534,7 +593,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                     styles.selectBox,
                     {
                       backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.expenseDate),
                     },
                   ]}
                   onPress={() => setShowDatePicker(true)}
@@ -550,11 +609,17 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                   </Text>
                   <Calendar size={16} color={colors.primary} />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.expenseDate} />
               </View>
             </View>
 
             {/* Row 3: Party / Vendor Name & Pay By */}
-            <View style={styles.fieldRow}>
+            <View
+              style={styles.fieldRow}
+              onLayout={(e) => {
+                rowYRef.current.row3 = e.nativeEvent.layout.y;
+              }}
+            >
               {/* Party / Vendor Name */}
               <View style={styles.fieldCol}>
                 <Text
@@ -570,13 +635,17 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                     styles.textInput,
                     {
                       backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.partyName),
                       color: isDark ? '#F1F5F9' : '#0F172A',
                     },
                   ]}
                   value={partyName}
-                  onChangeText={setPartyName}
+                  onChangeText={(val) => {
+                    setPartyName(val);
+                    clearFieldError('partyName');
+                  }}
                 />
+                <FieldValidationTip message={fieldErrors.partyName} />
               </View>
 
               {/* Pay By */}
@@ -604,13 +673,17 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                     styles.textInput,
                     {
                       backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
-                      borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                      borderColor: getFieldBorderColor(fieldErrors.payBy, '#E2E8F0', '#1E293B'),
                       color: isDark ? '#94A3B8' : '#475569',
                     },
                   ]}
                   value={payBy}
-                  onChangeText={setPayBy}
+                  onChangeText={(val) => {
+                    setPayBy(val);
+                    clearFieldError('payBy');
+                  }}
                 />
+                <FieldValidationTip message={fieldErrors.payBy} />
               </View>
             </View>
 
@@ -686,6 +759,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                   onPress={() => {
                     triggerHaptic('selection');
                     setPaymentType('Offline');
+                    clearFieldError('referenceNo');
                   }}
                   activeOpacity={0.8}
                 >
@@ -726,6 +800,9 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
             {/* Row 5: Conditional Online Transaction Details Card */}
             {paymentType === 'Online' && (
               <View
+                onLayout={(e) => {
+                  rowYRef.current.onlineCard = e.nativeEvent.layout.y;
+                }}
                 style={[
                   styles.onlineDetailsCard,
                   {
@@ -766,15 +843,19 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                         styles.textInput,
                         {
                           backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                          borderColor: isDark ? '#334155' : '#CBD5E1',
+                          borderColor: getFieldBorderColor(fieldErrors.referenceNo),
                           color: isDark ? '#F1F5F9' : '#0F172A',
                         },
                       ]}
                       value={referenceNo}
-                      onChangeText={setReferenceNo}
+                      onChangeText={(val) => {
+                        setReferenceNo(val);
+                        clearFieldError('referenceNo');
+                      }}
                       placeholder="e.g. UTR / UPI Ref / Transaction ID"
                       placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
                     />
+                    <FieldValidationTip message={fieldErrors.referenceNo} />
                   </View>
 
                   {/* Remark */}
@@ -869,6 +950,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
         onClose={() => setShowDatePicker(false)}
         onSelectDate={(d) => {
           setExpenseDate(toDisplayDate(d));
+          clearFieldError('expenseDate');
           setShowDatePicker(false);
         }}
       />
@@ -995,6 +1077,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                         Keyboard.dismiss();
                         setSelectedCatId(cat.id);
                         setTitle(cat.name || cat.title || '');
+                        clearFieldError('title');
                         setShowCategoryPicker(false);
                         setCategorySearch('');
                       }}

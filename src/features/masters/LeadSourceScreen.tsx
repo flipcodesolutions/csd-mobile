@@ -159,12 +159,12 @@ export const LeadSourceScreen: React.FC<LeadSourceScreenProps> = () => {
         raw && raw.status && Array.isArray(raw.data)
           ? raw.data
           : Array.isArray(raw?.data)
-          ? raw.data
-          : Array.isArray(raw?.data?.data)
-          ? raw.data.data
-          : Array.isArray(raw)
-          ? raw
-          : [];
+            ? raw.data
+            : Array.isArray(raw?.data?.data)
+              ? raw.data.data
+              : Array.isArray(raw)
+                ? raw
+                : [];
 
       const pagination =
         raw?.pagination ||
@@ -241,12 +241,12 @@ export const LeadSourceScreen: React.FC<LeadSourceScreenProps> = () => {
             raw && raw.status && Array.isArray(raw.data)
               ? raw.data
               : Array.isArray(raw?.data)
-              ? raw.data
-              : Array.isArray(raw?.data?.data)
-              ? raw.data.data
-              : Array.isArray(raw)
-              ? raw
-              : [];
+                ? raw.data
+                : Array.isArray(raw?.data?.data)
+                  ? raw.data.data
+                  : Array.isArray(raw)
+                    ? raw
+                    : [];
           const parsed: LeadSource[] = rawList.map((s: any) => ({
             id: Number(s.id),
             title: s.title || s.name || 'Marketing Channel',
@@ -267,7 +267,7 @@ export const LeadSourceScreen: React.FC<LeadSourceScreenProps> = () => {
           if (pagination) {
             setHasMore(
               (Number(pagination.current_page) || page + 1) <
-                (Number(pagination.last_page) || 1),
+              (Number(pagination.last_page) || 1),
             );
           } else {
             setHasMore(parsed.length >= perPage);
@@ -327,11 +327,11 @@ export const LeadSourceScreen: React.FC<LeadSourceScreenProps> = () => {
           prev.map(s =>
             s.id === editingItem.id
               ? {
-                  ...s,
-                  title: payload.title,
-                  name: payload.title,
-                  status: payload.status,
-                }
+                ...s,
+                title: payload.title,
+                name: payload.title,
+                status: payload.status,
+              }
               : s,
           ),
         );

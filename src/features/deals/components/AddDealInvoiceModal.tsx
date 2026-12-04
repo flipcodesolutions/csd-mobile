@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -35,7 +34,9 @@ import {
   getLoggedInUserReceivedBy,
 } from '../../../core/utils/followUpOptions';
 import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
+import { FieldValidationTip } from '../../../shared';
 import { dealService } from '../dealService';
+import { appStorage } from '../../../core/storage/storage';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 
 interface AddDealInvoiceModalProps {
@@ -96,11 +97,11 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
   });
   const [showDatePicker, setShowDatePicker] = useState(false);
 
-  const [paymentType, setPaymentType] = useState('Down Payment');
+  const [paymentType, setPaymentType] = useState('');
   const [showTypePicker, setShowTypePicker] = useState(false);
 
   const [amountPaid, setAmountPaid] = useState('');
-  const [paymentMode, setPaymentMode] = useState('UPI / GPay / QR');
+  const [paymentMode, setPaymentMode] = useState('');
   const [showModePicker, setShowModePicker] = useState(false);
 
   const [receivedBy, setReceivedBy] = useState('');
@@ -111,6 +112,26 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
   // Invoice Items
   const [invoiceItems, setInvoiceItems] = useState<DealItem[]>([]);
   const [errorMessage, setErrorMessage] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const rowYRef = useRef<Record<string, number>>({});
+
+  const clearFieldError = (...keys: string[]) => {
+    setFieldErrors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const key of keys) {
+        if (next[key]) {
+          next[key] = '';
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  };
+
+  const getFieldBorderColor = (hasError?: string) =>
+    hasError ? '#EA580C' : isDark ? '#334155' : '#CBD5E1';
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -122,16 +143,24 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
   const isCash = paymentMode.toLowerCase().trim() === 'cash';
 
   useEffect(() => {
+    const loadUser = async () => {
+      try {
+        const u = await appStorage.getUserProfile();
+        if (u?.name) setReceivedBy(u.name);
+      } catch (e) { }
+    };
+    loadUser();
     getLoggedInUserReceivedBy()
       .then((formatted) => {
         if (formatted) setReceivedBy(formatted);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   useEffect(() => {
     if (deal && visible) {
       setErrorMessage('');
+      setFieldErrors({});
       const today = new Date();
       const yr = today.getFullYear();
       const mo = String(today.getMonth() + 1).padStart(2, '0');
@@ -143,28 +172,18 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
       setTransactionRef(randUtr);
 
       setAmountPaid('');
-
-      const netVal = Number(deal.net_amount || deal.total_amount || 0);
-      const totalPaid = Number(deal.paid_amount ?? deal.total_paid ?? 0);
-      const remaining = Number(deal.balance_amount ?? Math.max(0, netVal - totalPaid));
-      const invoicesCount = Array.isArray(deal.payments) ? deal.payments.length : 0;
-      let defaultType = 'Down Payment';
-      if (invoicesCount === 0) {
-        defaultType = 'Booking Amount';
-      } else if (remaining > 0) {
-        defaultType = 'Part Payment';
-      }
-      setPaymentType(defaultType);
+      setPaymentType('');
+      setPaymentMode('');
 
       const vehicleName = deal.model_variant || deal.model_name || 'Vehicle';
       setRemarks(
-        `${defaultType} payment for Deal ${deal.deal_number || deal.id} - Customer: ${deal.customer_name}`
+        `Payment for Deal ${deal.deal_number || deal.id} - Customer: ${deal.customer_name}`
       );
 
       // Default item (amount starts blank until user enters Amount Paid)
       setInvoiceItems([
         {
-          description: `${defaultType} for ${vehicleName} (${deal.deal_number || `DEAL-${deal.id}`})`,
+          description: `${vehicleName} (${deal.deal_number || `DEAL-${deal.id}`})`,
           hsn_code: '998313',
           hsn: '998313',
           quantity: 1,
@@ -178,15 +197,16 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
   // Synchronize item amount when amountPaid changes
   const handleAmountPaidChange = (text: string) => {
     setAmountPaid(text);
+    clearFieldError('amountPaid');
     const num = parseFloat(text.replace(/[^0-9.-]+/g, '')) || 0;
     setInvoiceItems((prev) =>
       prev.map((item, idx) =>
         idx === 0
           ? {
-              ...item,
-              rate: num,
-              amount: num * (item.quantity || 1),
-            }
+            ...item,
+            rate: num,
+            amount: num * (item.quantity || 1),
+          }
           : item
       )
     );
@@ -210,7 +230,7 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
   const handleRemoveItem = (index: number) => {
     triggerHaptic('impactLight');
     if (invoiceItems.length <= 1) {
-      Alert.alert('Cannot Remove', 'At least one invoice line item is required.');
+      showErrorToast('Cannot Remove', 'At least one invoice line item is required.');
       return;
     }
     setInvoiceItems((prev) => prev.filter((_, i) => i !== index));
@@ -220,19 +240,49 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
     if (!deal) return;
     triggerHaptic();
     setErrorMessage('');
+    const nextErrors: Record<string, string> = {};
+
+    if (!invoiceDate.trim()) {
+      nextErrors.invoiceDate = 'Please select date.';
+    }
+    if (!paymentType.trim()) {
+      nextErrors.paymentType = 'Please select payment type.';
+    }
 
     const paidNum = parseFloat(amountPaid.replace(/[^0-9.-]+/g, '')) || 0;
-    if (paidNum <= 0) {
-      setErrorMessage('Please enter a valid amount paid greater than ₹0.');
-      return;
-    }
-    if (isCash && !receivedBy.trim()) {
-      setErrorMessage('Please enter who received the cash payment.');
-      return;
+    if (!amountPaid.trim()) {
+      nextErrors.amountPaid = 'Please fill in this field.';
+    } else if (paidNum <= 0) {
+      nextErrors.amountPaid = 'Enter a valid amount.';
     }
 
-    const finalRef = (transactionRef || '').trim() ||
-      (isCash ? 'CASH-RECEIPT' : `UTR${Math.floor(100000000 + Math.random() * 900000000)}`);
+    if (!paymentMode.trim()) {
+      nextErrors.paymentMode = 'Please select payment mode.';
+    } else if (isCash && !receivedBy.trim()) {
+      nextErrors.receivedBy = 'Please fill in this field.';
+    } else if (!isCash && !transactionRef.trim()) {
+      nextErrors.transactionRef = 'Please fill in this field.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      triggerHaptic('notificationWarning');
+      const targetRow = nextErrors.invoiceDate
+        ? 'dateRow'
+        : nextErrors.paymentType || nextErrors.amountPaid
+          ? 'amountRow'
+          : nextErrors.paymentMode || nextErrors.receivedBy
+            ? 'modeRow'
+            : 'refRow';
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, (rowYRef.current[targetRow] ?? 0) - 8),
+        animated: true,
+      });
+      return;
+    }
+    setFieldErrors({});
+
+    const finalRef = transactionRef.trim() || 'CASH-RECEIPT';
 
     setSubmitting(true);
     try {
@@ -287,8 +337,8 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
     deal.balance_due !== undefined
       ? deal.balance_due
       : deal.balance_amount !== undefined
-      ? deal.balance_amount
-      : Math.max(0, netAmount - alreadyPaid)
+        ? deal.balance_amount
+        : Math.max(0, netAmount - alreadyPaid)
   );
 
   const vehicleName = deal.model_variant || deal.model_name || 'Vehicle';
@@ -327,6 +377,7 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
           </View>
 
           <ScrollView
+            ref={scrollRef}
             contentContainerStyle={[
               styles.scrollContent,
               keyboardVisible ? { paddingBottom: 60 } : undefined,
@@ -362,7 +413,12 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
             </View>
 
             {/* 2. Invoice Number & Invoice Date */}
-            <View style={styles.gridRow}>
+            <View
+              style={styles.gridRow}
+              onLayout={(e) => {
+                rowYRef.current.dateRow = e.nativeEvent.layout.y;
+              }}
+            >
               <View style={styles.gridCol}>
                 <Text style={[styles.fieldLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                   Invoice Number (DAL-/)
@@ -392,7 +448,7 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
                     styles.selector,
                     {
                       backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.invoiceDate),
                     },
                   ]}
                   onPress={() => setShowDatePicker(true)}
@@ -408,6 +464,7 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
                   </Text>
                   <Calendar size={15} color="#64748B" />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.invoiceDate} />
               </View>
             </View>
 
@@ -520,7 +577,12 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
             </View>
 
             {/* 4. Payment Type & Amount Paid */}
-            <View style={styles.gridRow}>
+            <View
+              style={styles.gridRow}
+              onLayout={(e) => {
+                rowYRef.current.amountRow = e.nativeEvent.layout.y;
+              }}
+            >
               <View style={styles.gridCol}>
                 <Text style={[styles.fieldLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                   Payment Type <Text style={styles.req}>*</Text>
@@ -530,17 +592,29 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
                     styles.selector,
                     {
                       backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.paymentType),
                     },
                   ]}
                   onPress={() => setShowTypePicker(!showTypePicker)}
                   activeOpacity={0.7}
                 >
-                  <Text style={[styles.selectorText, { color: isDark ? '#FFF' : '#0F172A' }]}>
-                    {paymentType}
+                  <Text
+                    style={[
+                      styles.selectorText,
+                      {
+                        color: paymentType
+                          ? isDark
+                            ? '#FFF'
+                            : '#0F172A'
+                          : '#94A3B8',
+                      },
+                    ]}
+                  >
+                    {paymentType || 'Select Payment Type'}
                   </Text>
                   <ChevronDown size={16} color="#64748B" />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.paymentType} />
 
                 {showTypePicker && (
                   <View
@@ -561,15 +635,16 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
                         ]}
                         onPress={() => {
                           setPaymentType(t);
+                          clearFieldError('paymentType');
                           setShowTypePicker(false);
-                          const vehicleName = deal?.model_variant || deal?.model_name || 'Vehicle';
+                          const vName = deal?.model_variant || deal?.model_name || 'Vehicle';
                           setInvoiceItems((prev) =>
                             prev.map((item, idx) =>
                               idx === 0
                                 ? {
-                                    ...item,
-                                    description: `${t} for ${vehicleName} (${deal?.deal_number || `DEAL-${deal?.id}`})`,
-                                  }
+                                  ...item,
+                                  description: `${t} for ${vName} (${deal?.deal_number || `DEAL-${deal?.id}`})`,
+                                }
                                 : item
                             )
                           );
@@ -604,7 +679,7 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
                     {
                       backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
                       color: isDark ? '#FFFFFF' : '#0F172A',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.amountPaid),
                       fontWeight: '800',
                     },
                   ]}
@@ -614,11 +689,17 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
                   placeholder="e.g. 451000"
                   placeholderTextColor="#94A3B8"
                 />
+                <FieldValidationTip message={fieldErrors.amountPaid} />
               </View>
             </View>
 
             {/* 5. Payment Mode & Conditional Received By / UTR / Bank Name (Task 2 Requirement) */}
-            <View style={styles.gridRow}>
+            <View
+              style={styles.gridRow}
+              onLayout={(e) => {
+                rowYRef.current.modeRow = e.nativeEvent.layout.y;
+              }}
+            >
               <View style={[styles.gridCol, isCash && { flex: 1 }]}>
                 <Text style={[styles.fieldLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                   Payment Mode <Text style={styles.req}>*</Text>
@@ -628,17 +709,29 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
                     styles.selector,
                     {
                       backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.paymentMode),
                     },
                   ]}
                   onPress={() => setShowModePicker(!showModePicker)}
                   activeOpacity={0.7}
                 >
-                  <Text style={[styles.selectorText, { color: isDark ? '#FFF' : '#0F172A' }]}>
-                    {paymentMode}
+                  <Text
+                    style={[
+                      styles.selectorText,
+                      {
+                        color: paymentMode
+                          ? isDark
+                            ? '#FFF'
+                            : '#0F172A'
+                          : '#94A3B8',
+                      },
+                    ]}
+                  >
+                    {paymentMode || 'Select Payment Mode'}
                   </Text>
                   <ChevronDown size={16} color="#64748B" />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.paymentMode} />
 
                 {showModePicker && (
                   <View
@@ -659,6 +752,7 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
                         ]}
                         onPress={() => {
                           setPaymentMode(m);
+                          clearFieldError('paymentMode', 'receivedBy', 'transactionRef');
                           setShowModePicker(false);
                         }}
                       >
@@ -689,21 +783,30 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
                       {
                         backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
                         color: isDark ? '#FFFFFF' : '#0F172A',
-                        borderColor: isDark ? '#334155' : '#CBD5E1',
+                        borderColor: getFieldBorderColor(fieldErrors.receivedBy),
                       },
                     ]}
                     value={receivedBy}
-                    onChangeText={setReceivedBy}
+                    onChangeText={(val) => {
+                      setReceivedBy(val);
+                      clearFieldError('receivedBy');
+                    }}
                     placeholder="Name (Role)"
                     placeholderTextColor="#94A3B8"
                   />
+                  <FieldValidationTip message={fieldErrors.receivedBy} />
                 </View>
               )}
             </View>
 
-            {/* UTR & Bank Name - HIDDEN when paymentMode is Cash */}
-            {!isCash && (
-              <View style={styles.gridRow}>
+            {/* UTR & Bank Name - HIDDEN when paymentMode is Cash or unselected */}
+            {!!paymentMode && !isCash && (
+              <View
+                style={styles.gridRow}
+                onLayout={(e) => {
+                  rowYRef.current.refRow = e.nativeEvent.layout.y;
+                }}
+              >
                 <View style={styles.gridCol}>
                   <Text style={[styles.fieldLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                     UTR / Transaction Reference <Text style={styles.req}>*</Text>
@@ -714,15 +817,19 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
                       {
                         backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
                         color: isDark ? '#FFFFFF' : '#0F172A',
-                        borderColor: isDark ? '#334155' : '#CBD5E1',
+                        borderColor: getFieldBorderColor(fieldErrors.transactionRef),
                       },
                     ]}
                     value={transactionRef}
-                    onChangeText={setTransactionRef}
+                    onChangeText={(val) => {
+                      setTransactionRef(val);
+                      clearFieldError('transactionRef');
+                    }}
                     placeholder="e.g. UTR192837482"
                     placeholderTextColor="#94A3B8"
                     autoCapitalize="characters"
                   />
+                  <FieldValidationTip message={fieldErrors.transactionRef} />
                 </View>
 
                 <View style={styles.gridCol}>
@@ -959,6 +1066,7 @@ export const AddDealInvoiceModal: React.FC<AddDealInvoiceModalProps> = ({
         onClose={() => setShowDatePicker(false)}
         onSelectDate={(d) => {
           setInvoiceDate(d);
+          clearFieldError('invoiceDate');
           setShowDatePicker(false);
         }}
       />

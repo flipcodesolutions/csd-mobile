@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -26,6 +26,7 @@ import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { showSuccessToast, showErrorToast } from '../../../core/utils/toast';
 import { extractApiErrorMessage, getApiResponseError } from '../../../core/utils/followUpOptions';
+import { FieldValidationTip } from '../../../shared';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 import {
   INSURANCE_TYPES,
@@ -123,6 +124,26 @@ export const EditInsuranceModal: React.FC<EditInsuranceModalProps> = ({
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const row1YRef = useRef(0);
+
+  const clearFieldError = (...keys: string[]) => {
+    setFieldErrors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const key of keys) {
+        if (next[key]) {
+          next[key] = '';
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  };
+
+  const getFieldBorderColor = (hasError?: string) =>
+    hasError ? '#EA580C' : isDark ? '#334155' : '#CBD5E1';
 
   // Load companies dynamically from backend / masters
   useEffect(() => {
@@ -143,15 +164,17 @@ export const EditInsuranceModal: React.FC<EditInsuranceModalProps> = ({
       setInsuranceType(record.insurance_type || 'Standard');
       setRegNo(
         record.vehicle_number ||
-          record.registration_number ||
-          record.vin_chassis_number ||
-          ''
+        record.registration_number ||
+        record.vin_chassis_number ||
+        ''
       );
       setStartDate(toDisplayDate(record.policy_start_date || record.delivery_date));
       setExpiryDate(toDisplayDate(record.policy_expiry_date || record.insurance_expire_date));
       setPremiumAmount(record.premium_amount ? String(record.premium_amount) : '');
       setReminderDays(record.reminder_days_before || 15);
       setNotes('');
+      setFieldErrors({});
+      setSubmitError(null);
     }
   }, [visible, record?.id]);
 
@@ -174,12 +197,22 @@ export const EditInsuranceModal: React.FC<EditInsuranceModalProps> = ({
   const handleSubmit = async () => {
     if (!record) return;
     setSubmitError(null);
+    const nextErrors: Record<string, string> = {};
 
     if (!policyNumber.trim()) {
-      setSubmitError('Please fill in Policy Number.');
-      showErrorToast('Required Field', 'Policy Number is required.');
+      nextErrors.policyNumber = 'Please fill in this field.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      triggerHaptic('notificationWarning');
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, row1YRef.current - 8),
+        animated: true,
+      });
       return;
     }
+    setFieldErrors({});
 
     triggerHaptic('notificationSuccess');
     setIsSubmitting(true);
@@ -285,6 +318,7 @@ export const EditInsuranceModal: React.FC<EditInsuranceModalProps> = ({
           </View>
 
           <ScrollView
+            ref={scrollRef}
             style={styles.scrollBody}
             contentContainerStyle={[
               styles.scrollContent,
@@ -330,7 +364,12 @@ export const EditInsuranceModal: React.FC<EditInsuranceModalProps> = ({
             </View>
 
             {/* Row 1: Vehicle Registration Number & Policy Number */}
-            <View style={styles.twoColRow}>
+            <View
+              style={styles.twoColRow}
+              onLayout={(e) => {
+                row1YRef.current = e.nativeEvent.layout.y;
+              }}
+            >
               <View style={styles.col}>
                 <Text
                   style={[
@@ -370,15 +409,19 @@ export const EditInsuranceModal: React.FC<EditInsuranceModalProps> = ({
                     styles.textInput,
                     {
                       backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      borderColor: getFieldBorderColor(fieldErrors.policyNumber),
                       color: isDark ? '#F1F5F9' : '#0F172A',
                     },
                   ]}
                   value={policyNumber}
-                  onChangeText={setPolicyNumber}
+                  onChangeText={(val) => {
+                    setPolicyNumber(val);
+                    clearFieldError('policyNumber');
+                  }}
                   placeholder="e.g. POL-2026-987654"
                   placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
                 />
+                <FieldValidationTip message={fieldErrors.policyNumber} />
               </View>
             </View>
 
@@ -814,9 +857,9 @@ export const EditInsuranceModal: React.FC<EditInsuranceModalProps> = ({
 
             <ScrollView style={{ maxHeight: 340 }}>
               {companySearch.trim() &&
-              !companyList.some(
-                (c) => c.toLowerCase() === companySearch.trim().toLowerCase()
-              ) ? (
+                !companyList.some(
+                  (c) => c.toLowerCase() === companySearch.trim().toLowerCase()
+                ) ? (
                 <TouchableOpacity
                   style={[
                     styles.pickerItem,

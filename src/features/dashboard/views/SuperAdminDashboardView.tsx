@@ -267,10 +267,10 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
           totalQuotation: Number(kpis.total_quotation ?? kpis.total_quotations ?? 0),
           totalDealAndBooking: Number(
             kpis.total_deal_booking ??
-              kpis.total_booking_done ??
-              kpis.total_deals ??
-              kpis.total_bookings ??
-              0,
+            kpis.total_booking_done ??
+            kpis.total_deals ??
+            kpis.total_bookings ??
+            0,
           ),
           totalDrop: Number(kpis.total_drop ?? 0),
           totalLost: Number(kpis.total_lost ?? 0),
@@ -348,8 +348,8 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
                   item.detail ||
                   [
                     item.delivery_date ||
-                      item.date ||
-                      item.expected_delivery_date,
+                    item.date ||
+                    item.expected_delivery_date,
                     item.city || item.location,
                   ]
                     .filter(Boolean)
@@ -425,9 +425,9 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
               other_discount: Number(item.other_discount || 0),
               discount_amount: Number(
                 item.requested_discount ??
-                  item.discount_amount ??
-                  item.demanded_discount ??
-                  0,
+                item.discount_amount ??
+                item.demanded_discount ??
+                0,
               ),
               total_amount:
                 item.total_amount != null ? Number(item.total_amount) : undefined,
@@ -937,63 +937,63 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
                 {((item.cash_discount || 0) > 0 ||
                   hasAccessoriesValue(item.accessories_discount) ||
                   (item.other_discount || 0) > 0) && (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      gap: 6,
-                      marginBottom: 6,
-                    }}
-                  >
                     <View
                       style={{
-                        flex: 1,
-                        backgroundColor: '#FFFBEB',
-                        borderRadius: 6,
-                        paddingVertical: 4,
-                        paddingHorizontal: 6,
+                        flexDirection: 'row',
+                        gap: 6,
+                        marginBottom: 6,
                       }}
                     >
-                      <Text style={{ fontSize: 9.5, color: '#B45309', fontWeight: '600' }}>
-                        Cash Disc.
-                      </Text>
-                      <Text style={{ fontSize: 11.5, color: '#78350F', fontWeight: '800' }}>
-                        ₹{(item.cash_discount || 0).toLocaleString('en-IN')}
-                      </Text>
+                      <View
+                        style={{
+                          flex: 1,
+                          backgroundColor: '#FFFBEB',
+                          borderRadius: 6,
+                          paddingVertical: 4,
+                          paddingHorizontal: 6,
+                        }}
+                      >
+                        <Text style={{ fontSize: 9.5, color: '#B45309', fontWeight: '600' }}>
+                          Cash Disc.
+                        </Text>
+                        <Text style={{ fontSize: 11.5, color: '#78350F', fontWeight: '800' }}>
+                          ₹{(item.cash_discount || 0).toLocaleString('en-IN')}
+                        </Text>
+                      </View>
+                      <View
+                        style={{
+                          flex: 1,
+                          backgroundColor: '#FFFBEB',
+                          borderRadius: 6,
+                          paddingVertical: 4,
+                          paddingHorizontal: 6,
+                        }}
+                      >
+                        <Text style={{ fontSize: 9.5, color: '#B45309', fontWeight: '600' }}>
+                          Accessories Disc.
+                        </Text>
+                        <Text style={{ fontSize: 11.5, color: '#78350F', fontWeight: '800' }}>
+                          {formatAccessoriesDisplay(item.accessories_discount)}
+                        </Text>
+                      </View>
+                      <View
+                        style={{
+                          flex: 1,
+                          backgroundColor: '#FFFBEB',
+                          borderRadius: 6,
+                          paddingVertical: 4,
+                          paddingHorizontal: 6,
+                        }}
+                      >
+                        <Text style={{ fontSize: 9.5, color: '#B45309', fontWeight: '600' }}>
+                          Other Disc.
+                        </Text>
+                        <Text style={{ fontSize: 11.5, color: '#78350F', fontWeight: '800' }}>
+                          ₹{(item.other_discount || 0).toLocaleString('en-IN')}
+                        </Text>
+                      </View>
                     </View>
-                    <View
-                      style={{
-                        flex: 1,
-                        backgroundColor: '#FFFBEB',
-                        borderRadius: 6,
-                        paddingVertical: 4,
-                        paddingHorizontal: 6,
-                      }}
-                    >
-                      <Text style={{ fontSize: 9.5, color: '#B45309', fontWeight: '600' }}>
-                        Accessories Disc.
-                      </Text>
-                      <Text style={{ fontSize: 11.5, color: '#78350F', fontWeight: '800' }}>
-                        {formatAccessoriesDisplay(item.accessories_discount)}
-                      </Text>
-                    </View>
-                    <View
-                      style={{
-                        flex: 1,
-                        backgroundColor: '#FFFBEB',
-                        borderRadius: 6,
-                        paddingVertical: 4,
-                        paddingHorizontal: 6,
-                      }}
-                    >
-                      <Text style={{ fontSize: 9.5, color: '#B45309', fontWeight: '600' }}>
-                        Other Disc.
-                      </Text>
-                      <Text style={{ fontSize: 11.5, color: '#78350F', fontWeight: '800' }}>
-                        ₹{(item.other_discount || 0).toLocaleString('en-IN')}
-                      </Text>
-                    </View>
-                  </View>
-                )}
+                  )}
 
                 <Text style={styles.approvalDetails}>
                   Total Disc:{' '}
