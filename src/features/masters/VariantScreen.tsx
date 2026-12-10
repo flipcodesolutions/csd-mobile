@@ -34,6 +34,7 @@ import { VariantCard } from './components/VariantCard';
 import { AddEditVariantModal } from './components/AddEditVariantModal';
 import { DeleteVariantModal } from './components/DeleteVariantModal';
 import { FabSpeedDial } from '../../shared/FabSpeedDial';
+import { DropdownField } from '../../shared';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
@@ -686,143 +687,65 @@ export const VariantScreen: React.FC<VariantScreenProps> = () => {
                 ) : null}
               </View>
 
-              {/* Brand Filter Pills (Horizontal Scroll) */}
-              {brands.length > 0 && (
-                <View style={styles.filterRow}>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.filterScroll}
-                  >
-                    {[{ id: 'All', name: 'All Brands' }, ...brands].map(b => {
-                      const isSel = selectedBrandId === b.id;
-                      return (
-                        <TouchableOpacity
-                          key={`v-brand-filter-${b.id}`}
-                          style={[
-                            styles.filterPill,
-                            {
-                              backgroundColor: isSel
-                                ? colors.primary
-                                : isDark
-                                ? '#101726'
-                                : '#FFFFFF',
-                              borderColor: isSel
-                                ? colors.primaryDark
-                                : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
-                            },
-                          ]}
-                          onPress={() => {
-                            triggerHaptic('selection');
-                            setSelectedBrandId(b.id as any);
-                            setSelectedModelId('All');
-                            flatListRef.current?.scrollToOffset({
-                              offset: 0,
-                              animated: true,
-                            });
-                            fetchData(
-                              1,
-                              false,
-                              perPage,
-                              undefined,
-                              b.id as any,
-                              'All',
-                            );
-                          }}
-                        >
-                          <Text
-                            style={[
-                              styles.filterPillText,
-                              {
-                                color: isSel
-                                  ? '#FFFFFF'
-                                  : isDark
-                                  ? '#CBD5E1'
-                                  : '#475569',
-                                fontWeight: isSel ? '800' : '600',
-                              },
-                            ]}
-                          >
-                            {b.name}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              )}
+              {/* Brand & Model Filter Dropdowns */}
+              <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingTop: 8 }}>
+                {brands.length > 0 && (
+                  <View style={{ flex: 1 }}>
+                    <DropdownField
+                      compact
+                      searchable
+                      searchPlaceholder="Search brand..."
+                      modalTitle="Filter by Brand"
+                      placeholder="All Brands"
+                      allowClear
+                      clearLabel="All Brands"
+                      value={selectedBrandId === 'All' ? '' : String(selectedBrandId)}
+                      options={brands.map(b => ({
+                        label: b.name,
+                        value: String(b.id),
+                      }))}
+                      onSelect={val => {
+                        const nextBrandId = val ? Number(val) : 'All';
+                        setSelectedBrandId(nextBrandId);
+                        setSelectedModelId('All');
+                        flatListRef.current?.scrollToOffset({
+                          offset: 0,
+                          animated: true,
+                        });
+                        fetchData(1, false, perPage, undefined, nextBrandId, 'All');
+                      }}
+                    />
+                  </View>
+                )}
 
-              {/* Cascading Model Filter Pills (Horizontal Scroll) */}
-              {filteredModelsForChips.length > 0 && (
-                <View style={styles.filterRow}>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.filterScroll}
-                  >
-                    {[
-                      { id: 'All', name: 'All Models' },
-                      ...filteredModelsForChips,
-                    ].map(m => {
-                      const isSel = selectedModelId === m.id;
-                      return (
-                        <TouchableOpacity
-                          key={`v-model-filter-${m.id}`}
-                          style={[
-                            styles.filterPill,
-                            {
-                              backgroundColor: isSel
-                                ? '#0284C7'
-                                : isDark
-                                ? '#101726'
-                                : '#FFFFFF',
-                              borderColor: isSel
-                                ? '#0369A1'
-                                : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
-                            },
-                          ]}
-                          onPress={() => {
-                            triggerHaptic('selection');
-                            setSelectedModelId(m.id as any);
-                            flatListRef.current?.scrollToOffset({
-                              offset: 0,
-                              animated: true,
-                            });
-                            fetchData(
-                              1,
-                              false,
-                              perPage,
-                              undefined,
-                              undefined,
-                              m.id as any,
-                            );
-                          }}
-                        >
-                          <Text
-                            style={[
-                              styles.filterPillText,
-                              {
-                                color: isSel
-                                  ? '#FFFFFF'
-                                  : isDark
-                                  ? '#CBD5E1'
-                                  : '#475569',
-                                fontWeight: isSel ? '800' : '600',
-                              },
-                            ]}
-                          >
-                            {m.name}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              )}
+                {filteredModelsForChips.length > 0 && (
+                  <View style={{ flex: 1 }}>
+                    <DropdownField
+                      compact
+                      searchable
+                      searchPlaceholder="Search model..."
+                      modalTitle="Filter by Model"
+                      placeholder="All Models"
+                      allowClear
+                      clearLabel="All Models"
+                      value={selectedModelId === 'All' ? '' : String(selectedModelId)}
+                      options={filteredModelsForChips.map(m => ({
+                        label: m.name,
+                        value: String(m.id),
+                      }))}
+                      onSelect={val => {
+                        const nextModelId = val ? Number(val) : 'All';
+                        setSelectedModelId(nextModelId);
+                        flatListRef.current?.scrollToOffset({
+                          offset: 0,
+                          animated: true,
+                        });
+                        fetchData(1, false, perPage, undefined, undefined, nextModelId);
+                      }}
+                    />
+                  </View>
+                )}
+              </View>
             </View>
           </>
         }
@@ -917,7 +840,7 @@ export const VariantScreen: React.FC<VariantScreenProps> = () => {
       {/* 5. Floating Action Button Speed Dial */}
       <FabSpeedDial
         primaryAction={{
-          label: 'Add Trim',
+          label: 'Add Variant',
           onPress: handleOpenAdd,
         }}
       />

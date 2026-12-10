@@ -34,6 +34,7 @@ import { ModelCard } from './components/ModelCard';
 import { AddEditModelModal } from './components/AddEditModelModal';
 import { DeleteModelModal } from './components/DeleteModelModal';
 import { FabSpeedDial } from '../../shared/FabSpeedDial';
+import { DropdownField } from '../../shared';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
@@ -668,72 +669,32 @@ export const ModelScreen: React.FC<ModelScreenProps> = () => {
                 })}
               </ScrollView>
 
-              {/* Brand Filter Horizontal Scroll */}
+              {/* Brand Filter Dropdown */}
               {brands.length > 0 && (
-                <View style={styles.brandFilterRow}>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.brandFilterScroll}
-                  >
-                    {[{ id: 'All', name: 'All Brands' }, ...brands].map(b => {
-                      const isSel = selectedBrandId === b.id;
-                      return (
-                        <TouchableOpacity
-                          key={`brand-filter-${b.id}`}
-                          style={[
-                            styles.brandFilterPill,
-                            {
-                              backgroundColor: isSel
-                                ? isDark
-                                  ? 'rgba(88, 99, 42, 0.3)'
-                                  : '#EBF0D8'
-                                : isDark
-                                ? '#101726'
-                                : '#FFFFFF',
-                              borderColor: isSel
-                                ? colors.primary
-                                : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
-                            },
-                          ]}
-                          onPress={() => {
-                            triggerHaptic('selection');
-                            setSelectedBrandId(b.id as any);
-                            flatListRef.current?.scrollToOffset({
-                              offset: 0,
-                              animated: true,
-                            });
-                            fetchData(
-                              1,
-                              false,
-                              perPage,
-                              undefined,
-                              undefined,
-                              b.id as any,
-                            );
-                          }}
-                        >
-                          <Text
-                            style={[
-                              styles.brandFilterPillText,
-                              {
-                                color: isSel
-                                  ? colors.primaryDark
-                                  : isDark
-                                  ? '#CBD5E1'
-                                  : '#475569',
-                                fontWeight: isSel ? '800' : '600',
-                              },
-                            ]}
-                          >
-                            {b.name}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
+                <View style={{ paddingHorizontal: 14, paddingTop: 8 }}>
+                  <DropdownField
+                    compact
+                    searchable
+                    searchPlaceholder="Search brand..."
+                    modalTitle="Filter by Brand"
+                    placeholder="All Brands"
+                    allowClear
+                    clearLabel="All Brands"
+                    value={selectedBrandId === 'All' ? '' : String(selectedBrandId)}
+                    options={brands.map(b => ({
+                      label: b.name,
+                      value: String(b.id),
+                    }))}
+                    onSelect={val => {
+                      const nextId = val ? Number(val) : 'All';
+                      setSelectedBrandId(nextId);
+                      flatListRef.current?.scrollToOffset({
+                        offset: 0,
+                        animated: true,
+                      });
+                      fetchData(1, false, perPage, undefined, undefined, nextId);
+                    }}
+                  />
                 </View>
               )}
             </View>

@@ -25,6 +25,7 @@ import { brandApi, modelApi, priceMasterApi } from './masterService';
 import { PriceCard } from './components/PriceCard';
 import { BulkPriceBar } from './components/BulkPriceBar';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
+import { DropdownField } from '../../shared';
 import { showErrorToast, showNotification, showSuccessToast } from '../../core/utils/toast';
 import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 import { Brand, CarModel, PRICE_FIELDS, PriceBreakdownRow, PriceFieldKey, VehicleVariant } from './types';
@@ -650,120 +651,59 @@ export const UpdatePriceScreen: React.FC<UpdatePriceScreenProps> = () => {
               ) : null}
             </View>
 
-            {/* Brand Filter Pills (Horizontal Scroll) */}
-            {brands.length > 0 && (
-              <View style={styles.filterRow}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.filterScroll}
-                >
-                  {[{ id: 'All', name: 'All Brands' }, ...brands].map((b) => {
-                    const isSel = selectedBrandId === b.id;
-                    return (
-                      <TouchableOpacity
-                        key={`pm-brand-${b.id}`}
-                        style={[
-                          styles.filterPill,
-                          {
-                            backgroundColor: isSel
-                              ? colors.primary
-                              : isDark
-                                ? '#101726'
-                                : '#FFFFFF',
-                            borderColor: isSel
-                              ? colors.primaryDark
-                              : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
-                          },
-                        ]}
-                        onPress={() => {
-                          triggerHaptic('selection');
-                          setSelectedBrandId(b.id as any);
-                          setSelectedModelId('All');
-                          flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
-                          loadData(1, false, perPage, undefined, b.id as any, 'All');
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.filterPillText,
-                            {
-                              color: isSel
-                                ? '#FFFFFF'
-                                : isDark
-                                  ? '#CBD5E1'
-                                  : '#475569',
-                              fontWeight: isSel ? '800' : '600',
-                            },
-                          ]}
-                        >
-                          {b.name}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-            )}
+            {/* Brand & Model Filter Dropdowns (Searchable) */}
+            <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingTop: 8 }}>
+              {brands.length > 0 && (
+                <View style={{ flex: 1 }}>
+                  <DropdownField
+                    compact
+                    searchable
+                    searchPlaceholder="Search brand..."
+                    modalTitle="Filter by Brand"
+                    placeholder="All Brands"
+                    allowClear
+                    clearLabel="All Brands"
+                    value={selectedBrandId === 'All' ? '' : String(selectedBrandId)}
+                    options={brands.map((b) => ({
+                      label: b.name,
+                      value: String(b.id),
+                    }))}
+                    onSelect={(val) => {
+                      const nextBrandId = val ? Number(val) : 'All';
+                      setSelectedBrandId(nextBrandId);
+                      setSelectedModelId('All');
+                      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+                      loadData(1, false, perPage, undefined, nextBrandId, 'All');
+                    }}
+                  />
+                </View>
+              )}
 
-            {/* Cascading Model Filter (Horizontal Scroll) */}
-            {filteredModelsForFilter.length > 0 && (
-              <View style={styles.filterRow}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.filterScroll}
-                >
-                  {[{ id: 'All', name: 'All Models' }, ...filteredModelsForFilter].map((m) => {
-                    const isSel = selectedModelId === m.id;
-                    return (
-                      <TouchableOpacity
-                        key={`pm-model-${m.id}`}
-                        style={[
-                          styles.filterPill,
-                          {
-                            backgroundColor: isSel
-                              ? '#0284C7'
-                              : isDark
-                                ? '#101726'
-                                : '#FFFFFF',
-                            borderColor: isSel
-                              ? '#0369A1'
-                              : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
-                          },
-                        ]}
-                        onPress={() => {
-                          triggerHaptic('selection');
-                          setSelectedModelId(m.id as any);
-                          flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
-                          loadData(1, false, perPage, undefined, undefined, m.id as any);
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.filterPillText,
-                            {
-                              color: isSel
-                                ? '#FFFFFF'
-                                : isDark
-                                  ? '#CBD5E1'
-                                  : '#475569',
-                              fontWeight: isSel ? '800' : '600',
-                            },
-                          ]}
-                        >
-                          {m.name}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-            )}
+              {filteredModelsForFilter.length > 0 && (
+                <View style={{ flex: 1 }}>
+                  <DropdownField
+                    compact
+                    searchable
+                    searchPlaceholder="Search model..."
+                    modalTitle="Filter by Model"
+                    placeholder="All Models"
+                    allowClear
+                    clearLabel="All Models"
+                    value={selectedModelId === 'All' ? '' : String(selectedModelId)}
+                    options={filteredModelsForFilter.map((m) => ({
+                      label: m.name,
+                      value: String(m.id),
+                    }))}
+                    onSelect={(val) => {
+                      const nextModelId = val ? Number(val) : 'All';
+                      setSelectedModelId(nextModelId);
+                      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+                      loadData(1, false, perPage, undefined, undefined, nextModelId);
+                    }}
+                  />
+                </View>
+              )}
+            </View>
 
             {/* Quick Actions & Record Count */}
             <View style={styles.metaRow}>

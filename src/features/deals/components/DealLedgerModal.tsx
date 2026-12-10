@@ -25,6 +25,7 @@ import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
 import { dealService } from '../dealService';
+import { openDownloadedFile } from '../../../core/utils/fileDownloader';
 import { numberToWordsIndian } from '../../leads/components/ConvertToDealModal';
 
 interface DealLedgerModalProps {
@@ -44,6 +45,11 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
   const [payments, setPayments] = useState<DealPaymentReceipt[]>([]);
   const [loadingPayments, setLoadingPayments] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [downloadStatus, setDownloadStatus] = useState<{
+    type: 'success' | 'error';
+    message: string;
+    fileName?: string;
+  } | null>(null);
 
   const formatInr = (val?: number | string) => {
     const num = Number(val || 0);
@@ -81,11 +87,25 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
     try {
       triggerHaptic();
       setDownloading(true);
-      showSuccessToast('Downloading...', 'Initiating Deal Order Voucher & Ledger PDF download.');
-      const path = await dealService.downloadReceiptPdf(deal.id, deal.deal_number);
-      showSuccessToast('PDF Downloaded', `Voucher saved to ${path}`);
+      setDownloadStatus(null);
+      const safeNo = (deal.deal_number || `Deal-${deal.id}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const fileName = `Deal-Voucher-${safeNo}.pdf`;
+      await dealService.downloadReceiptPdf(
+        deal.id,
+        deal.deal_number,
+        deal,
+        payments as any,
+      );
+      setDownloadStatus({
+        type: 'success',
+        message: `Saved to Downloads/CSD/${fileName}`,
+        fileName,
+      });
     } catch (err: any) {
-      showErrorToast('Download Failed', err?.message || 'Could not download receipt PDF.');
+      setDownloadStatus({
+        type: 'error',
+        message: err?.message || 'Could not download receipt voucher.',
+      });
     } finally {
       setDownloading(false);
     }
@@ -138,6 +158,59 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
               <X size={20} color="#64748B" />
             </TouchableOpacity>
           </View>
+
+          {downloadStatus && (
+            <View
+              style={{
+                marginHorizontal: 16,
+                marginTop: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                borderRadius: 10,
+                borderWidth: 1,
+                backgroundColor:
+                  downloadStatus.type === 'error' ? '#FEF2F2' : '#ECFDF5',
+                borderColor:
+                  downloadStatus.type === 'error' ? '#FCA5A5' : '#6EE7B7',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <Text
+                style={{
+                  flex: 1,
+                  fontSize: 12,
+                  fontWeight: '600',
+                  color: downloadStatus.type === 'error' ? '#991B1B' : '#065F46',
+                }}
+              >
+                {downloadStatus.message}
+              </Text>
+              {downloadStatus.type === 'success' && downloadStatus.fileName && (
+                <TouchableOpacity
+                  onPress={() => openDownloadedFile(downloadStatus.fileName!).catch(() => {})}
+                  style={{
+                    backgroundColor: '#059669',
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: 6,
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
+                    Open PDF
+                  </Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity onPress={() => setDownloadStatus(null)}>
+                <X
+                  size={15}
+                  color={downloadStatus.type === 'error' ? '#991B1B' : '#065F46'}
+                />
+              </TouchableOpacity>
+            </View>
+          )}
 
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             {/* Top Customer & Vehicle Specification Box (Matching Screenshot 3) */}

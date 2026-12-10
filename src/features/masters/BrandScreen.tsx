@@ -31,6 +31,7 @@ import { BrandCard } from './components/BrandCard';
 import { AddEditBrandModal } from './components/AddEditBrandModal';
 import { DeleteBrandModal } from './components/DeleteBrandModal';
 import { FabSpeedDial } from '../../shared/FabSpeedDial';
+import { DropdownField } from '../../shared';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
@@ -521,13 +522,15 @@ export const BrandScreen: React.FC<BrandScreenProps> = () => {
               }}
             />
 
-            {/* Search & Filter Toolbar */}
-            <View style={styles.filterSection}>
+            {/* Search & Filter Toolbar (Side-by-Side) */}
+            <View style={[styles.filterSection, { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 }]}>
               {/* Search Bar */}
               <View
                 style={[
                   styles.searchBox,
                   {
+                    flex: 1,
+                    marginHorizontal: 0,
                     backgroundColor: isDark ? '#101726' : '#FFFFFF',
                     borderColor: isDark ? '#1E293B' : '#CBD5E1',
                   },
@@ -553,7 +556,7 @@ export const BrandScreen: React.FC<BrandScreenProps> = () => {
                     fetchBrands(1, false, perPage, search);
                   }}
                   returnKeyType="search"
-                  placeholder="Search brand name (e.g. Maruti, Tata, Honda)..."
+                  placeholder="Search brand..."
                   placeholderTextColor={colors.textMuted}
                 />
                 {search ? (
@@ -573,89 +576,29 @@ export const BrandScreen: React.FC<BrandScreenProps> = () => {
                 ) : null}
               </View>
 
-              {/* Vehicle Type Filter Pills (Horizontal Scroll) */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.filterScroll}
-              >
-                {filterTabs.map(tab => {
-                  const isActive = typeFilter === tab.id;
-                  return (
-                    <TouchableOpacity
-                      key={tab.id}
-                      style={[
-                        styles.filterTabPill,
-                        {
-                          backgroundColor: isActive
-                            ? colors.primary
-                            : isDark
-                            ? '#101726'
-                            : '#FFFFFF',
-                          borderColor: isActive
-                            ? colors.primaryDark
-                            : isDark
-                            ? '#1E293B'
-                            : '#CBD5E1',
-                        },
-                      ]}
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setTypeFilter(tab.id);
-                        flatListRef.current?.scrollToOffset({
-                          offset: 0,
-                          animated: true,
-                        });
-                        fetchBrands(1, false, perPage, undefined, tab.id);
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.filterTabText,
-                          {
-                            color: isActive
-                              ? '#FFFFFF'
-                              : isDark
-                              ? '#CBD5E1'
-                              : '#475569',
-                            fontWeight: isActive ? '800' : '600',
-                          },
-                        ]}
-                      >
-                        {tab.label}
-                      </Text>
-                      <View
-                        style={[
-                          styles.countBadge,
-                          {
-                            backgroundColor: isActive
-                              ? '#FFFFFF'
-                              : isDark
-                              ? '#1E293B'
-                              : '#F1F5F9',
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.countBadgeText,
-                            {
-                              color: isActive
-                                ? colors.primaryDark
-                                : isDark
-                                ? '#CBD5E1'
-                                : '#64748B',
-                            },
-                          ]}
-                        >
-                          {tab.count}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
+              {/* Vehicle Type Filter Dropdown */}
+              <View style={{ width: 145 }}>
+                <DropdownField
+                  compact
+                  modalTitle="Filter by Vehicle Segment"
+                  placeholder="Segment"
+                  value={typeFilter}
+                  options={filterTabs.map(tab => ({
+                    label: tab.label,
+                    value: tab.id,
+                    subtitle: `${tab.count} brands`,
+                  }))}
+                  onSelect={val => {
+                    const nextTab = (val || 'all') as typeof typeFilter;
+                    setTypeFilter(nextTab);
+                    flatListRef.current?.scrollToOffset({
+                      offset: 0,
+                      animated: true,
+                    });
+                    fetchBrands(1, false, perPage, undefined, nextTab);
+                  }}
+                />
+              </View>
             </View>
           </>
         }

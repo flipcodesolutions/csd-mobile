@@ -21,6 +21,8 @@ export interface DuplicateLeadInfo {
   assigned_to_name?: string;
   assigned_user_name?: string;
   assigned_user?: { name?: string };
+  in_trash?: boolean;
+  deleted_at?: string | null;
 }
 
 interface DuplicateLeadModalProps {
@@ -43,6 +45,8 @@ export const DuplicateLeadModal: React.FC<DuplicateLeadModalProps> = ({
   const { colors, isDark } = useTheme();
 
   if (!visible || !duplicateLead) return null;
+
+  const isInTrash = Boolean(duplicateLead.in_trash || duplicateLead.deleted_at);
 
   const assignedName =
     duplicateLead.assigned_to_name ||
@@ -77,7 +81,9 @@ export const DuplicateLeadModal: React.FC<DuplicateLeadModalProps> = ({
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <AlertTriangle size={18} color="#DCE9A2" strokeWidth={2.4} />
-              <Text style={styles.headerTitle}>Lead Already Exists</Text>
+              <Text style={styles.headerTitle}>
+                {isInTrash ? 'Lead Already Exists in Trash' : 'Lead Already Exists'}
+              </Text>
             </View>
             <TouchableOpacity
               onPress={onCancel}
@@ -95,7 +101,10 @@ export const DuplicateLeadModal: React.FC<DuplicateLeadModalProps> = ({
               <Text style={{ fontWeight: '700', color: colors.textPrimary }}>
                 {duplicateLead.phone || submittedPhone}
               </Text>
-              ) is already registered in Leads Pipeline:
+              ){' '}
+              {isInTrash
+                ? 'is already registered in a deleted lead currently in Trash:'
+                : 'is already registered in Leads Pipeline:'}
             </Text>
 
             <View
@@ -146,24 +155,45 @@ export const DuplicateLeadModal: React.FC<DuplicateLeadModalProps> = ({
               </View>
             </View>
 
-            <View
-              style={[
-                styles.promptBanner,
-                {
-                  backgroundColor: isDark ? 'rgba(88, 99, 42, 0.2)' : '#F4F8E8',
-                  borderColor: isDark ? '#58632A' : '#DCE9A2',
-                },
-              ]}
-            >
-              <Text
+            {isInTrash ? (
+              <View
                 style={[
-                  styles.promptText,
-                  { color: isDark ? '#DCE9A2' : '#3F4912' },
+                  styles.promptBanner,
+                  {
+                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2',
+                    borderColor: isDark ? '#EF4444' : '#FCA5A5',
+                  },
                 ]}
               >
-                Do you still want to create this lead?
-              </Text>
-            </View>
+                <Text
+                  style={[
+                    styles.promptText,
+                    { color: isDark ? '#FCA5A5' : '#991B1B' },
+                  ]}
+                >
+                  Please restore this lead or permanently delete it from Trash before adding this number again.
+                </Text>
+              </View>
+            ) : (
+              <View
+                style={[
+                  styles.promptBanner,
+                  {
+                    backgroundColor: isDark ? 'rgba(88, 99, 42, 0.2)' : '#F4F8E8',
+                    borderColor: isDark ? '#58632A' : '#DCE9A2',
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.promptText,
+                    { color: isDark ? '#DCE9A2' : '#3F4912' },
+                  ]}
+                >
+                  Do you still want to create this lead?
+                </Text>
+              </View>
+            )}
           </View>
 
           {/* Footer */}
@@ -184,21 +214,25 @@ export const DuplicateLeadModal: React.FC<DuplicateLeadModalProps> = ({
               onPress={onCancel}
               disabled={isSubmitting}
             >
-              <Text style={[styles.noBtnText, { color: colors.textPrimary }]}>No</Text>
+              <Text style={[styles.noBtnText, { color: colors.textPrimary }]}>
+                {isInTrash ? 'Close' : 'No'}
+              </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.yesBtn}
-              onPress={onConfirmCreate}
-              disabled={isSubmitting}
-              activeOpacity={0.85}
-            >
-              {isSubmitting ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Text style={styles.yesBtnText}>Yes</Text>
-              )}
-            </TouchableOpacity>
+            {!isInTrash && (
+              <TouchableOpacity
+                style={styles.yesBtn}
+                onPress={onConfirmCreate}
+                disabled={isSubmitting}
+                activeOpacity={0.85}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.yesBtnText}>Yes</Text>
+                )}
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </View>

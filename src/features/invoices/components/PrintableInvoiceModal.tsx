@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Modal,
   ScrollView,
   StyleSheet,
@@ -22,7 +23,8 @@ import {
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
-import { invoiceService } from '../invoiceService';
+import { openDownloadedFile, saveTextFileAndNotify } from '../../../core/utils/fileDownloader';
+import { createA4PdfDocument } from '../../../core/utils/simplePdfGenerator';
 import { numberToWordsIndian } from '../../leads/components/ConvertToDealModal';
 import { InvoiceRecord } from '../types';
 
@@ -40,6 +42,11 @@ export const PrintableInvoiceModal: React.FC<PrintableInvoiceModalProps> = ({
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const [downloading, setDownloading] = useState(false);
+  const [downloadStatus, setDownloadStatus] = useState<{
+    type: 'success' | 'error';
+    message: string;
+    fileName?: string;
+  } | null>(null);
 
   const formatInr = (val?: number | string) => {
     const num = Number(val || 0);
@@ -51,11 +58,106 @@ export const PrintableInvoiceModal: React.FC<PrintableInvoiceModalProps> = ({
     try {
       triggerHaptic();
       setDownloading(true);
-      showSuccessToast('Downloading...', 'Initiating official tax invoice PDF download.');
-      const path = await invoiceService.downloadInvoicePdf(invoice.deal_id, invoice.invoice_no);
-      showSuccessToast('PDF Downloaded', `Invoice saved to ${path}`);
+      setDownloadStatus(null);
+      const safeNo = (invoice.invoice_no || `Receipt-${invoice.deal_id}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const fmt = (n?: number | string) => `Rs. ${Number(n || 0).toLocaleString('en-IN')}`;
+      const pdfContent = createA4PdfDocument((ctx) => {
+        // Header with actual Defence Autolink Logo
+        ctx.addLogo(40, 34, 52, 32);
+        ctx.addText('DEFENCE AUTOLINK', 98, 54, { size: 16, bold: true, rgb: [0.07, 0.11, 0.15] });
+        ctx.addText('Head Office : D/601, 6th Floor, SG Business Hub, Nr. Gota Flyover, S. G. Highway, Ahmedabad-380060.', 40, 77, { size: 8, rgb: [0.39, 0.45, 0.55] });
+        ctx.addText('Email: defenceautolink@gmail.com', 40, 87, { size: 8, rgb: [0.39, 0.45, 0.55] });
+
+        // Right Badge & Receipt Meta
+        ctx.addRect(475, 36, 80, 18, { fillRgb: [0.35, 0.39, 0.16] });
+        ctx.addText('RECEIPT', 515, 48, { size: 9, bold: true, rgb: [1, 1, 1], align: 'center' });
+        ctx.addText(`Receipt No: ${invoice.invoice_no}`, 555, 65, { size: 9, bold: true, align: 'right' });
+        ctx.addText(`Date: ${invoice.payment_date || '-'}`, 555, 76, { size: 8.5, rgb: [0.39, 0.45, 0.55], align: 'right' });
+        ctx.addText(`Deal Ref: ${invoice.deal_number || 'DEAL-CSD'}`, 555, 87, { size: 8.5, rgb: [0.39, 0.45, 0.55], align: 'right' });
+
+        ctx.addLine(40, 96, 555, 96, { lineWidth: 1.2 });
+
+        // Customer & Vehicle 2-Col Grid
+        ctx.addRect(40, 108, 250, 76, { fillRgb: [0.97, 0.98, 0.99], strokeRgb: [0.82, 0.85, 0.89] });
+        ctx.addText('BILLED TO (CUSTOMER PARTICULARS):', 50, 122, { size: 7.5, bold: true, rgb: [0.39, 0.45, 0.55] });
+        ctx.addText(invoice.customer_name || '-', 50, 137, { size: 11, bold: true, maxWidthChars: 34 });
+        ctx.addText(`Mobile: ${invoice.customer_phone || '-'}`, 50, 151, { size: 9, rgb: [0.28, 0.33, 0.41] });
+        ctx.addText(`City: ${invoice.customer_city || invoice.parent_deal?.city || 'Ahmedabad, Gujarat'}`, 50, 164, { size: 9, rgb: [0.28, 0.33, 0.41], maxWidthChars: 38 });
+
+        ctx.addRect(305, 108, 250, 76, { fillRgb: [0.97, 0.98, 0.99], strokeRgb: [0.82, 0.85, 0.89] });
+        ctx.addText('VEHICLE BOOKING DETAILS:', 315, 122, { size: 7.5, bold: true, rgb: [0.39, 0.45, 0.55] });
+        ctx.addText(invoice.vehicle_model || invoice.parent_deal?.model_variant || 'Vehicle', 315, 137, { size: 10.5, bold: true, rgb: [0.01, 0.52, 0.78], maxWidthChars: 35 });
+        ctx.addText(`Color: ${invoice.color || invoice.parent_deal?.color || 'Standard'}`, 315, 151, { size: 9, rgb: [0.28, 0.33, 0.41] });
+        ctx.addText(`Payment Type: ${invoice.payment_type || 'Payment'}`, 315, 164, { size: 9, rgb: [0.28, 0.33, 0.41], maxWidthChars: 36 });
+
+        // Line Items Table
+        ctx.addRect(40, 198, 515, 22, { fillRgb: [0.95, 0.96, 0.98], strokeRgb: [0.8, 0.84, 0.88] });
+        ctx.addText('#', 50, 212, { size: 8.5, bold: true });
+        ctx.addText('ITEM DESCRIPTION', 80, 212, { size: 8.5, bold: true });
+        ctx.addText('AMOUNT (RS.)', 545, 212, { size: 8.5, bold: true, align: 'right' });
+
+        ctx.addRect(40, 220, 515, 24, { strokeRgb: [0.85, 0.88, 0.92] });
+        ctx.addText('1', 50, 235, { size: 9, rgb: [0.39, 0.45, 0.55] });
+        ctx.addText(invoice.payment_type || 'Installment Payment', 80, 235, { size: 9.5, bold: true, maxWidthChars: 55 });
+        ctx.addText(fmt(invoice.amount), 545, 235, { size: 9.5, bold: true, align: 'right' });
+
+        ctx.addRect(40, 244, 515, 24, { fillRgb: [0.98, 0.99, 1], strokeRgb: [0.85, 0.88, 0.92] });
+        ctx.addText('Receipt Total:', 430, 259, { size: 9.5, bold: true, align: 'right' });
+        ctx.addText(fmt(invoice.amount), 545, 259, { size: 10.5, bold: true, rgb: [0.02, 0.59, 0.41], align: 'right' });
+
+        // Payment Mode & Financial Summary 2-Col Grid
+        ctx.addRect(40, 282, 290, 78, { fillRgb: [0.97, 0.98, 0.99], strokeRgb: [0.82, 0.85, 0.89] });
+        ctx.addText('PAYMENT MODE & VERIFICATION:', 50, 296, { size: 7.5, bold: true, rgb: [0.39, 0.45, 0.55] });
+        ctx.addText(`Payment Method: ${invoice.payment_mode || '-'}`, 50, 312, { size: 9, bold: true });
+        if ((invoice.payment_mode || '').toLowerCase() !== 'cash') {
+          ctx.addText(`UTR / Transaction Ref: ${invoice.transaction_reference || 'Verified'}`, 50, 326, { size: 9, rgb: [0.28, 0.33, 0.41] });
+        } else if (invoice.received_by) {
+          ctx.addText(`Received By: ${invoice.received_by}`, 50, 326, { size: 9, rgb: [0.28, 0.33, 0.41] });
+        }
+        if (invoice.notes) {
+          ctx.addText(`Remarks: ${invoice.notes}`, 50, 340, { size: 8.5, rgb: [0.39, 0.45, 0.55], maxWidthChars: 48 });
+        }
+
+        ctx.addRect(342, 282, 213, 78, { fillRgb: [0.97, 0.98, 0.99], strokeRgb: [0.82, 0.85, 0.89] });
+        ctx.addText('Total Agreed Deal Value:', 352, 298, { size: 8.5, rgb: [0.39, 0.45, 0.55] });
+        ctx.addText(fmt(netAmount), 545, 298, { size: 9, bold: true, align: 'right' });
+        ctx.addText('Paid in this Receipt:', 352, 314, { size: 8.5, rgb: [0.39, 0.45, 0.55] });
+        ctx.addText(fmt(invoice.amount), 545, 314, { size: 9, bold: true, rgb: [0.02, 0.59, 0.41], align: 'right' });
+        ctx.addLine(352, 324, 545, 324);
+        ctx.addText('Receipt Status:', 352, 342, { size: 9, bold: true });
+        ctx.addText('RECEIVED / PAID', 545, 342, { size: 9, bold: true, rgb: [0.02, 0.59, 0.41], align: 'right' });
+
+        // Terms & Seal
+        ctx.addLine(40, 384, 555, 384);
+        ctx.addText('Terms & Conditions:', 40, 400, { size: 9, bold: true });
+        ctx.addText('1. This is an official computer-generated receipt for your payment.', 40, 413, { size: 8, rgb: [0.39, 0.45, 0.55] });
+        ctx.addText('2. Token booking amounts are adjusted against final vehicle invoice upon delivery.', 40, 424, { size: 8, rgb: [0.39, 0.45, 0.55] });
+        ctx.addText('3. Vehicle allocation is subject to availability and CSD AFD portal approval.', 40, 435, { size: 8, rgb: [0.39, 0.45, 0.55] });
+
+        ctx.addRect(400, 396, 155, 22, { strokeRgb: [0.35, 0.39, 0.16], lineWidth: 1.2, dashed: true });
+        ctx.addText('DEFENCE AUTOLINK AUTHORIZED', 477, 410, { size: 7.5, bold: true, rgb: [0.35, 0.39, 0.16], align: 'center' });
+        ctx.addText('This document does not require a physical signature.', 477, 430, { size: 7.5, rgb: [0.39, 0.45, 0.55], align: 'center' });
+      });
+
+      const fileName = `Payment-Receipt-${safeNo}.pdf`;
+      await saveTextFileAndNotify({
+        content: pdfContent,
+        fileName,
+        mimeType: 'application/pdf',
+        description: 'Payment Receipt PDF saved. Tap to open.',
+        openAfterDownload: false,
+      });
+
+      setDownloadStatus({
+        type: 'success',
+        message: `Saved to Downloads/CSD/${fileName}`,
+        fileName,
+      });
     } catch (err: any) {
-      showErrorToast('Download Failed', err?.message || 'Could not download invoice PDF.');
+      setDownloadStatus({
+        type: 'error',
+        message: err?.message || 'Could not download payment receipt.',
+      });
     } finally {
       setDownloading(false);
     }
@@ -97,7 +199,7 @@ export const PrintableInvoiceModal: React.FC<PrintableInvoiceModalProps> = ({
               <FileText size={18} color="#58632A" />
               <View>
                 <Text style={[styles.modalHeaderTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                  Tax Invoice & Payment Voucher
+                  Payment Receipt
                 </Text>
                 <Text style={styles.modalHeaderSub}>{invoice.invoice_no}</Text>
               </View>
@@ -106,6 +208,59 @@ export const PrintableInvoiceModal: React.FC<PrintableInvoiceModalProps> = ({
               <X size={20} color="#64748B" />
             </TouchableOpacity>
           </View>
+
+          {downloadStatus && (
+            <View
+              style={{
+                marginHorizontal: 14,
+                marginTop: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                borderRadius: 10,
+                borderWidth: 1,
+                backgroundColor:
+                  downloadStatus.type === 'error' ? '#FEF2F2' : '#ECFDF5',
+                borderColor:
+                  downloadStatus.type === 'error' ? '#FCA5A5' : '#6EE7B7',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <Text
+                style={{
+                  flex: 1,
+                  fontSize: 12,
+                  fontWeight: '600',
+                  color: downloadStatus.type === 'error' ? '#991B1B' : '#065F46',
+                }}
+              >
+                {downloadStatus.message}
+              </Text>
+              {downloadStatus.type === 'success' && downloadStatus.fileName && (
+                <TouchableOpacity
+                  onPress={() => openDownloadedFile(downloadStatus.fileName!).catch(() => {})}
+                  style={{
+                    backgroundColor: '#059669',
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: 6,
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
+                    Open PDF
+                  </Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity onPress={() => setDownloadStatus(null)}>
+                <X
+                  size={15}
+                  color={downloadStatus.type === 'error' ? '#991B1B' : '#065F46'}
+                />
+              </TouchableOpacity>
+            </View>
+          )}
 
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             {/* Dealership Letterhead */}
@@ -119,16 +274,17 @@ export const PrintableInvoiceModal: React.FC<PrintableInvoiceModalProps> = ({
               ]}
             >
               <View style={styles.brandRow}>
-                <View style={styles.brandLogoCircle}>
-                  <Text style={styles.brandLogoText}>DA</Text>
-                </View>
+                <Image
+                  source={require('../../../../assets/da-mark.png')}
+                  style={{ width: 44, height: 44 }}
+                  resizeMode="contain"
+                />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.companyName}>DEFENCE AUTOLINK</Text>
-                  <Text style={styles.companySub}>CSD & CIVIL AUTOMOTIVE DEALERSHIP</Text>
                   <Text style={styles.companyAddress}>
-                    D-601, SG Business Hub, SG Highway, Ahmedabad, Gujarat - 382470
+                    Head Office : D/601, 6th Floor, SG Business Hub, Nr. Gota Flyover, S. G. Highway, Gota, Ahmedabad-380060.
                   </Text>
-                  <Text style={styles.gstinText}>GSTIN: 24AAACD1234F1Z5 • PAN: AAACD1234F</Text>
+                  <Text style={styles.gstinText}>Email: defenceautolink@gmail.com</Text>
                 </View>
               </View>
 
@@ -145,7 +301,10 @@ export const PrintableInvoiceModal: React.FC<PrintableInvoiceModalProps> = ({
                   Receipt No: <Text style={{ fontWeight: '800' }}>{invoice.invoice_no}</Text>
                 </Text>
                 <Text style={styles.metaText}>
-                  Date: <Text style={{ fontWeight: '700' }}>{invoice.payment_date}</Text> {invoice.time || ''}
+                  Date: <Text style={{ fontWeight: '700' }}>{invoice.payment_date}</Text>
+                </Text>
+                <Text style={styles.metaText}>
+                  Deal Ref: <Text style={{ fontWeight: '700' }}>{invoice.deal_number || 'DEAL-CSD'}</Text>
                 </Text>
               </View>
             </View>
@@ -252,26 +411,20 @@ export const PrintableInvoiceModal: React.FC<PrintableInvoiceModalProps> = ({
               ]}
             >
               <View style={styles.finLine}>
-                <Text style={styles.finLineLabel}>Total Deal Amount</Text>
+                <Text style={styles.finLineLabel}>Total Agreed Deal Value</Text>
                 <Text style={[styles.finLineVal, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
                   {formatInr(netAmount)}
                 </Text>
               </View>
               <View style={styles.finLine}>
-                <Text style={styles.finLineLabel}>Current Invoice Paid</Text>
+                <Text style={styles.finLineLabel}>Paid in this Receipt</Text>
                 <Text style={[styles.finLineVal, { color: '#059669', fontWeight: '800' }]}>
                   {formatInr(invoice.amount)}
                 </Text>
               </View>
-              <View style={styles.finLine}>
-                <Text style={styles.finLineLabel}>Total Cumulative Paid to Date</Text>
-                <Text style={[styles.finLineVal, { color: '#059669' }]}>
-                  {formatInr(paidToDate)}
-                </Text>
-              </View>
               <View style={[styles.finLine, styles.dueLine]}>
-                <Text style={styles.dueLineLabel}>Balance Due Remaining</Text>
-                <Text style={styles.dueLineVal}>{formatInr(balanceDue)}</Text>
+                <Text style={styles.dueLineLabel}>Receipt Status</Text>
+                <Text style={[styles.dueLineVal, { color: '#059669' }]}>RECEIVED / PAID</Text>
               </View>
 
               {amountWords ? (
@@ -287,22 +440,24 @@ export const PrintableInvoiceModal: React.FC<PrintableInvoiceModalProps> = ({
               <View style={styles.termsCol}>
                 <Text style={styles.termsHeading}>Terms & Conditions:</Text>
                 <Text style={styles.termsText}>
-                  1. Official computer-generated receipt for Defence CSD/Civil portal.
+                  1. This is an official computer-generated receipt for your payment.
                 </Text>
                 <Text style={styles.termsText}>
-                  2. Token/Installment amounts adjusted against final delivery invoice.
+                  2. Token booking amounts are adjusted against final vehicle invoice upon delivery.
                 </Text>
                 <Text style={styles.termsText}>
-                  3. Vehicle allocation subject to manufacturer dispatch & clearance.
+                  3. Vehicle allocation is subject to availability and CSD AFD portal approval.
                 </Text>
               </View>
 
               <View style={styles.signCol}>
                 <View style={styles.sealBox}>
                   <Text style={styles.sealText}>DEFENCE AUTOLINK</Text>
-                  <Text style={styles.sealSub}>AUTHORIZED RECEIPT</Text>
+                  <Text style={styles.sealSub}>AUTHORIZED</Text>
                 </View>
-                <Text style={styles.signLabel}>Authorized Signatory</Text>
+                <Text style={styles.signLabel}>
+                  This document does not require a physical signature.
+                </Text>
               </View>
             </View>
           </ScrollView>

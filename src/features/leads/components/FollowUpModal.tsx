@@ -37,7 +37,7 @@ import {
   toTimeInputValue,
 } from '../../../core/utils/followUpOptions';
 import { showErrorToast } from '../../../core/utils/toast';
-import { FieldValidationTip, StartAlignedInput } from '../../../shared';
+import { DropdownField, FieldValidationTip, StartAlignedInput } from '../../../shared';
 import { CustomerLead } from '../types';
 import { TimePickerModal } from './TimePickerModal';
 import { DatePickerModal } from './DatePickerModal';
@@ -336,113 +336,45 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
 
             {/* Inquiry Source Selection */}
             <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                INQUIRY SOURCE <Text style={styles.reqStar}>*</Text>
-              </Text>
-              <View style={styles.typesRow}>
-                {INTERACTION_TYPES.map((t) => {
-                  const isSel = interactionType === t.label;
-                  return (
-                    <TouchableOpacity
-                      key={t.label}
-                      style={[
-                        styles.typeBtn,
-                        {
-                          backgroundColor: isSel
-                            ? colors.primary
-                            : isDark
-                            ? '#101726'
-                            : '#F1F5F9',
-                          borderColor: isSel
-                            ? colors.primaryDark
-                            : fieldErrors.interactionType
-                            ? '#EA580C'
-                            : isDark
-                            ? '#1E293B'
-                            : '#CBD5E1',
-                        },
-                      ]}
-                      onPress={() => {
-                        setInteractionType(t.label);
-                        if (fieldErrors.interactionType) {
-                          setFieldErrors((prev) => ({ ...prev, interactionType: '' }));
-                        }
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.typeBtnText,
-                          {
-                            color: isSel
-                              ? '#FFFFFF'
-                              : isDark
-                              ? '#94A3B8'
-                              : '#475569',
-                          },
-                        ]}
-                      >
-                        {t.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <DropdownField
+                label="INQUIRY SOURCE"
+                required
+                placeholder="Select Inquiry Source..."
+                hasError={!!fieldErrors.interactionType}
+                value={interactionType}
+                options={INTERACTION_TYPES.map((t) => ({
+                  label: t.label,
+                  value: t.label,
+                }))}
+                onSelect={(val) => {
+                  setInteractionType(val);
+                  if (fieldErrors.interactionType) {
+                    setFieldErrors((prev) => ({ ...prev, interactionType: '' }));
+                  }
+                }}
+              />
               <FieldValidationTip message={fieldErrors.interactionType} />
             </View>
 
             {/* Status */}
             <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                STATUS <Text style={styles.reqStar}>*</Text>
-              </Text>
-              <View style={styles.outcomesGrid}>
-                {CALL_OUTCOMES.map((oc) => {
-                  const isSel = outcome === oc;
-                  return (
-                    <TouchableOpacity
-                      key={oc}
-                      style={[
-                        styles.outcomeChip,
-                        {
-                          backgroundColor: isSel
-                            ? colors.primary
-                            : isDark
-                            ? '#101726'
-                            : '#F1F5F9',
-                          borderColor: isSel
-                            ? colors.primaryDark
-                            : fieldErrors.outcome
-                            ? '#EA580C'
-                            : isDark
-                            ? '#1E293B'
-                            : '#CBD5E1',
-                        },
-                      ]}
-                      onPress={() => {
-                        setOutcome(oc);
-                        if (fieldErrors.outcome) {
-                          setFieldErrors((prev) => ({ ...prev, outcome: '' }));
-                        }
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.outcomeChipText,
-                          {
-                            color: isSel
-                              ? '#FFFFFF'
-                              : isDark
-                              ? '#94A3B8'
-                              : '#475569',
-                          },
-                        ]}
-                      >
-                        {oc}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <DropdownField
+                label="STATUS"
+                required
+                placeholder="Select Status..."
+                hasError={!!fieldErrors.outcome}
+                value={outcome}
+                options={CALL_OUTCOMES.map((oc) => ({
+                  label: oc,
+                  value: oc,
+                }))}
+                onSelect={(val) => {
+                  setOutcome(val);
+                  if (fieldErrors.outcome) {
+                    setFieldErrors((prev) => ({ ...prev, outcome: '' }));
+                  }
+                }}
+              />
               <FieldValidationTip message={fieldErrors.outcome} />
             </View>
 

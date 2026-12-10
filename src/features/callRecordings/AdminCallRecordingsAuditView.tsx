@@ -1065,7 +1065,7 @@ export const AdminCallRecordingsAuditView: React.FC<AdminCallRecordingsAuditView
           activeOpacity={0.8}
         >
           <SlidersHorizontal
-            size={14}
+            size={15}
             color={
               activeFiltersCount > 0
                 ? isDark
@@ -1075,24 +1075,30 @@ export const AdminCallRecordingsAuditView: React.FC<AdminCallRecordingsAuditView
             }
             strokeWidth={2.2}
           />
-          <Text
-            style={[
-              styles.filterTriggerText,
-              {
-                color:
-                  activeFiltersCount > 0
-                    ? isDark
-                      ? '#0B111A'
-                      : '#FFFFFF'
-                    : colors.textPrimary,
-                marginLeft: 5,
-              },
-            ]}
-          >
-            {activeFiltersCount > 0
-              ? `Filters (${activeFiltersCount})`
-              : 'Filter'}
-          </Text>
+          {activeFiltersCount > 0 && (
+            <View
+              style={{
+                marginLeft: 4,
+                backgroundColor: isDark ? '#0B111A' : '#FFFFFF',
+                borderRadius: 9,
+                minWidth: 16,
+                height: 16,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: 4,
+              }}
+            >
+              <Text
+                style={{
+                  color: isDark ? '#FFFFFF' : colors.primaryDark,
+                  fontSize: 10,
+                  fontWeight: '800',
+                }}
+              >
+                {activeFiltersCount}
+              </Text>
+            </View>
+          )}
         </TouchableOpacity>
 
         <TouchableOpacity

@@ -318,7 +318,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
       q.subtotal;
     if (grand) {
       setTotalAmount(String(grand));
-      clearFieldError('totalAmount', 'discount', 'advanceAmount');
+      clearFieldError('quotation', 'totalAmount', 'discount', 'advanceAmount');
     }
   };
 
@@ -332,11 +332,11 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
   const validateBeforeConversion = (): boolean => {
     if (!lead) return false;
     setSubmitError(null);
-    if (!selectedQuotationId) {
-      showErrorToast('Quotation Required', 'Please select a quotation before converting this lead to a deal.');
-      return false;
-    }
     const nextErrors: Record<string, string> = {};
+
+    if (!selectedQuotationId) {
+      nextErrors.quotation = 'Please select a quotation before converting this lead to a deal.';
+    }
 
     if (!totalAmount.trim()) {
       nextErrors.totalAmount = 'Please fill in this field.';
@@ -379,7 +379,9 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
       triggerHaptic('notificationWarning');
-      if (nextErrors.totalAmount || nextErrors.discount) {
+      if (nextErrors.quotation) {
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
+      } else if (nextErrors.totalAmount || nextErrors.discount) {
         scrollRef.current?.scrollTo({
           y: Math.max(0, (sectionYRef.current.pricing ?? 0) - 8),
           animated: true,
@@ -459,7 +461,6 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
     } catch (err: any) {
       const apiMsg = extractApiErrorMessage(err, 'Failed to convert lead to booking.');
       setSubmitError(apiMsg);
-      showErrorToast('Conversion Failed', apiMsg);
     } finally {
       setIsSubmitting(false);
     }
@@ -666,42 +667,49 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                     );
                   })}
                 </ScrollView>
+                <FieldValidationTip message={fieldErrors.quotation} />
               </View>
             ) : !isLoadingQuotations ? (
-              <View
-                style={{
-                  marginBottom: 14,
-                  padding: 12,
-                  borderRadius: 10,
-                  borderWidth: 1,
-                  backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : '#FFFBEB',
-                  borderColor: isDark ? 'rgba(245, 158, 11, 0.35)' : '#F59E0B',
-                  gap: 8,
-                }}
-              >
-                <Text style={{ fontSize: 12.5, color: isDark ? '#FDE68A' : '#92400E', lineHeight: 18 }}>
-                  <Text style={{ fontWeight: '800' }}>Quotation Required: </Text>
-                  No quotation found for {lead?.name || 'this lead'}. Please create a quotation first before converting this lead to a deal.
-                </Text>
-                {onCreateQuotation && lead && (
-                  <TouchableOpacity
-                    style={{
-                      alignSelf: 'flex-start',
-                      backgroundColor: '#2563EB',
-                      paddingHorizontal: 12,
-                      paddingVertical: 7,
-                      borderRadius: 8,
-                    }}
-                    onPress={() => {
-                      onClose();
-                      onCreateQuotation(lead);
-                    }}
-                  >
-                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
-                      + Create Quotation
-                    </Text>
-                  </TouchableOpacity>
-                )}
+              <View style={{ marginBottom: 14 }}>
+                <View
+                  style={{
+                    padding: 12,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : '#FFFBEB',
+                    borderColor: fieldErrors.quotation
+                      ? '#EA580C'
+                      : isDark
+                      ? 'rgba(245, 158, 11, 0.35)'
+                      : '#F59E0B',
+                    gap: 8,
+                  }}
+                >
+                  <Text style={{ fontSize: 12.5, color: isDark ? '#FDE68A' : '#92400E', lineHeight: 18 }}>
+                    <Text style={{ fontWeight: '800' }}>Quotation Required: </Text>
+                    No quotation found for {lead?.name || 'this lead'}. Please create a quotation first before converting this lead to a deal.
+                  </Text>
+                  {onCreateQuotation && lead && (
+                    <TouchableOpacity
+                      style={{
+                        alignSelf: 'flex-start',
+                        backgroundColor: '#2563EB',
+                        paddingHorizontal: 12,
+                        paddingVertical: 7,
+                        borderRadius: 8,
+                      }}
+                      onPress={() => {
+                        onClose();
+                        onCreateQuotation(lead);
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
+                        + Create Quotation
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+                <FieldValidationTip message={fieldErrors.quotation} />
               </View>
             ) : null}
 
@@ -747,7 +755,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                   value={totalAmount}
                   onChangeText={(val) => {
                     setTotalAmount(val);
-                    clearFieldError('totalAmount', 'discount', 'advanceAmount');
+                    clearFieldError('quotation', 'totalAmount', 'discount', 'advanceAmount');
                   }}
                   placeholder="e.g. 1450000"
                   placeholderTextColor={colors.textMuted}

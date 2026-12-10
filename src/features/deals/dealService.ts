@@ -1,4 +1,6 @@
 import { api, getApiBaseUrl, getAuthToken } from '../../core/api/client';
+import { saveTextFileAndNotify } from '../../core/utils/fileDownloader';
+import { createA4PdfDocument } from '../../core/utils/simplePdfGenerator';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import { Platform } from 'react-native';
 import {
@@ -82,6 +84,18 @@ export const normalizeDeal = (d: any): Deal => {
     delivery_stage: normalizedStage,
     discount_approval_status: approvalStatus,
     raw_status: d.deal_status,
+    has_insurance:
+      String(normalizedStage).toLowerCase() === 'cancelled' &&
+      (!Array.isArray(d.insurances) || d.insurances.length === 0)
+        ? 'No'
+        : d.has_insurance === true ||
+          d.has_insurance === 1 ||
+          d.has_insurance === 'Yes' ||
+          d.insurance === 'Yes' ||
+          d.insurance === true ||
+          (Array.isArray(d.insurances) && d.insurances.length > 0)
+        ? 'Yes'
+        : 'No',
   };
 };
 
@@ -327,34 +341,124 @@ export const dealApi = {
     }
   },
 
-  downloadReceiptPdf: async (dealId: number, receiptNo?: string): Promise<string> => {
-    const token = getAuthToken();
-    const baseUrl = getApiBaseUrl();
-    const downloadUrl = `${baseUrl}/deals/${dealId}/receipt`;
-    const dirs = ReactNativeBlobUtil.fs.dirs;
-    const fileName = `${receiptNo || `Receipt-${dealId}`}.pdf`;
-    const destPath =
-      Platform.OS === 'android'
-        ? `${dirs.DownloadDir}/${fileName}`
-        : `${dirs.DocumentDir}/${fileName}`;
+  downloadReceiptPdf: async (
+    dealId: number,
+    receiptNo?: string,
+    deal?: Deal | null,
+    payments?: any[],
+  ): Promise<string> => {
+    const safeNo = (receiptNo || `Deal-${dealId}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const netAmt = Number(deal?.net_amount || deal?.total_amount || 0);
+    const paidAmt = Number(deal?.paid_amount || deal?.total_paid || 0);
+    const balAmt = Math.max(0, netAmt - paidAmt);
+    const fmt = (n: number) => `Rs. ${Number(n || 0).toLocaleString('en-IN')}`;
+    const vehicleName =
+      deal?.model_variant ||
+      `${deal?.brand_name || ''} ${deal?.model_name || ''} ${deal?.variant_name || ''}`.trim() ||
+      '-';
 
-    const res = await ReactNativeBlobUtil.config({
-      fileCache: true,
-      path: destPath,
-      addAndroidDownloads: {
-        useDownloadManager: true,
-        notification: true,
-        title: fileName,
-        description: 'Downloading Vehicle Deal Order Receipt',
-        mime: 'application/pdf',
-        mediaScannable: true,
-      },
-    }).fetch('GET', downloadUrl, {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/pdf',
+    const pdfContent = createA4PdfDocument((ctx) => {
+      const bookingDate = deal?.created_at
+        ? String(deal.created_at).split('T')[0]
+        : deal?.booking_date || new Date().toISOString().split('T')[0];
+      const isCancelled = String(deal?.deal_status || '').toLowerCase() === 'cancelled';
+      const dueAmt = isCancelled ? 0 : balAmt;
+      const hasIns = deal?.has_insurance === 'Yes' || deal?.has_insurance === true;
+
+      // Official Dealership Header with Logo (Matching web #printable-deal-ledger)
+      ctx.addLogo(40, 32, 48, 30);
+      ctx.addText('DEFENCE AUTOLINK', 297, 44, { size: 18, bold: true, rgb: [0.07, 0.11, 0.15], align: 'center' });
+      ctx.addText('Head Office : D/601, 6th Floor, SG Business Hub, Nr. Gota Flyover, S. G. Highway, Gota, Ahmedabad-380060.', 297, 56, { size: 8, rgb: [0.39, 0.45, 0.55], align: 'center' });
+      ctx.addText('Email: defenceautolink@gmail.com', 297, 67, { size: 8, rgb: [0.39, 0.45, 0.55], align: 'center' });
+      ctx.addText('OFFICIAL VEHICLE DEAL ORDER VOUCHER & PAYMENT RECEIPT', 297, 83, { size: 10.5, bold: true, rgb: [0.06, 0.09, 0.16], align: 'center' });
+
+      ctx.addText(`Deal Reference: ${deal?.deal_number || safeNo}`, 40, 102, { size: 8.5, bold: true });
+      ctx.addText(`Booking Date: ${bookingDate}`, 297, 102, { size: 8.5, align: 'center' });
+      ctx.addText(`Status: ${isCancelled ? 'Cancelled' : 'Booking Confirmed'}`, 555, 102, { size: 8.5, bold: true, rgb: isCancelled ? [0.86, 0.15, 0.15] : [0.02, 0.59, 0.41], align: 'right' });
+
+      ctx.addLine(40, 110, 555, 110, { lineWidth: 1.2 });
+
+      // Summary Banner (Customer | Vehicle Specification | Deal Value)
+      ctx.addRect(40, 120, 515, 68, { fillRgb: [0.97, 0.98, 0.99], strokeRgb: [0.82, 0.85, 0.89] });
+      ctx.addText('CUSTOMER', 50, 134, { size: 7.5, bold: true, rgb: [0.39, 0.45, 0.55] });
+      ctx.addText(deal?.customer_name || '-', 50, 148, { size: 10.5, bold: true, maxWidthChars: 24 });
+      ctx.addText(`${deal?.customer_phone || '-'} • ${deal?.customer_email || 'N/A'}`, 50, 161, { size: 8, rgb: [0.39, 0.45, 0.55], maxWidthChars: 28 });
+
+      ctx.addText('VEHICLE SPECIFICATION', 215, 134, { size: 7.5, bold: true, rgb: [0.39, 0.45, 0.55] });
+      ctx.addText(vehicleName, 215, 148, { size: 10, bold: true, rgb: [0.01, 0.52, 0.78], maxWidthChars: 28 });
+      ctx.addText(`Color: ${deal?.color || 'Standard'} • VIN: ${deal?.vin_chassis_number || 'Pending'}`, 215, 161, { size: 8, rgb: [0.39, 0.45, 0.55], maxWidthChars: 30 });
+      ctx.addText(`Insurance: ${hasIns ? 'Yes' : 'No'}`, 215, 174, { size: 8, bold: true, rgb: hasIns ? [0.02, 0.59, 0.41] : [0.39, 0.45, 0.55] });
+
+      ctx.addText('DEAL VALUE', 545, 134, { size: 7.5, bold: true, rgb: [0.39, 0.45, 0.55], align: 'right' });
+      ctx.addText(fmt(netAmt), 545, 149, { size: 11, bold: true, align: 'right' });
+
+      // 3 Financial Cards
+      ctx.addRect(40, 198, 165, 38, { fillRgb: [1, 1, 1], strokeRgb: [0.82, 0.85, 0.89] });
+      ctx.addText('Total Net Amount', 122, 211, { size: 8, rgb: [0.39, 0.45, 0.55], align: 'center' });
+      ctx.addText(fmt(netAmt), 122, 226, { size: 10.5, bold: true, align: 'center' });
+
+      ctx.addRect(215, 198, 165, 38, { fillRgb: [0.92, 0.99, 0.96], strokeRgb: [0.65, 0.92, 0.82] });
+      ctx.addText('Total Received', 297, 211, { size: 8, rgb: [0.39, 0.45, 0.55], align: 'center' });
+      ctx.addText(fmt(paidAmt), 297, 226, { size: 10.5, bold: true, rgb: [0.02, 0.59, 0.41], align: 'center' });
+
+      ctx.addRect(390, 198, 165, 38, { fillRgb: [1, 0.95, 0.95], strokeRgb: [0.98, 0.78, 0.78] });
+      ctx.addText('Balance Due', 472, 211, { size: 8, rgb: [0.39, 0.45, 0.55], align: 'center' });
+      ctx.addText(fmt(dueAmt), 472, 226, { size: 10.5, bold: true, rgb: [0.86, 0.15, 0.15], align: 'center' });
+
+      // Payment Receipts Ledger Table (8 Columns matching web)
+      ctx.addText('Payment Receipts Ledger', 40, 256, { size: 10, bold: true });
+      const tblTop = 264;
+      ctx.addRect(40, tblTop, 515, 22, { fillRgb: [0.95, 0.96, 0.98], strokeRgb: [0.8, 0.84, 0.88] });
+      ctx.addText('Date', 45, tblTop + 14, { size: 7.5, bold: true });
+      ctx.addText('Receipt #', 98, tblTop + 14, { size: 7.5, bold: true });
+      ctx.addText('Type', 175, tblTop + 14, { size: 7.5, bold: true });
+      ctx.addText('Mode', 240, tblTop + 14, { size: 7.5, bold: true });
+      ctx.addText('Ref / UTR', 292, tblTop + 14, { size: 7.5, bold: true });
+      ctx.addText('Bank', 362, tblTop + 14, { size: 7.5, bold: true });
+      ctx.addText('Received By', 420, tblTop + 14, { size: 7.5, bold: true });
+      ctx.addText('Amount', 550, tblTop + 14, { size: 7.5, bold: true, align: 'right' });
+
+      let rowY = tblTop + 22;
+      const rows = Array.isArray(payments) ? payments.slice(0, 14) : [];
+      if (rows.length === 0) {
+        ctx.addRect(40, rowY, 515, 24, { strokeRgb: [0.85, 0.88, 0.92] });
+        ctx.addText('No payment transactions recorded yet.', 297, rowY + 15, { size: 8.5, rgb: [0.45, 0.5, 0.58], align: 'center' });
+        rowY += 24;
+      } else {
+        rows.forEach((p) => {
+          ctx.addRect(40, rowY, 515, 22, { strokeRgb: [0.85, 0.88, 0.92] });
+          ctx.addText(p.payment_date || '-', 45, rowY + 14, { size: 7.5, maxWidthChars: 11 });
+          ctx.addText(p.receipt_number || `#REC-${p.id}`, 98, rowY + 14, { size: 7.5, bold: true, rgb: [0.01, 0.52, 0.78], maxWidthChars: 14 });
+          ctx.addText((p.payment_type || '-').replace(/_/g, ' ').toUpperCase(), 175, rowY + 14, { size: 7, maxWidthChars: 12 });
+          ctx.addText((p.payment_mode || '-').toUpperCase(), 240, rowY + 14, { size: 7, maxWidthChars: 9 });
+          ctx.addText(p.transaction_reference || '-', 292, rowY + 14, { size: 7.5, maxWidthChars: 12 });
+          ctx.addText(p.bank_name || '-', 362, rowY + 14, { size: 7.5, maxWidthChars: 10 });
+          ctx.addText(p.received_by || p.recorded_by_name || p.recorded_by?.name || '-', 420, rowY + 14, { size: 7.5, maxWidthChars: 13 });
+          ctx.addText(fmt(Number(p.amount || 0)), 550, rowY + 14, { size: 8, bold: true, rgb: [0.02, 0.59, 0.41], align: 'right' });
+          rowY += 22;
+        });
+      }
+
+      // Official Terms & Seal (Matching web)
+      const footY = Math.max(rowY + 34, 700);
+      ctx.addLine(40, footY, 555, footY);
+      ctx.addText('Terms & Conditions:', 40, footY + 16, { size: 9, bold: true });
+      ctx.addText('1. This is an official computer-generated voucher for your booking.', 40, footY + 29, { size: 8, rgb: [0.39, 0.45, 0.55] });
+      ctx.addText('2. Token booking amounts are adjusted against final vehicle invoice upon delivery.', 40, footY + 40, { size: 8, rgb: [0.39, 0.45, 0.55] });
+      ctx.addText('3. Vehicle allocation is subject to availability and CSD AFD portal approval.', 40, footY + 51, { size: 8, rgb: [0.39, 0.45, 0.55] });
+
+      ctx.addRect(400, footY + 14, 155, 22, { strokeRgb: [0.35, 0.39, 0.16], lineWidth: 1.2, dashed: true });
+      ctx.addText('DEFENCE AUTOLINK AUTHORIZED', 477, footY + 28, { size: 7.5, bold: true, rgb: [0.35, 0.39, 0.16], align: 'center' });
+      ctx.addText('This document does not require a physical signature.', 477, footY + 48, { size: 7.5, rgb: [0.39, 0.45, 0.55], align: 'center' });
     });
 
-    return res.path();
+    return saveTextFileAndNotify({
+      content: pdfContent,
+      fileName: `Deal-Voucher-${safeNo}.pdf`,
+      mimeType: 'application/pdf',
+      description: 'Deal Order Voucher PDF saved. Tap to open.',
+      openAfterDownload: false,
+    });
   },
 
   /**

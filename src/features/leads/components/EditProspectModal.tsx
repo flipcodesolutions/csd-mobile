@@ -19,7 +19,7 @@ import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { extractApiErrorMessage } from '../../../core/utils/followUpOptions';
 import { showErrorToast } from '../../../core/utils/toast';
-import { FieldValidationTip, StartAlignedInput } from '../../../shared';
+import { DropdownField, FieldValidationTip, StartAlignedInput } from '../../../shared';
 import { leadApi } from '../leadService';
 import { modelApi, variantApi } from '../../masters/masterService';
 import { DatePickerModal } from './DatePickerModal';
@@ -281,7 +281,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
       setBudget(''); // Default Blank
       setSourceId(sources[0]?.id || null);
       setStatusName('New');
-      setAssignedTo(findDefaultAdminUser(users)?.id || null);
+      setAssignedTo(null);
       setNotes('');
     }
     setDuplicateLeadInfo(null);
@@ -377,6 +377,9 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
     }
     if (!priority) {
       nextErrors.priority = 'Please select lead priority.';
+    }
+    if (!assignedTo) {
+      nextErrors.assignedTo = 'Please select an executive.';
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -894,160 +897,81 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                 <FieldValidationTip message={fieldErrors.segment} />
               </View>
 
-              {/* Brand Selection Chips (Filtered by Selected Segment) */}
+              {/* Brand Selection Dropdown (Filtered by Selected Segment) */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  BRAND NAME <Text style={styles.reqStar}>*</Text>
-                </Text>
-                {!segment ? (
-                  <Text style={{ fontSize: 12, color: colors.textMuted, paddingVertical: 4 }}>
-                    Select Vehicle Segment first.
-                  </Text>
-                ) : filteredBrands.length === 0 ? (
-                  <Text style={{ fontSize: 12, color: colors.textMuted, paddingVertical: 4 }}>
-                    No brands available for {segment}.
-                  </Text>
-                ) : (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.chipsScroll}
-                  >
-                    {filteredBrands.map((b) => {
-                      const isSel = Number(brandId) === Number(b.id);
-                      return (
-                        <TouchableOpacity
-                          key={b.id}
-                          style={[
-                            styles.chipBtn,
-                            {
-                              backgroundColor: isSel
-                                ? colors.primary
-                                : isDark
-                                  ? '#131B2E'
-                                  : '#F1F5F9',
-                              borderColor: isSel
-                                ? colors.primaryDark
-                                : isDark
-                                  ? '#1E293B'
-                                  : '#CBD5E1',
-                            },
-                          ]}
-                          onPress={() => {
-                            setBrandId(b.id);
-                            setModelId(null);
-                            setVariantId(null);
-                            setVariantPrice('');
-                            if (fieldErrors.brand || fieldErrors.model || fieldErrors.variant) {
-                              setFieldErrors((prev) => ({
-                                ...prev,
-                                brand: '',
-                                model: '',
-                                variant: '',
-                              }));
-                            }
-                          }}
-                        >
-                          <Text
-                            style={[
-                              styles.chipText,
-                              {
-                                color: isSel
-                                  ? '#FFFFFF'
-                                  : isDark
-                                    ? '#94A3B8'
-                                    : '#475569',
-                              },
-                            ]}
-                          >
-                            {b.name}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                )}
+                <DropdownField
+                  label="BRAND NAME"
+                  required
+                  searchable
+                  searchPlaceholder="Search brand..."
+                  placeholder={!segment ? 'Select Vehicle Segment first' : 'Select Brand...'}
+                  disabled={!segment || filteredBrands.length === 0}
+                  hasError={!!fieldErrors.brand}
+                  value={brandId !== null ? String(brandId) : ''}
+                  options={filteredBrands.map((b) => ({
+                    label: b.name,
+                    value: String(b.id),
+                  }))}
+                  onSelect={(val) => {
+                    const nextId = val ? Number(val) : null;
+                    setBrandId(nextId);
+                    setModelId(null);
+                    setVariantId(null);
+                    setVariantPrice('');
+                    if (fieldErrors.brand || fieldErrors.model || fieldErrors.variant) {
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        brand: '',
+                        model: '',
+                        variant: '',
+                      }));
+                    }
+                  }}
+                />
                 <FieldValidationTip message={fieldErrors.brand} />
               </View>
 
-              {/* Model Selection Chips (Only after Brand is selected) */}
+              {/* Model Selection Dropdown (Only after Brand is selected) */}
               {brandId !== null && (
                 <View style={styles.fieldGroup}>
-                  <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                    MODEL <Text style={styles.reqStar}>*</Text>
-                  </Text>
-                  {filteredModels.length === 0 ? (
-                    <Text style={{ fontSize: 12, color: colors.textMuted, paddingVertical: 4 }}>
-                      No models available for selected brand.
-                    </Text>
-                  ) : (
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.chipsScroll}
-                    >
-                      {filteredModels.map((m) => {
-                        const isSel = Number(modelId) === Number(m.id);
-                        return (
-                          <TouchableOpacity
-                            key={m.id}
-                            style={[
-                              styles.chipBtn,
-                              {
-                                backgroundColor: isSel
-                                  ? colors.primary
-                                  : isDark
-                                    ? '#131B2E'
-                                    : '#F1F5F9',
-                                borderColor: isSel
-                                  ? colors.primaryDark
-                                  : isDark
-                                    ? '#1E293B'
-                                    : '#CBD5E1',
-                              },
-                            ]}
-                            onPress={() => {
-                              setModelId(m.id);
-                              setVariantId(null);
-                              setVariantPrice('');
-                              if (fieldErrors.model || fieldErrors.variant) {
-                                setFieldErrors((prev) => ({
-                                  ...prev,
-                                  model: '',
-                                  variant: '',
-                                }));
-                              }
-                            }}
-                          >
-                            <Text
-                              style={[
-                                styles.chipText,
-                                {
-                                  color: isSel
-                                    ? '#FFFFFF'
-                                    : isDark
-                                      ? '#94A3B8'
-                                      : '#475569',
-                                },
-                              ]}
-                            >
-                              {m.name}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </ScrollView>
-                  )}
+                  <DropdownField
+                    label="MODEL"
+                    required
+                    searchable
+                    searchPlaceholder="Search model..."
+                    placeholder={
+                      filteredModels.length === 0
+                        ? 'No models available for selected brand'
+                        : 'Select Model...'
+                    }
+                    disabled={filteredModels.length === 0}
+                    hasError={!!fieldErrors.model}
+                    value={modelId !== null ? String(modelId) : ''}
+                    options={filteredModels.map((m) => ({
+                      label: m.name,
+                      value: String(m.id),
+                    }))}
+                    onSelect={(val) => {
+                      const nextId = val ? Number(val) : null;
+                      setModelId(nextId);
+                      setVariantId(null);
+                      setVariantPrice('');
+                      if (fieldErrors.model || fieldErrors.variant) {
+                        setFieldErrors((prev) => ({
+                          ...prev,
+                          model: '',
+                          variant: '',
+                        }));
+                      }
+                    }}
+                  />
                   <FieldValidationTip message={fieldErrors.model} />
                 </View>
               )}
 
-              {/* Variant Selection Chips (Only after Model is selected) */}
+              {/* Variant Selection Dropdown (Only after Model is selected) */}
               {modelId !== null && (
                 <View style={styles.fieldGroup}>
-                  <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                    VARIANT <Text style={styles.reqStar}>*</Text>
-                  </Text>
                   {isLoadingVariants && filteredVariants.length === 0 ? (
                     <View style={{ paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <ActivityIndicator size="small" color={colors.primary} />
@@ -1055,63 +979,39 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                         Loading variants...
                       </Text>
                     </View>
-                  ) : filteredVariants.length === 0 ? (
-                    <Text style={{ fontSize: 12, color: colors.textMuted, paddingVertical: 4 }}>
-                      No variants available for selected model.
-                    </Text>
                   ) : (
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.chipsScroll}
-                    >
-                      {filteredVariants.map((v) => {
-                        const isSel = Number(variantId) === Number(v.id);
-                        return (
-                          <TouchableOpacity
-                            key={v.id}
-                            style={[
-                              styles.chipBtn,
-                              {
-                                backgroundColor: isSel
-                                  ? colors.primary
-                                  : isDark
-                                    ? '#131B2E'
-                                    : '#F1F5F9',
-                                borderColor: isSel
-                                  ? colors.primaryDark
-                                  : isDark
-                                    ? '#1E293B'
-                                    : '#CBD5E1',
-                              },
-                            ]}
-                            onPress={() => {
-                              setVariantId(v.id);
-                              const vPrice = v.price || (v as any).on_road_price || '';
-                              setVariantPrice(vPrice ? String(vPrice) : '');
-                              if (fieldErrors.variant) {
-                                setFieldErrors((prev) => ({ ...prev, variant: '' }));
-                              }
-                            }}
-                          >
-                            <Text
-                              style={[
-                                styles.chipText,
-                                {
-                                  color: isSel
-                                    ? '#FFFFFF'
-                                    : isDark
-                                      ? '#94A3B8'
-                                      : '#475569',
-                                },
-                              ]}
-                            >
-                              {v.name}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </ScrollView>
+                    <DropdownField
+                      label="VARIANT"
+                      required
+                      searchable
+                      searchPlaceholder="Search variant..."
+                      placeholder={
+                        filteredVariants.length === 0
+                          ? 'No variants available for selected model'
+                          : 'Select Variant...'
+                      }
+                      disabled={filteredVariants.length === 0}
+                      hasError={!!fieldErrors.variant}
+                      value={variantId !== null ? String(variantId) : ''}
+                      options={filteredVariants.map((v) => ({
+                        label: v.name,
+                        value: String(v.id),
+                        subtitle:
+                          v.price || (v as any).on_road_price
+                            ? `₹ ${Number(v.price || (v as any).on_road_price).toLocaleString('en-IN')}`
+                            : undefined,
+                      }))}
+                      onSelect={(val) => {
+                        const nextId = val ? Number(val) : null;
+                        setVariantId(nextId);
+                        const matched = filteredVariants.find((v) => Number(v.id) === nextId);
+                        const vPrice = matched?.price || (matched as any)?.on_road_price || '';
+                        setVariantPrice(vPrice ? String(vPrice) : '');
+                        if (fieldErrors.variant) {
+                          setFieldErrors((prev) => ({ ...prev, variant: '' }));
+                        }
+                      }}
+                    />
                   )}
                   <FieldValidationTip message={fieldErrors.variant} />
                 </View>
@@ -1119,110 +1019,39 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
 
               {/* Lead Priority / Temperature */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  LEAD PRIORITY / TEMPERATURE <Text style={styles.reqStar}>*</Text>
-                </Text>
-                <View style={styles.stageRow}>
-                  {(['Hot', 'Warm', 'Cold'] as const).map((p) => {
-                    const isActive = priority === p;
-                    return (
-                      <TouchableOpacity
-                        key={p}
-                        style={[
-                          styles.stageOption,
-                          {
-                            backgroundColor: isActive
-                              ? p === 'Hot'
-                                ? '#EF4444'
-                                : p === 'Warm'
-                                  ? '#F59E0B'
-                                  : '#0284C7'
-                              : isDark
-                                ? '#131B2E'
-                                : '#F1F5F9',
-                            borderColor: isActive
-                              ? '#FFFFFF'
-                              : fieldErrors.priority
-                                ? '#EA580C'
-                                : isDark
-                                  ? '#1E293B'
-                                  : '#CBD5E1',
-                          },
-                        ]}
-                        onPress={() => {
-                          setPriority(p);
-                          if (fieldErrors.priority) {
-                            setFieldErrors((prev) => ({ ...prev, priority: '' }));
-                          }
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.stageOptionText,
-                            {
-                              color: isActive
-                                ? '#FFFFFF'
-                                : isDark
-                                  ? '#94A3B8'
-                                  : '#475569',
-                            },
-                          ]}
-                        >
-                          {p === 'Hot' ? '🔥 Hot' : p === 'Warm' ? '☀️ Warm' : '❄️ Cold'}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                <DropdownField
+                  label="LEAD PRIORITY / TEMPERATURE"
+                  required
+                  placeholder="Select Priority..."
+                  hasError={!!fieldErrors.priority}
+                  value={priority || ''}
+                  options={[
+                    { label: '🔥 Hot', value: 'Hot' },
+                    { label: '☀️ Warm', value: 'Warm' },
+                    { label: '❄️ Cold', value: 'Cold' },
+                  ]}
+                  onSelect={(val) => {
+                    setPriority(val as 'Hot' | 'Warm' | 'Cold');
+                    if (fieldErrors.priority) {
+                      setFieldErrors((prev) => ({ ...prev, priority: '' }));
+                    }
+                  }}
+                />
                 <FieldValidationTip message={fieldErrors.priority} />
               </View>
 
-              {/* Planning In (Purchase Timeline) - 3 Options like Priority */}
+              {/* Planning In (Purchase Timeline) */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  PLANNING IN (PURCHASE TIMELINE)
-                </Text>
-                <View style={styles.timelineChipsRow}>
-                  {PURCHASE_TIMELINE_OPTIONS.map((opt) => {
-                    const isSel = timeline === opt;
-                    return (
-                      <TouchableOpacity
-                        key={opt}
-                        style={[
-                          styles.timelineChip,
-                          {
-                            backgroundColor: isSel
-                              ? colors.primary
-                              : isDark
-                                ? '#131B2E'
-                                : '#F1F5F9',
-                            borderColor: isSel
-                              ? colors.primaryDark
-                              : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
-                          },
-                        ]}
-                        onPress={() => setTimeline(opt)}
-                      >
-                        <Text
-                          style={[
-                            styles.timelineChipText,
-                            {
-                              color: isSel
-                                ? '#FFFFFF'
-                                : isDark
-                                  ? '#94A3B8'
-                                  : '#475569',
-                            },
-                          ]}
-                        >
-                          {opt}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                <DropdownField
+                  label="PLANNING IN (PURCHASE TIMELINE)"
+                  placeholder="Select Timeline..."
+                  value={timeline || ''}
+                  options={PURCHASE_TIMELINE_OPTIONS.map((opt) => ({
+                    label: opt,
+                    value: opt,
+                  }))}
+                  onSelect={(val) => setTimeline(val as any)}
+                />
               </View>
 
               {/* Variant Price (Auto-filled & Locked) */}
@@ -1311,155 +1140,59 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
 
               {/* Lead Source */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  LEAD SOURCE
-                </Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.chipsScroll}
-                >
-                  {sources.map((s) => {
-                    const isSel = sourceId === s.id;
-                    return (
-                      <TouchableOpacity
-                        key={s.id}
-                        style={[
-                          styles.chipBtn,
-                          {
-                            backgroundColor: isSel
-                              ? colors.primary
-                              : isDark
-                                ? '#131B2E'
-                                : '#F1F5F9',
-                            borderColor: isSel
-                              ? colors.primaryDark
-                              : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
-                          },
-                        ]}
-                        onPress={() => setSourceId(s.id)}
-                      >
-                        <Text
-                          style={[
-                            styles.chipText,
-                            {
-                              color: isSel
-                                ? '#FFFFFF'
-                                : isDark
-                                  ? '#94A3B8'
-                                  : '#475569',
-                            },
-                          ]}
-                        >
-                          {s.title || s.name || `Source #${s.id}`}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
+                <DropdownField
+                  label="LEAD SOURCE"
+                  searchable
+                  searchPlaceholder="Search lead source..."
+                  placeholder="Select Lead Source..."
+                  allowClear
+                  clearLabel="None"
+                  value={sourceId !== null ? String(sourceId) : ''}
+                  options={sources.map((s) => ({
+                    label: s.title || s.name || `Source #${s.id}`,
+                    value: String(s.id),
+                  }))}
+                  onSelect={(val) => setSourceId(val ? Number(val) : null)}
+                />
               </View>
 
-              {/* Lead Status (Canonical Pipeline Statuses matching web STATIC_LEAD_STATUSES) */}
+              {/* Lead Status */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  LEAD STATUS
-                </Text>
-                <View style={styles.statusChipsGrid}>
-                  {LEAD_STATUS_OPTIONS.map((sName) => {
-                    const isSel = statusName.toLowerCase() === sName.toLowerCase();
-                    return (
-                      <TouchableOpacity
-                        key={sName}
-                        style={[
-                          styles.statusChipBtn,
-                          {
-                            backgroundColor: isSel
-                              ? colors.primary
-                              : isDark
-                                ? '#131B2E'
-                                : '#F1F5F9',
-                            borderColor: isSel
-                              ? colors.primaryDark
-                              : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
-                          },
-                        ]}
-                        onPress={() => setStatusName(sName)}
-                      >
-                        <Text
-                          style={[
-                            styles.statusChipText,
-                            {
-                              color: isSel
-                                ? '#FFFFFF'
-                                : isDark
-                                  ? '#94A3B8'
-                                  : '#475569',
-                            },
-                          ]}
-                        >
-                          {sName}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                <DropdownField
+                  label="LEAD STATUS"
+                  placeholder="Select Lead Status..."
+                  value={statusName}
+                  options={LEAD_STATUS_OPTIONS.map((sName) => ({
+                    label: sName,
+                    value: sName,
+                  }))}
+                  onSelect={(val) => setStatusName(val)}
+                />
               </View>
 
               {/* Assigned Executive */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  ASSIGNED EXECUTIVE
-                </Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.chipsScroll}
-                >
-                  {users.map((u) => {
-                    const isSel = assignedTo !== null && Number(assignedTo) === Number(u.id);
-                    const roleLabel = u.role_name || (u as any).role;
-                    return (
-                      <TouchableOpacity
-                        key={u.id}
-                        style={[
-                          styles.chipBtn,
-                          {
-                            backgroundColor: isSel
-                              ? colors.primary
-                              : isDark
-                                ? '#131B2E'
-                                : '#F1F5F9',
-                            borderColor: isSel
-                              ? colors.primaryDark
-                              : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
-                          },
-                        ]}
-                        onPress={() => setAssignedTo(u.id)}
-                      >
-                        <Text
-                          style={[
-                            styles.chipText,
-                            {
-                              color: isSel
-                                ? '#FFFFFF'
-                                : isDark
-                                  ? '#94A3B8'
-                                  : '#475569',
-                            },
-                          ]}
-                        >
-                          {u.name}{roleLabel ? ` (${roleLabel})` : ''}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
+                <DropdownField
+                  label="ASSIGNED EXECUTIVE"
+                  required
+                  searchable
+                  searchPlaceholder="Search executive..."
+                  placeholder="Select Executive..."
+                  hasError={!!fieldErrors.assignedTo}
+                  value={assignedTo !== null ? String(assignedTo) : ''}
+                  options={users.map((u) => ({
+                    label: u.name,
+                    value: String(u.id),
+                    subtitle: u.role_name || (u as any).role || undefined,
+                  }))}
+                  onSelect={(val) => {
+                    setAssignedTo(val ? Number(val) : null);
+                    if (fieldErrors.assignedTo) {
+                      setFieldErrors((prev) => ({ ...prev, assignedTo: '' }));
+                    }
+                  }}
+                />
+                <FieldValidationTip message={fieldErrors.assignedTo} />
               </View>
 
               {/* Notes */}

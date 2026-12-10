@@ -19,7 +19,7 @@ import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { showErrorToast } from '../../../core/utils/toast';
 import { extractApiErrorMessage } from '../../../core/utils/followUpOptions';
-import { FieldValidationTip } from '../../../shared';
+import { DropdownField, FieldValidationTip } from '../../../shared';
 import {
   Brand,
   CarModel,
@@ -226,131 +226,49 @@ export const AddEditVariantModal: React.FC<AddEditVariantModalProps> = ({
           >
             {/* 1. Brand Selection */}
             <View style={styles.fieldGroup}>
-              <Text
-                style={[
-                  styles.label,
-                  { color: isDark ? '#CBD5E1' : '#334155' },
-                ]}
-              >
-                1. SELECT OEM BRAND <Text style={styles.required}>*</Text>
-              </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.horizontalPills}
-              >
-                {brands.map((b) => {
-                  const isSel = brandId === b.id;
-                  return (
-                    <TouchableOpacity
-                      key={`brand-sel-${b.id}`}
-                      style={[
-                        styles.pillOption,
-                        {
-                          backgroundColor: isSel
-                            ? colors.primary
-                            : isDark
-                            ? '#1E293B'
-                            : '#FFFFFF',
-                          borderColor: isSel
-                            ? colors.primaryDark
-                            : isDark
-                            ? '#334155'
-                            : '#CBD5E1',
-                        },
-                      ]}
-                      onPress={() => handleBrandSelect(b.id)}
-                      activeOpacity={0.8}
-                    >
-                      <Text
-                        style={[
-                          styles.pillText,
-                          {
-                            color: isSel
-                              ? '#FFFFFF'
-                              : isDark
-                              ? '#F1F5F9'
-                              : '#334155',
-                            fontWeight: isSel ? '800' : '600',
-                          },
-                        ]}
-                      >
-                        {b.name}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
+              <DropdownField
+                label="Select Brand"
+                required
+                searchable
+                searchPlaceholder="Search brand..."
+                placeholder="Select OEM Brand..."
+                hasError={!!fieldErrors.brand}
+                value={brandId !== null ? String(brandId) : ''}
+                options={brands.map((b) => ({
+                  label: b.name,
+                  value: String(b.id),
+                }))}
+                onSelect={(val) => {
+                  if (val) handleBrandSelect(Number(val));
+                }}
+              />
               <FieldValidationTip message={fieldErrors.brand} />
             </View>
 
             {/* 2. Cascading Model Selection */}
             <View style={styles.fieldGroup}>
-              <Text
-                style={[
-                  styles.label,
-                  { color: isDark ? '#CBD5E1' : '#334155' },
-                ]}
-              >
-                2. SELECT MODEL (CASCADING) <Text style={styles.required}>*</Text>
-              </Text>
-              {matchingModels.length === 0 ? (
-                <Text style={styles.emptyNotice}>
-                  No models registered under this brand yet.
-                </Text>
-              ) : (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.horizontalPills}
-                >
-                  {matchingModels.map((m) => {
-                    const isSel = modelId === m.id;
-                    return (
-                      <TouchableOpacity
-                        key={`model-sel-${m.id}`}
-                        style={[
-                          styles.pillOption,
-                          {
-                            backgroundColor: isSel
-                              ? '#0284C7'
-                              : isDark
-                              ? '#1E293B'
-                              : '#FFFFFF',
-                            borderColor: isSel
-                              ? '#0369A1'
-                              : isDark
-                              ? '#334155'
-                              : '#CBD5E1',
-                          },
-                        ]}
-                        onPress={() => {
-                          triggerHaptic('selection');
-                          setModelId(m.id);
-                          if (fieldErrors.model) setFieldErrors((p) => ({ ...p, model: undefined }));
-                        }}
-                        activeOpacity={0.8}
-                      >
-                        <Text
-                          style={[
-                            styles.pillText,
-                            {
-                              color: isSel
-                                ? '#FFFFFF'
-                                : isDark
-                                ? '#F1F5F9'
-                                : '#334155',
-                              fontWeight: isSel ? '800' : '600',
-                            },
-                          ]}
-                        >
-                          {m.name}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              )}
+              <DropdownField
+                label="Select Model"
+                required
+                searchable
+                searchPlaceholder="Search model..."
+                placeholder={
+                  matchingModels.length === 0
+                    ? 'No models registered under this brand yet'
+                    : 'Select Model...'
+                }
+                disabled={matchingModels.length === 0}
+                hasError={!!fieldErrors.model}
+                value={modelId !== null ? String(modelId) : ''}
+                options={matchingModels.map((m) => ({
+                  label: m.name,
+                  value: String(m.id),
+                }))}
+                onSelect={(val) => {
+                  setModelId(val ? Number(val) : null);
+                  if (fieldErrors.model) setFieldErrors((p) => ({ ...p, model: undefined }));
+                }}
+              />
               <FieldValidationTip message={fieldErrors.model} />
             </View>
 

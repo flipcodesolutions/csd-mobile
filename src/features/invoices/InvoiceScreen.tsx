@@ -235,22 +235,31 @@ export const InvoiceScreen: React.FC = () => {
     return list.sort((a, b) => new Date(b.payment_date).getTime() - new Date(a.payment_date).getTime());
   }, [enrichedDeals]);
 
-  // Overall KPI Metrics
+  // Overall KPI Metrics (aligned with web invoice/page.js: exclude cancelled deals from active deal counts & receivables)
   const stats: InvoiceStats = useMemo(() => {
-    if (backendStats && backendStats.total_deal_volume > 0) {
-      return backendStats;
-    }
-    const vol = enrichedDeals.reduce((sum, d) => sum + Number(d.net_amount || d.total_amount || 0), 0);
-    const collected = enrichedDeals.reduce((sum, d) => sum + Number(d.paid_amount || d.total_paid || 0), 0);
-    const pending = Math.max(0, vol - collected);
+    const activeDeals = enrichedDeals.filter(
+      (d) => String(d.deal_status || '').toLowerCase() !== 'cancelled',
+    );
+    const vol = activeDeals.reduce(
+      (sum, d) => sum + Number(d.net_amount || d.total_amount || 0),
+      0,
+    );
+    const collected = allMasterInvoices.reduce(
+      (sum, inv) => sum + Number(inv.amount || 0),
+      0,
+    );
+    const pending = Math.max(
+      0,
+      activeDeals.reduce((sum, d) => sum + Number(d.computedBalanceDue || 0), 0),
+    );
     return {
       total_deal_volume: vol,
       total_collected: collected,
       total_pending: pending,
       total_invoices_count: allMasterInvoices.length,
-      total_deals_count: enrichedDeals.length,
+      total_deals_count: activeDeals.length,
     };
-  }, [backendStats, enrichedDeals, allMasterInvoices]);
+  }, [enrichedDeals, allMasterInvoices]);
 
   // Filtered Deals for Tab 1
   const filteredDeals = useMemo(() => {
@@ -612,18 +621,10 @@ export const InvoiceScreen: React.FC = () => {
           activeOpacity={0.8}
         >
           <SlidersHorizontal
-            size={14}
+            size={15}
             color={activeFiltersCount > 0 ? '#FFFFFF' : colors.textPrimary}
             strokeWidth={2.2}
           />
-          <Text
-            style={[
-              styles.filterTriggerText,
-              { color: activeFiltersCount > 0 ? '#FFFFFF' : colors.textPrimary },
-            ]}
-          >
-            Filters
-          </Text>
           {activeFiltersCount > 0 && (
             <View style={styles.filterCountBadge}>
               <Text style={styles.filterCountText}>{activeFiltersCount}</Text>

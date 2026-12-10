@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Filter, Plus, Receipt, Search, X } from 'lucide-react-native';
+import { Plus, Receipt, Search, SlidersHorizontal, X } from 'lucide-react-native';
 import { colors } from '../../core/theme/colors';
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
@@ -310,7 +310,7 @@ export const ExpenseDetailsScreen: React.FC<ExpenseDetailsScreenProps> = ({
           }}
           activeOpacity={0.8}
         >
-          <Filter
+          <SlidersHorizontal
             size={16}
             color={
               activeFiltersCount > 0
@@ -319,6 +319,7 @@ export const ExpenseDetailsScreen: React.FC<ExpenseDetailsScreenProps> = ({
                   ? '#CBD5E1'
                   : '#334155'
             }
+            strokeWidth={2.2}
           />
           {activeFiltersCount > 0 && (
             <View style={styles.filterBadge}>

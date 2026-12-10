@@ -38,6 +38,10 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
 }) => {
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const [downloadFeedback, setDownloadFeedback] = React.useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const parseAmount = (val: string | number) => {
     const num = parseFloat(String(val || 0).replace(/[^0-9.-]+/g, ''));
@@ -85,14 +89,24 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
 
   const handleDownload = async () => {
     if (!quotationId) {
-      showSuccessToast('Quotation Ready', 'Save this quotation to generate official server PDF.');
+      setDownloadFeedback({
+        type: 'success',
+        message: 'Save this quotation first to generate the official server PDF.',
+      });
       return;
     }
     try {
+      setDownloadFeedback(null);
       const path = await quotationService.downloadPdf(quotationId, quotationNo);
-      showSuccessToast('PDF Downloaded', `Saved to ${path}`);
+      setDownloadFeedback({
+        type: 'success',
+        message: `PDF downloaded! Check notification or Downloads/CSD (${path.split('/').pop() || 'Quotation.pdf'}).`,
+      });
     } catch (err: any) {
-      showErrorToast('Download Failed', extractApiErrorMessage(err, 'Could not download PDF'));
+      setDownloadFeedback({
+        type: 'error',
+        message: extractApiErrorMessage(err, 'Could not download PDF.'),
+      });
     }
   };
 
@@ -121,6 +135,44 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
             <X size={22} color={isDark ? '#CBD5E1' : '#475569'} />
           </TouchableOpacity>
         </View>
+
+        {downloadFeedback && (
+          <View
+            style={{
+              marginHorizontal: 14,
+              marginTop: 8,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              borderRadius: 10,
+              borderWidth: 1,
+              backgroundColor:
+                downloadFeedback.type === 'error' ? '#FEF2F2' : '#ECFDF5',
+              borderColor:
+                downloadFeedback.type === 'error' ? '#FCA5A5' : '#6EE7B7',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+            }}
+          >
+            <Text
+              style={{
+                flex: 1,
+                fontSize: 12,
+                fontWeight: '600',
+                color: downloadFeedback.type === 'error' ? '#991B1B' : '#065F46',
+              }}
+            >
+              {downloadFeedback.message}
+            </Text>
+            <TouchableOpacity onPress={() => setDownloadFeedback(null)}>
+              <X
+                size={15}
+                color={downloadFeedback.type === 'error' ? '#991B1B' : '#065F46'}
+              />
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Scrollable Official Paper Sheet (Screenshot 3 Design) */}
         <ScrollView

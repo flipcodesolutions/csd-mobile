@@ -118,6 +118,16 @@ export const insuranceService = {
       // Filter only uninsured deals
       const pendingDeals: PendingInsuranceDeal[] = allDeals
         .filter((d: any) => {
+          // Exclude cancelled deals from Pending Insurance
+          const dealStage = String(
+            d.deal_status || d.raw_status || d.delivery_stage || '',
+          )
+            .trim()
+            .toLowerCase();
+          if (dealStage === 'cancelled' || dealStage.includes('cancel')) {
+            return false;
+          }
+
           // If deal_id has an existing insurance record, exclude
           if (existingInsuredDealIds.has(Number(d.id))) {
             return false;

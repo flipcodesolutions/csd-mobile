@@ -1181,26 +1181,36 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
                 activeOpacity={0.8}
               >
                 <SlidersHorizontal
-                  size={14}
+                  size={15}
                   color={
                     activeFiltersCount > 0 ? '#FFFFFF' : colors.textPrimary
                   }
                   strokeWidth={2.2}
                 />
-                <Text
-                  style={[
-                    styles.filterTriggerText,
-                    {
-                      color:
-                        activeFiltersCount > 0 ? '#FFFFFF' : colors.textPrimary,
-                      marginLeft: 5,
-                    },
-                  ]}
-                >
-                  {activeFiltersCount > 0
-                    ? `Filters (${activeFiltersCount})`
-                    : 'Filter'}
-                </Text>
+                {activeFiltersCount > 0 && (
+                  <View
+                    style={{
+                      marginLeft: 4,
+                      backgroundColor: '#FFFFFF',
+                      borderRadius: 9,
+                      minWidth: 16,
+                      height: 16,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      paddingHorizontal: 4,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: colors.primaryDark,
+                        fontSize: 10,
+                        fontWeight: '800',
+                      }}
+                    >
+                      {activeFiltersCount}
+                    </Text>
+                  </View>
+                )}
               </TouchableOpacity>
 
               {/* Trash View Toggle Button (Super Admin Only) */}
@@ -1234,16 +1244,6 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
                   />
                 </TouchableOpacity>
               )}
-
-              {/* + New Lead Button */}
-              <TouchableOpacity
-                style={[styles.newLeadBtn, { backgroundColor: colors.primary }]}
-                onPress={handleOpenCreateLead}
-                activeOpacity={0.8}
-              >
-                <Plus size={15} color="#FFFFFF" strokeWidth={2.5} />
-                <Text style={[styles.newLeadText, { marginLeft: 3 }]}>New</Text>
-              </TouchableOpacity>
             </View>
 
             {/* Trash Mode Banner */}
@@ -2093,20 +2093,9 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
       {/* Material 3 Expressive FAB Menu */}
       <FabSpeedDial
         primaryAction={{
-          label: 'Filter Leads',
-          onPress: () => {
-            triggerHaptic('selection');
-            setFilterModalVisible(true);
-          },
+          label: 'New Lead',
+          onPress: handleOpenCreateLead,
         }}
-        secondaryAction={
-          isSuperAdmin
-            ? {
-              label: 'Download CSV',
-              onPress: handleExportCSV,
-            }
-            : undefined
-        }
       />
     </View>
   );

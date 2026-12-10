@@ -34,6 +34,7 @@ import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 import { appStorage } from '../../core/storage/storage';
 import { formatRoleDisplayName } from '../../core/utils/roleUtils';
+import { FieldValidationTip } from '../../shared';
 import { authService, UserProfile } from './authService';
 
 interface ProfileScreenProps {
@@ -55,6 +56,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   // Section 1: Contact details form
   const [email, setEmail] = useState<string>('');
   const [phone, setPhone] = useState<string>('');
+  const [contactErrors, setContactErrors] = useState<{ email?: string; phone?: string }>({});
   const [isSavingContact, setIsSavingContact] = useState<boolean>(false);
 
   // Section 2: Change password form
@@ -119,24 +121,26 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
   // Save Contact Details
   const handleSaveContact = async () => {
-    if (!email.trim()) {
-      showErrorToast('Validation Error', 'Please enter a valid email address.');
-      return;
-    }
+    const nextErrors: { email?: string; phone?: string } = {};
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email.trim())) {
-      showErrorToast('Invalid Email', 'Please enter a valid email address.');
-      return;
+    if (!email.trim()) {
+      nextErrors.email = 'Please enter a valid email address.';
+    } else if (!emailRegex.test(email.trim())) {
+      nextErrors.email = 'Please enter a valid email address.';
     }
     const phoneDigits = phone.replace(/\D/g, '');
     if (!phoneDigits) {
-      showErrorToast('Validation Error', 'Please enter your mobile phone number.');
+      nextErrors.phone = 'Please enter your mobile phone number.';
+    } else if (phoneDigits.length !== 10) {
+      nextErrors.phone = 'Enter 10-digit mobile number.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setContactErrors(nextErrors);
+      triggerHaptic('notificationWarning');
       return;
     }
-    if (phoneDigits.length !== 10) {
-      showErrorToast('Invalid Phone', 'Please enter a valid 10-digit mobile number.');
-      return;
-    }
+    setContactErrors({});
 
     try {
       setIsSavingContact(true);
@@ -556,7 +560,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   styles.editableInputBox,
                   {
                     backgroundColor: isDark ? '#162032' : '#FFFFFF',
-                    borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                    borderColor: contactErrors.phone ? '#EA580C' : isDark ? '#1E293B' : '#CBD5E1',
                   },
                 ]}
               >
@@ -567,13 +571,27 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                     { color: isDark ? '#F8FAFC' : '#0F172A' },
                   ]}
                   value={phone}
-                  onChangeText={(t) => setPhone(t.replace(/\D/g, '').slice(0, 10))}
+                  onChangeText={(t) => {
+                    const digits = t.replace(/\D/g, '').slice(0, 10);
+                    setPhone(digits);
+                    if (digits.length === 10) {
+                      setContactErrors((prev) => ({ ...prev, phone: undefined }));
+                    } else if (digits.length > 0) {
+                      setContactErrors((prev) => ({
+                        ...prev,
+                        phone: 'Enter 10-digit mobile number.',
+                      }));
+                    } else {
+                      setContactErrors((prev) => ({ ...prev, phone: undefined }));
+                    }
+                  }}
                   maxLength={10}
                   placeholder="9800011112"
                   placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
                   keyboardType="number-pad"
                 />
               </View>
+              <FieldValidationTip message={contactErrors.phone} />
             </View>
 
             {/* Save Contact Details CTA Button */}

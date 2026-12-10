@@ -19,7 +19,7 @@ import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { showErrorToast } from '../../../core/utils/toast';
 import { extractApiErrorMessage } from '../../../core/utils/followUpOptions';
-import { FieldValidationTip } from '../../../shared';
+import { DropdownField, FieldValidationTip } from '../../../shared';
 import {
   Brand,
   CarModel,
@@ -386,82 +386,31 @@ export const AddEditModelModal: React.FC<AddEditModelModalProps> = ({
 
             {/* 2. Select Brand (Filtered by Segment) */}
             <View style={styles.fieldGroup}>
-              <View style={styles.labelRow}>
-                <Text
-                  style={[
-                    styles.label,
-                    { color: isDark ? '#CBD5E1' : '#334155' },
-                  ]}
-                >
-                  OEM BRAND <Text style={styles.required}>*</Text>
-                </Text>
-                <Text style={styles.helperText}>
-                  {segment
-                    ? `${matchingBrands.length} manufacturers in ${segment}`
-                    : 'Select segment first'}
-                </Text>
-              </View>
-
-              {!segment ? (
-                <Text style={[styles.helperText, { marginBottom: 4 }]}>
-                  Please select a Vehicle Segment first.
-                </Text>
-              ) : (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.brandsScroll}
-                >
-                  {matchingBrands.map(b => {
-                    const isSelected = brandId === b.id;
-                    return (
-                      <TouchableOpacity
-                        key={`brand-opt-${b.id}`}
-                        style={[
-                          styles.brandPill,
-                          {
-                            backgroundColor: isSelected
-                              ? colors.primary
-                              : isDark
-                              ? '#1E293B'
-                              : '#FFFFFF',
-                            borderColor: isSelected
-                              ? colors.primaryDark
-                              : fieldErrors.brand
-                              ? '#EA580C'
-                              : isDark
-                              ? '#334155'
-                              : '#CBD5E1',
-                          },
-                        ]}
-                        onPress={() => {
-                          triggerHaptic('selection');
-                          setBrandId(b.id);
-                          if (fieldErrors.brand)
-                            setFieldErrors(p => ({ ...p, brand: undefined }));
-                        }}
-                        activeOpacity={0.8}
-                      >
-                        <Text
-                          style={[
-                            styles.brandPillText,
-                            {
-                              color: isSelected
-                                ? '#FFFFFF'
-                                : isDark
-                                ? '#F1F5F9'
-                                : '#334155',
-                              fontWeight: isSelected ? '800' : '600',
-                            },
-                          ]}
-                        >
-                          {b.name}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              )}
+              <DropdownField
+                label="OEM BRAND"
+                required
+                searchable
+                searchPlaceholder="Search brand..."
+                placeholder={
+                  !segment
+                    ? 'Select segment first'
+                    : matchingBrands.length === 0
+                    ? `No brands in ${segment}`
+                    : 'Select OEM Brand...'
+                }
+                disabled={!segment || matchingBrands.length === 0}
+                hasError={!!fieldErrors.brand}
+                value={brandId !== null ? String(brandId) : ''}
+                options={matchingBrands.map(b => ({
+                  label: b.name,
+                  value: String(b.id),
+                }))}
+                onSelect={val => {
+                  setBrandId(val ? Number(val) : null);
+                  if (fieldErrors.brand)
+                    setFieldErrors(p => ({ ...p, brand: undefined }));
+                }}
+              />
               <FieldValidationTip message={fieldErrors.brand} />
             </View>
 

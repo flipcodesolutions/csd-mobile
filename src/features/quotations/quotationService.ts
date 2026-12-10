@@ -1,4 +1,5 @@
 import { api, getApiBaseUrl, getAuthToken } from '../../core/api/client';
+import { downloadAndSaveFile } from '../../core/utils/fileDownloader';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import { Platform } from 'react-native';
 import {
@@ -84,30 +85,19 @@ export const quotationApi = {
     const token = getAuthToken();
     const baseUrl = getApiBaseUrl();
     const downloadUrl = `${baseUrl}/quotations/${id}/pdf`;
-    const dirs = ReactNativeBlobUtil.fs.dirs;
     const fileName = `${quotationNo || `Quotation-${id}`}.pdf`;
-    const destPath =
-      Platform.OS === 'android'
-        ? `${dirs.DownloadDir}/${fileName}`
-        : `${dirs.DocumentDir}/${fileName}`;
 
-    const res = await ReactNativeBlobUtil.config({
-      fileCache: true,
-      path: destPath,
-      addAndroidDownloads: {
-        useDownloadManager: true,
-        notification: true,
-        title: fileName,
-        description: 'Downloading Official Vehicle Quotation PDF...',
-        mime: 'application/pdf',
-        mediaScannable: true,
+    return downloadAndSaveFile({
+      url: downloadUrl,
+      fileName,
+      mimeType: 'application/pdf',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/pdf',
       },
-    }).fetch('GET', downloadUrl, {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/pdf',
+      openAfterDownload: false,
+      description: 'Quotation PDF downloaded. Tap to open.',
     });
-
-    return res.path();
   },
 
   /**

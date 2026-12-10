@@ -467,18 +467,10 @@ export const DealsScreen: React.FC = () => {
           activeOpacity={0.8}
         >
           <SlidersHorizontal
-            size={14}
+            size={15}
             color={activeFiltersCount > 0 ? '#FFFFFF' : colors.textPrimary}
             strokeWidth={2.2}
           />
-          <Text
-            style={[
-              styles.filterTriggerText,
-              { color: activeFiltersCount > 0 ? '#FFFFFF' : colors.textPrimary },
-            ]}
-          >
-            Filters
-          </Text>
           {activeFiltersCount > 0 && (
             <View style={styles.filterCountBadge}>
               <Text style={styles.filterCountText}>{activeFiltersCount}</Text>

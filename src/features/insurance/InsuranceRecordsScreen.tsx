@@ -27,6 +27,7 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   User,
   X,
 } from 'lucide-react-native';
@@ -530,7 +531,7 @@ export const InsuranceRecordsScreen: React.FC = () => {
                 ]}
                 onPress={() => setShowFilterModal(true)}
               >
-                <Filter
+                <SlidersHorizontal
                   size={16}
                   color={
                     activeFiltersCount > 0
@@ -539,6 +540,7 @@ export const InsuranceRecordsScreen: React.FC = () => {
                       ? '#F1F5F9'
                       : '#0F172A'
                   }
+                  strokeWidth={2.2}
                 />
                 {activeFiltersCount > 0 ? (
                   <View style={styles.filterBadge}>

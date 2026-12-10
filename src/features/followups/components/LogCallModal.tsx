@@ -35,7 +35,7 @@ import {
   toTimeInputValue,
 } from '../../../core/utils/followUpOptions';
 import { showErrorToast } from '../../../core/utils/toast';
-import { FieldValidationTip, StartAlignedInput } from '../../../shared';
+import { DropdownField, FieldValidationTip, StartAlignedInput } from '../../../shared';
 import { CustomerLead } from '../../leads/types';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 import { TimePickerModal } from '../../leads/components/TimePickerModal';
@@ -617,127 +617,45 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
 
             {/* 3. Status Selection */}
             <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                STATUS <Text style={styles.reqStar}>*</Text>
-              </Text>
-              <View style={styles.chipsRow}>
-                {OUTCOME_OPTIONS.map((item) => {
-                  const isActive = outcome === item;
-                  return (
-                    <TouchableOpacity
-                      key={item}
-                      style={[
-                        styles.chipOption,
-                        {
-                          backgroundColor: isActive
-                            ? colors.primary
-                            : isDark
-                            ? '#101726'
-                            : '#FFFFFF',
-                          borderColor: isActive
-                            ? colors.primaryDark
-                            : fieldErrors.outcome
-                            ? '#EA580C'
-                            : isDark
-                            ? '#1E293B'
-                            : '#CBD5E1',
-                        },
-                      ]}
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setOutcome(item);
-                        if (fieldErrors.outcome) {
-                          setFieldErrors((prev) => ({ ...prev, outcome: '' }));
-                        }
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      {isActive && (
-                        <Check
-                          size={12}
-                          color="#FFFFFF"
-                          strokeWidth={2.5}
-                          style={{ marginRight: 4 }}
-                        />
-                      )}
-                      <Text
-                        style={[
-                          styles.chipOptionText,
-                          {
-                            color: isActive
-                              ? '#FFFFFF'
-                              : isDark
-                              ? '#CBD5E1'
-                              : '#334155',
-                            fontWeight: isActive ? '700' : '500',
-                          },
-                        ]}
-                      >
-                        {item}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <DropdownField
+                label="STATUS"
+                required
+                placeholder="Select Status..."
+                hasError={!!fieldErrors.outcome}
+                value={outcome}
+                options={OUTCOME_OPTIONS.map((item) => ({
+                  label: item,
+                  value: item,
+                }))}
+                onSelect={(val) => {
+                  setOutcome(val as OutcomeStatus);
+                  if (fieldErrors.outcome) {
+                    setFieldErrors((prev) => ({ ...prev, outcome: '' }));
+                  }
+                }}
+              />
               <FieldValidationTip message={fieldErrors.outcome} />
             </View>
 
             {/* 4. Inquiry Source Selection */}
             <View style={styles.fieldGroup}>
-              <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                INQUIRY SOURCE <Text style={styles.reqStar}>*</Text>
-              </Text>
-              <View style={styles.chipsRow}>
-                {INTERACTION_TYPES.map((type) => {
-                  const isActive = interactionType === type;
-                  return (
-                    <TouchableOpacity
-                      key={type}
-                      style={[
-                        styles.chipOption,
-                        {
-                          backgroundColor: isActive
-                            ? colors.primary
-                            : isDark
-                            ? '#101726'
-                            : '#FFFFFF',
-                          borderColor: isActive
-                            ? colors.primaryDark
-                            : fieldErrors.interactionType
-                            ? '#EA580C'
-                            : isDark
-                            ? '#1E293B'
-                            : '#CBD5E1',
-                        },
-                      ]}
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setInteractionType(type);
-                        if (fieldErrors.interactionType) {
-                          setFieldErrors((prev) => ({ ...prev, interactionType: '' }));
-                        }
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.chipOptionText,
-                          {
-                            color: isActive
-                              ? '#FFFFFF'
-                              : isDark
-                              ? '#CBD5E1'
-                              : '#334155',
-                            fontWeight: isActive ? '700' : '500',
-                          },
-                        ]}
-                      >
-                        {type}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <DropdownField
+                label="INQUIRY SOURCE"
+                required
+                placeholder="Select Inquiry Source..."
+                hasError={!!fieldErrors.interactionType}
+                value={interactionType}
+                options={INTERACTION_TYPES.map((type) => ({
+                  label: type,
+                  value: type,
+                }))}
+                onSelect={(val) => {
+                  setInteractionType(val as InteractionType);
+                  if (fieldErrors.interactionType) {
+                    setFieldErrors((prev) => ({ ...prev, interactionType: '' }));
+                  }
+                }}
+              />
               <FieldValidationTip message={fieldErrors.interactionType} />
             </View>
 

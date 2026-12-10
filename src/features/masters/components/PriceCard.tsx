@@ -132,22 +132,6 @@ export const PriceCard: React.FC<PriceCardProps> = ({
             >
               {item.name}
             </Text>
-            {item.fuel_type ? (
-              <View
-                style={[
-                  styles.fuelBadge,
-                  {
-                    backgroundColor: isDark
-                      ? 'rgba(2, 132, 199, 0.15)'
-                      : '#F0F9FF',
-                    borderColor: isDark ? '#0369A1' : '#BAE6FD',
-                  },
-                ]}
-              >
-                <Fuel size={8} color="#0284C7" strokeWidth={2.4} />
-                <Text style={styles.fuelBadgeText}>{item.fuel_type}</Text>
-              </View>
-            ) : null}
           </View>
 
           <Text

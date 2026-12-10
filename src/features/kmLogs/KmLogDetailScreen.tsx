@@ -31,6 +31,7 @@ import { colors } from '../../core/theme/colors';
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { extractApiErrorMessage } from '../../core/utils/followUpOptions';
+import { DatePickerModal } from '../leads/components/DatePickerModal';
 import { showErrorToast, showSuccessToast, showWarningToast } from '../../core/utils/toast';
 import { kmLogsService } from './kmLogsService';
 import {
@@ -80,6 +81,7 @@ export const KmLogDetailScreen: React.FC<KmLogDetailScreenProps> = ({
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [datePickerTarget, setDatePickerTarget] = useState<'from' | 'to' | null>(null);
   const [statusFilter, setStatusFilter] = useState<'unpaid' | 'paid' | 'All'>('unpaid');
   const [currentPage, setCurrentPage] = useState(1);
   const [pagination, setPagination] = useState<KmLogPagination>({
@@ -375,28 +377,65 @@ export const KmLogDetailScreen: React.FC<KmLogDetailScreenProps> = ({
         )}
       </View>
 
-      {/* Date Range */}
+      {/* Date Range (Calendar Picker) */}
       <View style={styles.dateRow}>
-        <TextInput
+        <TouchableOpacity
           style={[
             styles.dateInput,
-            { backgroundColor: bgCard, borderColor: borderCol, color: textMain },
+            {
+              backgroundColor: bgCard,
+              borderColor: borderCol,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            },
           ]}
-          placeholder="From (YYYY-MM-DD)"
-          placeholderTextColor={textMuted}
-          value={fromDate}
-          onChangeText={setFromDate}
-        />
-        <TextInput
+          onPress={() => setDatePickerTarget('from')}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Calendar size={14} color={colors.primary} />
+            <Text style={{ fontSize: 12.5, color: fromDate ? textMain : textMuted }}>
+              {fromDate || 'From Date'}
+            </Text>
+          </View>
+          {!!fromDate && (
+            <TouchableOpacity
+              onPress={() => setFromDate('')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <X size={14} color={textMuted} />
+            </TouchableOpacity>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity
           style={[
             styles.dateInput,
-            { backgroundColor: bgCard, borderColor: borderCol, color: textMain },
+            {
+              backgroundColor: bgCard,
+              borderColor: borderCol,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            },
           ]}
-          placeholder="To (YYYY-MM-DD)"
-          placeholderTextColor={textMuted}
-          value={toDate}
-          onChangeText={setToDate}
-        />
+          onPress={() => setDatePickerTarget('to')}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Calendar size={14} color={colors.primary} />
+            <Text style={{ fontSize: 12.5, color: toDate ? textMain : textMuted }}>
+              {toDate || 'To Date'}
+            </Text>
+          </View>
+          {!!toDate && (
+            <TouchableOpacity
+              onPress={() => setToDate('')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <X size={14} color={textMuted} />
+            </TouchableOpacity>
+          )}
+        </TouchableOpacity>
       </View>
 
       {/* Status Filter & Select All Unpaid */}
@@ -859,6 +898,20 @@ export const KmLogDetailScreen: React.FC<KmLogDetailScreenProps> = ({
           </View>
         </View>
       </Modal>
+
+      <DatePickerModal
+        visible={datePickerTarget !== null}
+        title={datePickerTarget === 'from' ? 'Select From Date' : 'Select To Date'}
+        initialDate={datePickerTarget === 'from' ? fromDate : toDate}
+        allowFuture={true}
+        allowPast={true}
+        onClose={() => setDatePickerTarget(null)}
+        onSelectDate={(dateStr) => {
+          if (datePickerTarget === 'from') setFromDate(dateStr);
+          else if (datePickerTarget === 'to') setToDate(dateStr);
+          setDatePickerTarget(null);
+        }}
+      />
     </View>
   );
 };

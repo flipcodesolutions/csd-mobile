@@ -5,3 +5,4 @@ export * from './KpiCard';
 export * from './StartAlignedInput';
 export * from './FabSpeedDial';
 export * from './FieldValidationTip';
+export * from './DropdownField';

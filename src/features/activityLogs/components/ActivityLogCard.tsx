@@ -239,6 +239,8 @@ export const ActivityLogCard: React.FC<ActivityLogCardProps> = ({
           <Globe size={11} color={isDark ? '#94A3B8' : '#64748B'} />
           <Text
             style={[styles.ipText, { color: isDark ? '#94A3B8' : '#64748B' }]}
+            numberOfLines={1}
+            ellipsizeMode="middle"
           >
             {item.ip_address || '127.0.0.1'}
           </Text>
@@ -375,8 +377,10 @@ const styles = StyleSheet.create({
   },
   footerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
     paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
@@ -388,11 +392,14 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 4,
     borderWidth: 1,
+    flexShrink: 1,
+    maxWidth: '100%',
   },
   ipText: {
     fontSize: 10.5,
     fontWeight: '600',
     fontFamily: 'monospace',
+    flexShrink: 1,
   },
   timeRow: {
     flexDirection: 'row',

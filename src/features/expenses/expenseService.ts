@@ -354,27 +354,40 @@ export const expenseService = {
     const cleanInvoice = (item.invoice_no || `EXP-${item.id}`).replace(/[^a-zA-Z0-9_-]/g, '_');
     const fileName = `Expense-Voucher-${cleanInvoice}.html`;
     const dirs = ReactNativeBlobUtil.fs.dirs;
-    const destPath =
-      Platform.OS === 'android'
-        ? `${dirs.DownloadDir}/${fileName}`
-        : `${dirs.DocumentDir}/${fileName}`;
-
-    await ReactNativeBlobUtil.fs.writeFile(destPath, html, 'utf8');
 
     if (Platform.OS === 'android') {
-      try {
-        ReactNativeBlobUtil.android.addCompleteDownload({
-          title: fileName,
-          description: `Expense Voucher #${item.invoice_no || item.id} for ${item.party_name}`,
-          mime: 'text/html',
-          path: destPath,
-          showNotification: true,
-        });
-      } catch (e) {
-        console.warn('Android addCompleteDownload error:', e);
+      const cachePath = `${dirs.CacheDir}/${fileName}`;
+      await ReactNativeBlobUtil.fs.writeFile(cachePath, html, 'utf8');
+
+      if (Number(Platform.Version) >= 29) {
+        try {
+          const uri = await ReactNativeBlobUtil.MediaCollection.copyToMediaStore(
+            { name: fileName, parentFolder: 'CSD', mimeType: 'text/html' },
+            'Download',
+            cachePath,
+          );
+          return uri;
+        } catch {
+          // Fallback below
+        }
       }
+
+      const csdDir = `${dirs.DownloadDir}/CSD`;
+      if (!(await ReactNativeBlobUtil.fs.isDir(csdDir))) {
+        await ReactNativeBlobUtil.fs.mkdir(csdDir);
+      }
+      const destPath = `${csdDir}/${fileName}`;
+      await ReactNativeBlobUtil.fs.writeFile(destPath, html, 'utf8');
+      await ReactNativeBlobUtil.fs.scanFile([{ path: destPath, mime: 'text/html' }]);
+      return destPath;
     }
 
+    const iosDir = `${dirs.DocumentDir}/CSD`;
+    if (!(await ReactNativeBlobUtil.fs.isDir(iosDir))) {
+      await ReactNativeBlobUtil.fs.mkdir(iosDir);
+    }
+    const destPath = `${iosDir}/${fileName}`;
+    await ReactNativeBlobUtil.fs.writeFile(destPath, html, 'utf8');
     return destPath;
   },
 };

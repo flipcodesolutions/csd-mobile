@@ -23,6 +23,7 @@ import { colors } from '../../../core/theme/colors';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
+import { DropdownField } from '../../../shared';
 import { ActivityLogFilterOptions, ActivityLogUser } from '../types';
 
 interface ActivityLogFilterModalProps {
@@ -190,230 +191,56 @@ export const ActivityLogFilterModal: React.FC<ActivityLogFilterModalProps> = ({
           >
             {/* 1. User Filter */}
             <View style={styles.formGroup}>
-              <View style={styles.labelRow}>
-                <User size={13} color={colors.primary} />
-                <Text
-                  style={[
-                    styles.groupLabel,
-                    { color: isDark ? '#F8FAFC' : '#0F172A' },
-                  ]}
-                >
-                  Select User
-                </Text>
-              </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipsScroll}
-              >
-                <TouchableOpacity
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: isDark ? '#162032' : '#F8FAFC',
-                      borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                    },
-                    draftUser === 'all' && [
-                      styles.chipActive,
-                      { backgroundColor: colors.primary, borderColor: colors.primary },
-                    ],
-                  ]}
-                  onPress={() => setDraftUser('all')}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      draftUser === 'all' && styles.chipTextActive,
-                      { color: draftUser === 'all' ? '#FFFFFF' : isDark ? '#CBD5E1' : '#475569' },
-                    ]}
-                  >
-                    All Users
-                  </Text>
-                </TouchableOpacity>
-
-                {filterOptions.users.map((u) => {
-                  const isSel = String(draftUser) === String(u.id);
-                  return (
-                    <TouchableOpacity
-                      key={`user-chip-${u.id}`}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: isDark ? '#162032' : '#F8FAFC',
-                          borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                        },
-                        isSel && [
-                          styles.chipActive,
-                          { backgroundColor: colors.primary, borderColor: colors.primary },
-                        ],
-                      ]}
-                      onPress={() => setDraftUser(u.id)}
-                    >
-                      <Text
-                        style={[
-                          styles.chipText,
-                          isSel && styles.chipTextActive,
-                          { color: isSel ? '#FFFFFF' : isDark ? '#CBD5E1' : '#475569' },
-                        ]}
-                      >
-                        {u.name}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
+              <DropdownField
+                label="Select User"
+                searchable
+                searchPlaceholder="Search user..."
+                placeholder="All Users"
+                allowClear
+                clearLabel="All Users"
+                value={draftUser === 'all' ? '' : String(draftUser)}
+                options={filterOptions.users.map((u) => ({
+                  label: u.name,
+                  value: String(u.id),
+                }))}
+                onSelect={(val) => setDraftUser(val ? Number(val) : 'all')}
+              />
             </View>
 
             {/* 2. Module Filter */}
             <View style={styles.formGroup}>
-              <View style={styles.labelRow}>
-                <Folder size={13} color="#0284C7" />
-                <Text
-                  style={[
-                    styles.groupLabel,
-                    { color: isDark ? '#F8FAFC' : '#0F172A' },
-                  ]}
-                >
-                  Select Module
-                </Text>
-              </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipsScroll}
-              >
-                <TouchableOpacity
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: isDark ? '#162032' : '#F8FAFC',
-                      borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                    },
-                    draftModule === 'all' && [
-                      styles.chipActive,
-                      { backgroundColor: '#0284C7', borderColor: '#0284C7' },
-                    ],
-                  ]}
-                  onPress={() => setDraftModule('all')}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      draftModule === 'all' && styles.chipTextActive,
-                      { color: draftModule === 'all' ? '#FFFFFF' : isDark ? '#CBD5E1' : '#475569' },
-                    ]}
-                  >
-                    All Modules
-                  </Text>
-                </TouchableOpacity>
-
-                {filterOptions.modules.map((m) => {
-                  const isSel = draftModule.toLowerCase() === m.toLowerCase();
-                  return (
-                    <TouchableOpacity
-                      key={`module-chip-${m}`}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: isDark ? '#162032' : '#F8FAFC',
-                          borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                        },
-                        isSel && [
-                          styles.chipActive,
-                          { backgroundColor: '#0284C7', borderColor: '#0284C7' },
-                        ],
-                      ]}
-                      onPress={() => setDraftModule(m)}
-                    >
-                      <Text
-                        style={[
-                          styles.chipText,
-                          isSel && styles.chipTextActive,
-                          { color: isSel ? '#FFFFFF' : isDark ? '#CBD5E1' : '#475569' },
-                        ]}
-                      >
-                        {m}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
+              <DropdownField
+                label="Select Module"
+                searchable
+                searchPlaceholder="Search module..."
+                placeholder="All Modules"
+                allowClear
+                clearLabel="All Modules"
+                value={draftModule === 'all' ? '' : draftModule}
+                options={filterOptions.modules.map((m) => ({
+                  label: m,
+                  value: m,
+                }))}
+                onSelect={(val) => setDraftModule(val || 'all')}
+              />
             </View>
 
             {/* 3. Action Filter */}
             <View style={styles.formGroup}>
-              <View style={styles.labelRow}>
-                <Activity size={13} color="#D97706" />
-                <Text
-                  style={[
-                    styles.groupLabel,
-                    { color: isDark ? '#F8FAFC' : '#0F172A' },
-                  ]}
-                >
-                  Select Action
-                </Text>
-              </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipsScroll}
-              >
-                <TouchableOpacity
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: isDark ? '#162032' : '#F8FAFC',
-                      borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                    },
-                    draftAction === 'all' && [
-                      styles.chipActive,
-                      { backgroundColor: '#D97706', borderColor: '#D97706' },
-                    ],
-                  ]}
-                  onPress={() => setDraftAction('all')}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      draftAction === 'all' && styles.chipTextActive,
-                      { color: draftAction === 'all' ? '#FFFFFF' : isDark ? '#CBD5E1' : '#475569' },
-                    ]}
-                  >
-                    All Actions
-                  </Text>
-                </TouchableOpacity>
-
-                {filterOptions.actions.map((act) => {
-                  const isSel = draftAction.toLowerCase() === act.toLowerCase();
-                  return (
-                    <TouchableOpacity
-                      key={`action-chip-${act}`}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: isDark ? '#162032' : '#F8FAFC',
-                          borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                        },
-                        isSel && [
-                          styles.chipActive,
-                          { backgroundColor: '#D97706', borderColor: '#D97706' },
-                        ],
-                      ]}
-                      onPress={() => setDraftAction(act)}
-                    >
-                      <Text
-                        style={[
-                          styles.chipText,
-                          isSel && styles.chipTextActive,
-                          { color: isSel ? '#FFFFFF' : isDark ? '#CBD5E1' : '#475569' },
-                        ]}
-                      >
-                        {act.toUpperCase()}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
+              <DropdownField
+                label="Select Action"
+                searchable
+                searchPlaceholder="Search action..."
+                placeholder="All Actions"
+                allowClear
+                clearLabel="All Actions"
+                value={draftAction === 'all' ? '' : draftAction}
+                options={filterOptions.actions.map((act) => ({
+                  label: act.toUpperCase(),
+                  value: act,
+                }))}
+                onSelect={(val) => setDraftAction(val || 'all')}
+              />
             </View>
 
             {/* 4. Date Range Filter */}

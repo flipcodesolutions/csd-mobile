@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { BrandItem, UserItem } from '../types';
+import { DropdownField } from '../../../shared';
 
 interface LeadsFilterModalProps {
   visible: boolean;
@@ -309,287 +310,45 @@ export const LeadsFilterModal: React.FC<LeadsFilterModalProps> = ({
           </View>
 
           {/* 3. Pipeline Stage */}
+          {/* 3. Lead Stage / Status Dropdown */}
           <View style={styles.sectionBlock}>
-            <Text
-              style={[
-                styles.sectionLabel,
-                { color: colors.textSecondary },
-              ]}
-            >
-              LEAD STATUS / STAGE
-            </Text>
-            <View style={styles.chipsGrid}>
-              {stagesList.map((st) => {
-                const isActive = stage === st;
+            <DropdownField
+              label="LEAD STATUS / STAGE"
+              placeholder="All"
+              value={stage}
+              options={stagesList.map((st) => {
                 const count =
                   st === 'All'
-                    ? Object.values(stageCounts || {}).reduce(
-                        (a, b) => a + b,
-                        0
-                      )
+                    ? Object.values(stageCounts || {}).reduce((a, b) => a + b, 0)
                     : (stageCounts && stageCounts[st]) || 0;
-                return (
-                  <TouchableOpacity
-                    key={st}
-                    style={[
-                      styles.chip,
-                      styles.stageChip,
-                      {
-                        backgroundColor: isActive
-                          ? colors.primary
-                          : isDark
-                          ? '#101726'
-                          : '#F8FAFC',
-                        borderColor: isActive
-                          ? colors.primaryDark
-                          : isDark
-                          ? '#1E293B'
-                          : '#E2E8F0',
-                      },
-                    ]}
-                    onPress={() => {
-                      triggerHaptic('selection');
-                      setStage(st);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        {
-                          color: isActive
-                            ? '#FFFFFF'
-                            : colors.textPrimary,
-                          fontWeight: isActive ? '700' : '500',
-                        },
-                      ]}
-                    >
-                      {st}
-                    </Text>
-                    <View
-                      style={[
-                        styles.countPill,
-                        {
-                          backgroundColor: isActive
-                            ? 'rgba(255,255,255,0.25)'
-                            : isDark
-                            ? '#1E293B'
-                            : '#E2E8F0',
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.countText,
-                          {
-                            color: isActive
-                              ? '#FFFFFF'
-                              : colors.textSecondary,
-                          },
-                        ]}
-                      >
-                        {count}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                );
+                return {
+                  label: st,
+                  value: st,
+                  subtitle: `${count} leads`,
+                };
               })}
-            </View>
+              onSelect={(val) => setStage(val || 'All')}
+            />
           </View>
 
-          {/* 4. Brand Filter */}
-          {brands.length > 0 && (
-            <View style={styles.sectionBlock}>
-              <Text
-                style={[
-                  styles.sectionLabel,
-                  { color: colors.textSecondary },
-                ]}
-              >
-                VEHICLE BRAND
-              </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.horizontalPills}
-              >
-                <TouchableOpacity
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor:
-                        selectedBrand === 'All'
-                          ? colors.primary
-                          : isDark
-                          ? '#101726'
-                          : '#F8FAFC',
-                      borderColor:
-                        selectedBrand === 'All'
-                          ? colors.primaryDark
-                          : isDark
-                          ? '#1E293B'
-                          : '#E2E8F0',
-                    },
-                  ]}
-                  onPress={() => {
-                    triggerHaptic('selection');
-                    setSelectedBrand('All');
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      {
-                        color:
-                          selectedBrand === 'All'
-                            ? '#FFFFFF'
-                            : colors.textPrimary,
-                        fontWeight:
-                          selectedBrand === 'All' ? '700' : '500',
-                      },
-                    ]}
-                  >
-                    All Brands
-                  </Text>
-                </TouchableOpacity>
-                {brands.map((b) => {
-                  const isActive = selectedBrand === b.name;
-                  return (
-                    <TouchableOpacity
-                      key={b.id}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: isActive
-                            ? colors.primary
-                            : isDark
-                            ? '#101726'
-                            : '#F8FAFC',
-                          borderColor: isActive
-                            ? colors.primaryDark
-                            : isDark
-                            ? '#1E293B'
-                            : '#E2E8F0',
-                        },
-                      ]}
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setSelectedBrand(isActive ? 'All' : b.name);
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.chipText,
-                          {
-                            color: isActive
-                              ? '#FFFFFF'
-                              : colors.textPrimary,
-                            fontWeight: isActive ? '700' : '500',
-                          },
-                        ]}
-                      >
-                        {b.name}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          )}
-
-          {/* 5. Assigned User Filter */}
+          {/* 4. Assigned User Filter (Searchable Dropdown) */}
           {users.length > 0 && (
             <View style={styles.sectionBlock}>
-              <Text
-                style={[
-                  styles.sectionLabel,
-                  { color: colors.textSecondary },
-                ]}
-              >
-                ASSIGNED SALES EXECUTIVE
-              </Text>
-              <View style={styles.chipsRow}>
-                <TouchableOpacity
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor:
-                        selectedUser === null
-                          ? colors.primary
-                          : isDark
-                          ? '#101726'
-                          : '#F8FAFC',
-                      borderColor:
-                        selectedUser === null
-                          ? colors.primaryDark
-                          : isDark
-                          ? '#1E293B'
-                          : '#E2E8F0',
-                    },
-                  ]}
-                  onPress={() => {
-                    triggerHaptic('selection');
-                    setSelectedUser(null);
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      {
-                        color:
-                          selectedUser === null
-                            ? '#FFFFFF'
-                            : colors.textPrimary,
-                        fontWeight:
-                          selectedUser === null ? '700' : '500',
-                      },
-                    ]}
-                  >
-                    All Team
-                  </Text>
-                </TouchableOpacity>
-                {users.slice(0, 6).map((u) => {
-                  const isActive = selectedUser === u.id;
-                  return (
-                    <TouchableOpacity
-                      key={u.id}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: isActive
-                            ? colors.primary
-                            : isDark
-                            ? '#101726'
-                            : '#F8FAFC',
-                          borderColor: isActive
-                            ? colors.primaryDark
-                            : isDark
-                            ? '#1E293B'
-                            : '#E2E8F0',
-                        },
-                      ]}
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setSelectedUser(isActive ? null : u.id);
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.chipText,
-                          {
-                            color: isActive
-                              ? '#FFFFFF'
-                              : colors.textPrimary,
-                            fontWeight: isActive ? '700' : '500',
-                          },
-                        ]}
-                      >
-                        {u.name}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <DropdownField
+                label="ASSIGNED SALES EXECUTIVE"
+                searchable
+                searchPlaceholder="Search executive..."
+                placeholder="All Team"
+                allowClear
+                clearLabel="All Team"
+                value={selectedUser !== null ? String(selectedUser) : ''}
+                options={users.map((u) => ({
+                  label: u.name,
+                  value: String(u.id),
+                  subtitle: u.role_name || (u as any).role || undefined,
+                }))}
+                onSelect={(val) => setSelectedUser(val ? Number(val) : null)}
+              />
             </View>
           )}
         </ScrollView>

@@ -24,7 +24,7 @@ import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { formatRoleDisplayName } from '../../core/utils/roleUtils';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
-import { FabSpeedDial, FieldValidationTip } from '../../shared';
+import { DropdownField, FabSpeedDial, FieldValidationTip } from '../../shared';
 import { userApi } from './masterService';
 
 export interface UserMaster {
@@ -480,38 +480,26 @@ export const UserMasterScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterScroll}
-        >
-          {[
-            'All',
-            'Super Admin',
-            'Sales Manager',
-            'Sales Executive',
-            'Backoffice',
-            'Accountant',
-          ].map(r => (
-            <TouchableOpacity
-              key={r}
-              style={[
-                styles.filterBtn,
-                roleFilter === r && styles.filterBtnActive,
-              ]}
-              onPress={() => setRoleFilter(r)}
-            >
-              <Text
-                style={[
-                  styles.filterBtnText,
-                  roleFilter === r && styles.filterBtnTextActive,
-                ]}
-              >
-                {r}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        <View style={{ paddingHorizontal: 16, marginBottom: 8 }}>
+          <DropdownField
+            compact
+            modalTitle="Filter by Role"
+            placeholder="All Roles"
+            value={roleFilter}
+            options={[
+              'All',
+              'Super Admin',
+              'Sales Manager',
+              'Sales Executive',
+              'Backoffice',
+              'Accountant',
+            ].map(r => ({
+              label: r === 'All' ? 'All Roles' : r,
+              value: r,
+            }))}
+            onSelect={val => setRoleFilter(val || 'All')}
+          />
+        </View>
       </View>
 
       {/* 2. Loading State */}
@@ -780,35 +768,24 @@ export const UserMasterScreen: React.FC = () => {
 
               {/* Role Picker */}
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>Assign Role *</Text>
-                <View style={styles.rolesWrap}>
-                  {ROLES.map(r => (
-                    <TouchableOpacity
-                      key={r}
-                      style={[
-                        styles.roleOption,
-                        formRole === r && styles.roleOptionActive,
-                        fieldErrors.role && formRole !== r && { borderColor: '#EA580C' },
-                      ]}
-                      onPress={() => {
-                        setFormRole(r);
-                        if (fieldErrors.role) {
-                          setFieldErrors(p => ({ ...p, role: undefined }));
-                        }
-                      }}
-                      disabled={isSubmitting}
-                    >
-                      <Text
-                        style={[
-                          styles.roleOptionText,
-                          formRole === r && styles.roleOptionTextActive,
-                        ]}
-                      >
-                        {r}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
+                <DropdownField
+                  label="Assign Role"
+                  required
+                  placeholder="Select Role..."
+                  disabled={isSubmitting}
+                  hasError={!!fieldErrors.role}
+                  value={formRole}
+                  options={ROLES.map(r => ({
+                    label: r,
+                    value: r,
+                  }))}
+                  onSelect={r => {
+                    setFormRole(r);
+                    if (fieldErrors.role) {
+                      setFieldErrors(p => ({ ...p, role: undefined }));
+                    }
+                  }}
+                />
                 <FieldValidationTip message={fieldErrors.role} />
               </View>
 

@@ -243,15 +243,6 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
     loadInitialMasters();
   }, [loadInitialMasters]);
 
-  useEffect(() => {
-    if (!hasSelectedExecutiveRef.current && !selectedExecutive && users.length > 0) {
-      const defaultAdmin = findDefaultAdminUser(users);
-      if (defaultAdmin) {
-        setSelectedExecutive(defaultAdmin);
-      }
-    }
-  }, [users, selectedExecutive]);
-
   // Filtered brands strictly matching selected Vehicle Segment
   const displayedBrands = useMemo(() => {
     if (!segment || !brands || brands.length === 0) return [];
@@ -398,6 +389,11 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
     // 5. Lead priority validation
     if (!priority) {
       newErrors.priority = 'Please select lead priority.';
+    }
+
+    // 6. Assigned Executive validation
+    if (!selectedExecutive?.id) {
+      newErrors.assignedTo = 'Please select an executive.';
     }
 
     setErrors(newErrors);
@@ -1102,9 +1098,14 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
 
           {/* Assigned Executive Dropdown */}
           <View style={styles.formGroup}>
-            <Text style={styles.inputLabel}>Assigned Executive</Text>
+            <Text style={styles.inputLabel}>
+              Assigned Executive <Text style={{ color: '#EF4444' }}>*</Text>
+            </Text>
             <TouchableOpacity
-              style={styles.dropdownSelector}
+              style={[
+                styles.dropdownSelector,
+                errors.assignedTo ? { borderColor: '#EA580C' } : null,
+              ]}
               onPress={() =>
                 openPicker(
                   'Assign Sales Executive',
@@ -1120,6 +1121,9 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                       name: item.label,
                       role: item.sublabel,
                     });
+                    if (errors.assignedTo) {
+                      setErrors((prev) => ({ ...prev, assignedTo: '' }));
+                    }
                   }
                 )
               }
@@ -1130,6 +1134,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
               </Text>
               <ChevronDown size={18} color={THEME.textSecondary} />
             </TouchableOpacity>
+            <FieldValidationTip message={errors.assignedTo} />
           </View>
         </View>
 
