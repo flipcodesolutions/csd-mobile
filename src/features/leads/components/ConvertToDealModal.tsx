@@ -46,6 +46,7 @@ import { FieldValidationTip, StartAlignedInput } from '../../../shared';
 import { CustomerLead, INSURANCE_TYPE_OPTIONS, REMINDER_DAYS_OPTIONS } from '../types';
 import { ConvertLeadDealPayload } from '../../deals/dealService';
 import { quotationApi } from '../../quotations/quotationService';
+import { userApi } from '../../masters/masterService';
 import { appStorage } from '../../../core/storage/storage';
 import { DatePickerModal } from './DatePickerModal';
 
@@ -109,6 +110,7 @@ interface ConvertToDealModalProps {
   lead: CustomerLead | null;
   onClose: () => void;
   onSubmit: (dealData: ConvertLeadDealPayload) => Promise<void>;
+  onCreateQuotation?: (lead: CustomerLead) => void;
 }
 
 export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
@@ -116,6 +118,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
   lead,
   onClose,
   onSubmit,
+  onCreateQuotation,
 }) => {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -163,6 +166,13 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
   const [quotations, setQuotations] = useState<any[]>([]);
   const [selectedQuotationId, setSelectedQuotationId] = useState<number | null>(null);
   const [isLoadingQuotations, setIsLoadingQuotations] = useState(false);
+  const [superAdmins, setSuperAdmins] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (visible) {
+      userApi.getSuperAdmins().then(setSuperAdmins).catch(() => setSuperAdmins([]));
+    }
+  }, [visible]);
 
   // Section 1: Deal Pricing & 3-Field Discount Breakdown (aligned with csd-front 90640f4)
   const [totalAmount, setTotalAmount] = useState('');
@@ -322,6 +332,10 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
   const validateBeforeConversion = (): boolean => {
     if (!lead) return false;
     setSubmitError(null);
+    if (!selectedQuotationId) {
+      showErrorToast('Quotation Required', 'Please select a quotation before converting this lead to a deal.');
+      return false;
+    }
     const nextErrors: Record<string, string> = {};
 
     if (!totalAmount.trim()) {
@@ -601,11 +615,11 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
             </View>
 
             {/* Quotation Selector Section */}
-            {quotations.length > 0 && (
+            {quotations.length > 0 ? (
               <View style={styles.quotationSection}>
                 <View style={styles.quotationSectionHeader}>
                   <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-                    LINK PREVIOUS QUOTATION ({quotations.length})
+                    SELECT QUOTATION TO LINK ({quotations.length}) <Text style={styles.reqStar}>*</Text>
                   </Text>
                   {selectedQuotationId && (
                     <TouchableOpacity onPress={handleClearQuotation}>
@@ -653,7 +667,43 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                   })}
                 </ScrollView>
               </View>
-            )}
+            ) : !isLoadingQuotations ? (
+              <View
+                style={{
+                  marginBottom: 14,
+                  padding: 12,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : '#FFFBEB',
+                  borderColor: isDark ? 'rgba(245, 158, 11, 0.35)' : '#F59E0B',
+                  gap: 8,
+                }}
+              >
+                <Text style={{ fontSize: 12.5, color: isDark ? '#FDE68A' : '#92400E', lineHeight: 18 }}>
+                  <Text style={{ fontWeight: '800' }}>Quotation Required: </Text>
+                  No quotation found for {lead?.name || 'this lead'}. Please create a quotation first before converting this lead to a deal.
+                </Text>
+                {onCreateQuotation && lead && (
+                  <TouchableOpacity
+                    style={{
+                      alignSelf: 'flex-start',
+                      backgroundColor: '#2563EB',
+                      paddingHorizontal: 12,
+                      paddingVertical: 7,
+                      borderRadius: 8,
+                    }}
+                    onPress={() => {
+                      onClose();
+                      onCreateQuotation(lead);
+                    }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
+                      + Create Quotation
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ) : null}
 
             {/* 1. Deal Pricing & Discount */}
             <View
@@ -1157,29 +1207,61 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                 </>
               )}
 
-              {/* Received By (Only required/shown in Cash mode) */}
+              {/* Received By (Only required/shown in Cash mode - Super Admin dropdown) */}
               {paymentMode === 'Cash' && (
                 <View style={styles.fieldGroup}>
                   <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                    RECEIVED BY (PERSON NAME) <Text style={styles.reqStar}>*</Text>
+                    RECEIVED BY (SUPER ADMIN) <Text style={styles.reqStar}>*</Text>
                   </Text>
-                  <StartAlignedInput
-                    style={[
-                      styles.input,
-                      {
-                        backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                        borderColor: getInputBorderColor(fieldErrors.receivedBy),
-                        color: colors.textPrimary,
-                      },
-                    ]}
-                    value={receivedBy}
-                    onChangeText={(val) => {
-                      setReceivedBy(val);
-                      clearFieldError('receivedBy');
-                    }}
-                    placeholder="Executive Name (Role)"
-                    placeholderTextColor={colors.textMuted}
-                  />
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+                  >
+                    {superAdmins.map((admin) => {
+                      const displayName =
+                        admin.name || admin.full_name || admin.username || `Admin #${admin.id}`;
+                      const isSel = receivedBy === displayName;
+                      return (
+                        <TouchableOpacity
+                          key={admin.id}
+                          onPress={() => {
+                            setReceivedBy(displayName);
+                            clearFieldError('receivedBy');
+                          }}
+                          style={{
+                            paddingHorizontal: 12,
+                            paddingVertical: 9,
+                            borderRadius: 8,
+                            borderWidth: 1,
+                            backgroundColor: isSel
+                              ? '#2563EB'
+                              : isDark
+                              ? '#131B2E'
+                              : '#FFFFFF',
+                            borderColor: isSel
+                              ? '#2563EB'
+                              : getInputBorderColor(fieldErrors.receivedBy),
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12.5,
+                              fontWeight: '700',
+                              color: isSel ? '#FFFFFF' : colors.textPrimary,
+                            }}
+                          >
+                            {displayName}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                    {superAdmins.length === 0 && (
+                      <Text style={{ fontSize: 12, color: colors.textMuted, paddingVertical: 6 }}>
+                        No Super Admins found
+                      </Text>
+                    )}
+                  </ScrollView>
                   <FieldValidationTip message={fieldErrors.receivedBy} />
                 </View>
               )}

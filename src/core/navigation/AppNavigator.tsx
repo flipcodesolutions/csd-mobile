@@ -32,6 +32,7 @@ import { PendingInsuranceScreen } from '../../features/insurance/PendingInsuranc
 import { InsuranceRemindersScreen } from '../../features/insurance/InsuranceRemindersScreen';
 import { InsuranceRecordsScreen } from '../../features/insurance/InsuranceRecordsScreen';
 import { ExpenseDetailsScreen } from '../../features/expenses/ExpenseDetailsScreen';
+import { KmLogsScreen, KmLogDetailScreen } from '../../features/kmLogs';
 import { ActivityLogsScreen } from '../../features/activityLogs/ActivityLogsScreen';
 import { ProfileScreen } from '../../features/auth/ProfileScreen';
 import { PlaceholderScreen } from '../../shared/PlaceholderScreen';
@@ -47,6 +48,7 @@ export type RootStackParamList = {
   MainDrawer: undefined;
   LeadDetail: { leadId: number };
   CreateLead: undefined;
+  KmLogDetail: { userId: number; userName?: string };
 };
 
 export type DrawerParamList = {
@@ -56,6 +58,7 @@ export type DrawerParamList = {
   'lead-dates': undefined;
   'contact-inquiries': undefined;
   'follow-ups': undefined;
+  'km-logs': undefined;
   'call-recordings': undefined;
   'my-call-recordings': undefined;
   'send-quotation': { leadId?: number } | undefined;
@@ -95,6 +98,7 @@ const SCREEN_TITLES: Record<string, string> = {
   'lead-dates': 'Lead Dates Manager',
   'contact-inquiries': 'Contact Inquiries',
   'follow-ups': 'Follow-Ups',
+  'km-logs': 'Petrol Allowance',
   'call-recordings': 'Call Recordings',
   'my-call-recordings': 'Upload Call Recordings',
   'send-quotation': 'Send Quotation',
@@ -253,6 +257,15 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
             onNavigateToQuotation={leadId => {
               (navigation as any).navigate('send-quotation', { leadId });
             }}
+          />
+        )}
+      </Drawer.Screen>
+
+      <Drawer.Screen name="km-logs">
+        {({ navigation }) => (
+          <KmLogsScreen
+            navigation={navigation}
+            userRole={userRole}
           />
         )}
       </Drawer.Screen>
@@ -440,6 +453,14 @@ export function AppNavigator({
               navigation={navigation}
               onBack={() => navigation.goBack()}
               onSuccess={() => navigation.goBack()}
+            />
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="KmLogDetail" options={{ headerShown: false }}>
+          {({ route, navigation }) => (
+            <KmLogDetailScreen
+              route={route as any}
+              navigation={navigation}
             />
           )}
         </Stack.Screen>

@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
-import { CustomerLead } from '../types';
+import { CustomerLead, isLeadBookingDone } from '../types';
 
 interface QuickViewLeadModalProps {
   visible: boolean;
@@ -46,12 +46,8 @@ export const QuickViewLeadModal: React.FC<QuickViewLeadModalProps> = ({
   const isWarm = lead.priority === 'Warm';
 
   const isDealWon =
-    lead.is_converted ||
-    lead.status_name === 'Booking Done' ||
-    lead.status_name === 'Deal & Booking' ||
-    lead.status_name === 'Deal Won' ||
-    lead.status_name === 'Booked' ||
-    lead.status_name === 'Delivered';
+    isLeadBookingDone(lead) ||
+    lead.status_name === 'Booked';
 
   const formattedDate = lead.created_at
     ? lead.created_at.split('T')[0]
@@ -329,28 +325,30 @@ export const QuickViewLeadModal: React.FC<QuickViewLeadModalProps> = ({
                   <Text style={styles.primaryCallText}>✆ Call Now</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={[
-                    styles.secondaryActionBtn,
-                    {
-                      borderColor: colors.primary,
-                      backgroundColor: isDark
-                        ? 'rgba(189, 207, 121, 0.12)'
-                        : '#F5F8EE',
-                    },
-                  ]}
-                  onPress={() => handleAction(onConvertDeal)}
-                  activeOpacity={0.8}
-                >
-                  <Text
+                {!isDealWon && (
+                  <TouchableOpacity
                     style={[
-                      styles.secondaryActionText,
-                      { color: isDark ? colors.primary : colors.primaryDark },
+                      styles.secondaryActionBtn,
+                      {
+                        borderColor: colors.primary,
+                        backgroundColor: isDark
+                          ? 'rgba(189, 207, 121, 0.12)'
+                          : '#F5F8EE',
+                      },
                     ]}
+                    onPress={() => handleAction(onConvertDeal)}
+                    activeOpacity={0.8}
                   >
-                    🏆 Convert Booking
-                  </Text>
-                </TouchableOpacity>
+                    <Text
+                      style={[
+                        styles.secondaryActionText,
+                        { color: isDark ? colors.primary : colors.primaryDark },
+                      ]}
+                    >
+                      🏆 Convert Booking
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
 
               <View style={styles.auxRow}>

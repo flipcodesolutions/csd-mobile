@@ -183,18 +183,23 @@ export const quotationApi = {
             <td class="col-label">CSD PRICE</td>
             <td class="col-value">${formatInr(b.csdPrice)}</td>
           </tr>
+          ${(() => {
+            const rows = [
+              Number(b.gjRto || 0) > 0 ? { label: 'GUJARAT RTO', val: b.gjRto } : null,
+              Number(b.bhRto || 0) > 0 ? { label: 'BH RTO', val: b.bhRto } : null,
+              Number(b.crtm || 0) > 0 ? { label: 'CRTM', val: b.crtm } : null,
+            ].filter(Boolean) as Array<{ label: string; val: any }>;
+            if (rows.length === 0) rows.push({ label: 'GUJARAT RTO', val: b.gjRto });
+            return rows
+              .map(
+                (r) => `
           <tr>
-            <td class="col-label">GUJARAT RTO</td>
-            <td class="col-value">${formatInr(b.gjRto)}</td>
-          </tr>
-          <tr>
-            <td class="col-label">BH RTO</td>
-            <td class="col-value">${formatInr(b.bhRto)}</td>
-          </tr>
-          <tr>
-            <td class="col-label">CRTM</td>
-            <td class="col-value">${formatInr(b.crtm)}</td>
-          </tr>
+            <td class="col-label">${r.label}</td>
+            <td class="col-value">${formatInr(r.val)}</td>
+          </tr>`,
+              )
+              .join('');
+          })()}
           <tr>
             <td class="col-label">INSURANCE</td>
             <td class="col-value">${formatInr(b.insurance)}</td>
@@ -227,6 +232,12 @@ export const quotationApi = {
             <td class="col-label" style="color: #b91c1c;">ON ROAD</td>
             <td class="col-value" style="color: #b91c1c; font-size: 15px;">${formatInr(data.grandTotal)}</td>
           </tr>
+          <tr>
+            <td colspan="2" style="text-align: center; font-weight: 800; color: #b91c1c; background: #fff7ed;">
+              <div>Price applicable at the time of delivery</div>
+              <div style="font-size: 11px; color: #991b1b; margin-top: 2px;">Note : This Quotation is not valid for Bank Loan Purpose</div>
+            </td>
+          </tr>
         </table>
 
         <div class="footer-section">
@@ -237,7 +248,7 @@ export const quotationApi = {
           </div>
           <div class="signatory">
             <div>For DEFENCE AUTOLINK</div>
-            <div class="signatory-sub">(Authorized Multi-Brand Dealership Signatory)</div>
+            <div class="signatory-sub">This document does not require a physical signature.</div>
           </div>
         </div>
       </body>

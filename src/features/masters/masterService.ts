@@ -493,6 +493,22 @@ export const userApi = {
     const response = await api.get('/users', { params: cleanParams });
     return response.data;
   },
+  getSuperAdmins: async () => {
+    const response = await api.get('/users', { params: { per_page: 500 } });
+    const raw = response.data;
+    const list =
+      raw?.data?.data ||
+      raw?.data ||
+      raw?.users ||
+      (Array.isArray(raw) ? raw : []);
+    return (Array.isArray(list) ? list : []).filter((u: any) => {
+      const r = String(u?.role?.title || u?.role?.name || u?.role || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[\s-]+/g, '_');
+      return r === 'super_admin' || r === 'superadmin' || r === 'admin';
+    });
+  },
   create: async (data: {
     name: string;
     email: string;

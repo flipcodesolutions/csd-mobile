@@ -48,6 +48,7 @@ import {
 import { triggerHaptic } from '../../core/utils/haptics';
 import { appStorage } from '../../core/storage/storage';
 import { isSuperAdminRole } from '../../core/utils/roleUtils';
+import { isLeadBookingDone } from './types';
 import {
   extractApiErrorMessage,
   FOLLOW_UP_INQUIRY_SOURCES,
@@ -630,6 +631,7 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
     lead?.latest_deal ||
     (Array.isArray(lead?.deals) && lead.deals.length > 0 ? lead.deals[0] : null);
   const dealPayments = Array.isArray(activeDeal?.payments) ? activeDeal.payments : [];
+  const isBookingDone = isLeadBookingDone(lead);
 
   return (
     <View style={styles.container}>
@@ -661,14 +663,16 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
           </TouchableOpacity>
 
           {/* Convert to Deal Button next to Edit Lead */}
-          <TouchableOpacity
-            style={[styles.editLeadTopBtn, { backgroundColor: '#16A34A', borderColor: '#15803D' }]}
-            onPress={() => setShowDealModal(true)}
-            activeOpacity={0.8}
-          >
-            <Award size={13} color="#FFFFFF" strokeWidth={2.4} />
-            <Text style={styles.editLeadTopBtnText}>Convert Booking</Text>
-          </TouchableOpacity>
+          {!isBookingDone && (
+            <TouchableOpacity
+              style={[styles.editLeadTopBtn, { backgroundColor: '#16A34A', borderColor: '#15803D' }]}
+              onPress={() => setShowDealModal(true)}
+              activeOpacity={0.8}
+            >
+              <Award size={13} color="#FFFFFF" strokeWidth={2.4} />
+              <Text style={styles.editLeadTopBtnText}>Convert Booking</Text>
+            </TouchableOpacity>
+          )}
 
           {/* Delete Lead Button (Super Admin Only) */}
           {isSuperAdmin && (
@@ -748,14 +752,16 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
               <Text style={styles.quickEditText}>Edit Lead</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.quickEditBtn, { backgroundColor: '#DCFCE7', borderColor: '#16A34A' }]}
-              onPress={() => setShowDealModal(true)}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.quickActionIcon}>🏆</Text>
-              <Text style={[styles.quickEditText, { color: '#16A34A' }]}>Convert Booking</Text>
-            </TouchableOpacity>
+            {!isBookingDone && (
+              <TouchableOpacity
+                style={[styles.quickEditBtn, { backgroundColor: '#DCFCE7', borderColor: '#16A34A' }]}
+                onPress={() => setShowDealModal(true)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.quickActionIcon}>🏆</Text>
+                <Text style={[styles.quickEditText, { color: '#16A34A' }]}>Convert Booking</Text>
+              </TouchableOpacity>
+            )}
 
             {lead.email && (
               <TouchableOpacity
@@ -1035,19 +1041,21 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
                         <Text style={styles.qActionBtnViewText}>View</Text>
                       </TouchableOpacity>
 
-                      {/* Delete Button */}
-                      <TouchableOpacity
-                        style={styles.qActionBtnDelete}
-                        onPress={() => handleDeleteQuotation(q)}
-                        disabled={isDeletingQuotationId === q.id}
-                        activeOpacity={0.7}
-                      >
-                        {isDeletingQuotationId === q.id ? (
-                          <ActivityIndicator size="small" color="#DC2626" />
-                        ) : (
-                          <Trash2 size={13} color="#DC2626" />
-                        )}
-                      </TouchableOpacity>
+                      {/* Delete Button (Super Admin only) */}
+                      {isSuperAdmin && (
+                        <TouchableOpacity
+                          style={styles.qActionBtnDelete}
+                          onPress={() => handleDeleteQuotation(q)}
+                          disabled={isDeletingQuotationId === q.id}
+                          activeOpacity={0.7}
+                        >
+                          {isDeletingQuotationId === q.id ? (
+                            <ActivityIndicator size="small" color="#DC2626" />
+                          ) : (
+                            <Trash2 size={13} color="#DC2626" />
+                          )}
+                        </TouchableOpacity>
+                      )}
                     </View>
                   </View>
                 </View>

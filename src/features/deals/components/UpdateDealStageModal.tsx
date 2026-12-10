@@ -41,13 +41,15 @@ interface UpdateDealStageModalProps {
   onSuccess: () => void;
 }
 
-// Exactly 5 Delivery Stages matching Screenshot 1 (media_1794902338063_bc15f387.png)
 export const DELIVERY_STAGES = [
-  'Booking Confirmed',
-  'In Transit',
-  'Ready for Delivery',
+  'CSD ID Done',
+  'Loan Sanction Done',
+  'Demand Done',
+  'Demand Approval Done',
+  'Loan Payment Done',
+  'Customer Payment Done',
+  'PO Released',
   'Delivered',
-  'Cancelled',
 ];
 
 export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
@@ -59,7 +61,7 @@ export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
 
-  const [stage, setStage] = useState('Booking Confirmed');
+  const [stage, setStage] = useState('CSD ID Done');
   const [color, setColor] = useState('Standard');
   const [vinChassis, setVinChassis] = useState('');
   const [expectedDate, setExpectedDate] = useState('');
@@ -92,18 +94,13 @@ export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
 
   useEffect(() => {
     if (deal) {
-      // Map existing stage (strip legacy discount_pending / discount_rejected stages)
-      const rawStage = String(deal.delivery_stage || deal.deal_status || '').toLowerCase();
-      const existingStage =
-        rawStage === 'discount_pending' || rawStage === 'discount_rejected'
-          ? 'Booking Confirmed'
-          : deal.delivery_stage || deal.deal_status || 'Booking Confirmed';
+      const rawStage = String(deal.delivery_stage || deal.deal_status || '').trim().toLowerCase();
       const matched = DELIVERY_STAGES.find(
         (s) =>
-          s.toLowerCase().replace(/\s/g, '_') === existingStage.toLowerCase() ||
-          s.toLowerCase() === existingStage.toLowerCase()
+          s.toLowerCase().replace(/\s/g, '_') === rawStage ||
+          s.toLowerCase() === rawStage
       );
-      setStage(matched || 'Booking Confirmed');
+      setStage(matched || '');
       setColor(deal.color || 'Standard');
       setVinChassis(deal.vin_chassis_number || deal.vin || '');
       setExpectedDate(deal.expected_delivery_date || '');
@@ -142,6 +139,10 @@ export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
 
   const handleSave = async () => {
     if (!deal) return;
+    if (!stage) {
+      showErrorToast('Validation', 'Please select a delivery stage.');
+      return;
+    }
     if (canEditDiscount && dealTotalAmt > 0 && editedTotalDiscount > dealTotalAmt) {
       showErrorToast('Invalid Discount', 'Total discount cannot exceed Total Deal Amount.');
       return;
@@ -259,8 +260,8 @@ export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
                   onPress={() => setShowStagePicker(!showStagePicker)}
                   activeOpacity={0.7}
                 >
-                  <Text style={[styles.selectorText, { color: isDark ? '#FFF' : '#0F172A' }]}>
-                    {stage}
+                  <Text style={[styles.selectorText, { color: stage ? (isDark ? '#FFF' : '#0F172A') : '#94A3B8' }]}>
+                    {stage || 'Select Delivery Stage...'}
                   </Text>
                   <ChevronDown size={16} color="#64748B" />
                 </TouchableOpacity>

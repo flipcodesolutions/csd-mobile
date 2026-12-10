@@ -14,6 +14,7 @@ import {
   CloudUpload,
   CreditCard,
   FileSpreadsheet,
+  Gauge,
   IndianRupee,
   Kanban,
   LayoutDashboard,
@@ -45,6 +46,7 @@ export type ScreenName =
   | 'lead-dates'
   | 'contact-inquiries'
   | 'follow-ups'
+  | 'km-logs'
   | 'call-recordings'
   | 'my-call-recordings'
   | 'send-quotation'
@@ -161,6 +163,7 @@ export const CustomDrawerContent: React.FC<
               { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
               { id: 'lead-dates', label: 'Lead Dates Manager', icon: Calendar },
               { id: 'follow-ups', label: 'Follow-Ups', icon: PhoneForwarded },
+              { id: 'km-logs', label: 'Petrol Allowance', icon: Gauge },
               { id: 'call-recordings', label: 'Call Recordings', icon: Mic },
               {
                 id: 'send-quotation',
@@ -286,11 +289,22 @@ export const CustomDrawerContent: React.FC<
               { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
               { id: 'lead-dates', label: 'Lead Dates Manager', icon: Calendar },
               { id: 'follow-ups', label: 'Follow-Ups', icon: PhoneForwarded },
+              { id: 'km-logs', label: 'Petrol Allowance', icon: Gauge },
               { id: 'call-recordings', label: 'Call Recordings', icon: Mic },
               {
                 id: 'send-quotation',
                 label: 'Send Quotation',
                 icon: FileSpreadsheet,
+              },
+              {
+                id: 'generate-invoice',
+                label: 'Generate Invoice',
+                icon: ReceiptText,
+              },
+              {
+                id: 'expense-details',
+                label: 'Expense Details',
+                icon: CreditCard,
               },
               {
                 id: 'pending-insurance',
@@ -315,6 +329,13 @@ export const CustomDrawerContent: React.FC<
               { id: 'brand', label: 'Brands', icon: Building2 },
               { id: 'model', label: 'Models', icon: Car },
               { id: 'variant', label: 'Variants & Pricing', icon: Zap },
+              { id: 'update-price', label: 'Update Price', icon: IndianRupee },
+              {
+                id: 'insurance-companies',
+                label: 'Insurance Companies',
+                icon: Briefcase,
+              },
+              { id: 'lead-source', label: 'Lead Sources', icon: Radio },
             ],
           },
           {
@@ -379,6 +400,7 @@ export const CustomDrawerContent: React.FC<
               { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
               { id: 'lead-dates', label: 'Lead Dates Manager', icon: Calendar },
               { id: 'follow-ups', label: 'Follow-Ups', icon: PhoneForwarded },
+              { id: 'km-logs', label: 'Petrol Allowance', icon: Gauge },
               { id: 'call-recordings', label: 'Call Recordings', icon: Mic },
               {
                 id: 'send-quotation',

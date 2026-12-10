@@ -223,12 +223,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
         setAmount('');
         setInvoiceNo('');
         setPartyName('');
-        setPayBy(loggedInUserName);
-        getLoggedInUserReceivedBy()
-          .then((formatted) => {
-            if (formatted) setPayBy(formatted);
-          })
-          .catch(() => { });
+        setPayBy('');
         setPaymentType('Online');
         setReferenceNo('');
         setRemark('');
@@ -266,9 +261,6 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
       nextErrors.amount = 'Enter a valid amount.';
     }
 
-    if (!invoiceNo.trim()) {
-      nextErrors.invoiceNo = 'Please fill in this field.';
-    }
     if (!expenseDate.trim()) {
       nextErrors.expenseDate = 'Please select date.';
     }
@@ -558,7 +550,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                     { color: isDark ? '#E2E8F0' : '#1E293B' },
                   ]}
                 >
-                  Invoice No <Text style={styles.required}>*</Text>
+                  Invoice No
                 </Text>
                 <TextInput
                   style={[

@@ -1,19 +1,40 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { colors } from '../../core/theme/colors';
-import { DEFAULT_API_URL } from '../../core/api/client';
+import {
+  AlertCircle,
+  ArrowRight,
+  BarChart3,
+  Briefcase,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ClipboardList,
+  Crown,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  ShieldCheck,
+  UserCheck,
+} from 'lucide-react-native';
+import Svg, { Circle, Line } from 'react-native-svg';
+import { useTheme } from '../../core/theme/ThemeContext';
+import { triggerHaptic } from '../../core/utils/haptics';
+import { extractApiErrorMessage } from '../../core/utils/followUpOptions';
+import { FieldValidationTip } from '../../shared';
 import { authApi } from './authService';
 
 interface Props {
@@ -21,398 +42,656 @@ interface Props {
   onLoginSuccess?: (email: string, user?: any) => void;
 }
 
+const DEMO_ROLES = [
+  { label: 'Super Admin', email: 'admin@example.com', Icon: Crown },
+  { label: 'Manager', email: 'neha.sharma@carcrm.com', Icon: Briefcase },
+  { label: 'Sales Exec', email: 'rahul.verma@carcrm.com', Icon: UserCheck },
+  { label: 'Backoffice', email: 'pooja.iyer@carcrm.com', Icon: ClipboardList },
+  { label: 'Accountant', email: 'amit.patel@carcrm.com', Icon: BarChart3 },
+] as const;
+
 export const LoginScreen: React.FC<Props> = ({
   onBackToSplash,
   onLoginSuccess,
 }) => {
+  const { colors, isDark } = useTheme();
+
   // Form State
   const [email, setEmail] = useState('admin@example.com');
   const [password, setPassword] = useState('password');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [focusedField, setFocusedField] = useState<'email' | 'password' | null>(
+    null,
+  );
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [showDemoRoles, setShowDemoRoles] = useState(false);
+
   const [isLoading, setIsLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{
+    email?: string;
+    password?: string;
+  }>({});
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
-  // Login Submit Handler using centralized authApi
+  const scrollContainerRef = useRef<React.ComponentRef<typeof View> | null>(
+    null,
+  );
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView> | null>(
+    null,
+  );
+  const baseScrollBottomRef = useRef(0);
+  const currentScrollYRef = useRef(0);
+  const keyboardHeightRef = useRef(0);
+  const activeFieldRef = useRef<'email' | 'password' | null>(null);
+  const passwordGroupRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  const submitBtnRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  const passwordInputRef = useRef<React.ComponentRef<typeof TextInput> | null>(
+    null,
+  );
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(18)).current;
+
+  const scrollForField = (
+    field: 'email' | 'password',
+    kbHOverride?: number,
+  ) => {
+    setTimeout(() => {
+      const kbH = kbHOverride ?? keyboardHeightRef.current;
+      if (!kbH) return;
+      const targetRef = field === 'email' ? passwordGroupRef : submitBtnRef;
+      scrollContainerRef.current?.measureInWindow((_sx, sy, _sw, sh) => {
+        if (!sh) return;
+        const currentScrollBottom = sy + sh;
+        const baseBottom = baseScrollBottomRef.current || currentScrollBottom;
+        const visibleBottom = Math.min(currentScrollBottom, baseBottom - kbH);
+        targetRef.current?.measureInWindow((_tx, ty, _tw, th) => {
+          if (!th) return;
+          const elemBottom = ty + th;
+          const clearance = field === 'email' ? 14 : 18;
+          const delta = elemBottom - (visibleBottom - clearance);
+          const nextY = Math.max(0, currentScrollYRef.current + delta);
+          scrollViewRef.current?.scrollTo({
+            y: nextY,
+            animated: true,
+          });
+        });
+      });
+    }, 100);
+  };
+
+  useEffect(() => {
+    const showEvent =
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent =
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, e => {
+      const h = e.endCoordinates?.height || 260;
+      keyboardHeightRef.current = h;
+      setKeyboardHeight(h);
+      if (activeFieldRef.current) {
+        scrollForField(activeFieldRef.current, h);
+      }
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      keyboardHeightRef.current = 0;
+      setKeyboardHeight(0);
+      activeFieldRef.current = null;
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 450,
+        useNativeDriver: true,
+      }),
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        friction: 8,
+        tension: 48,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [fadeAnim, slideAnim]);
+
   const handleLogin = async () => {
-    if (!email || !password) {
-      setErrorMessage('Please enter both email and password.');
+    const nextErrors: { email?: string; password?: string } = {};
+    if (!email.trim()) nextErrors.email = 'Please enter your email address.';
+    if (!password) nextErrors.password = 'Please enter your password.';
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setErrorMessage('');
+      triggerHaptic('notificationWarning');
       return;
     }
 
+    setFieldErrors({});
     setIsLoading(true);
     setErrorMessage('');
     setSuccessMessage('');
+    triggerHaptic('impactMedium');
 
     try {
       const data = await authApi.login({
         email: email.trim(),
-        password: password,
+        password,
       });
-
-      console.log('Login Response:', data);
 
       if (data && data.status) {
         const user = data.data?.user || { email: email.trim() };
-        setSuccessMessage('Login successful!');
+        triggerHaptic('notificationSuccess');
+        setSuccessMessage('Login successful! Opening workspace...');
 
         setTimeout(() => {
           onLoginSuccess?.(user?.email || email.trim(), user);
-        }, 500);
+        }, 400);
       } else {
-        setErrorMessage(data?.message || 'Login failed.');
+        triggerHaptic('notificationError');
+        setErrorMessage(
+          data?.message || 'Invalid credentials. Please try again.',
+        );
       }
     } catch (error: any) {
-      console.log('Login Error:', error);
-
-      if (error?.response?.data?.message) {
-        setErrorMessage(error.response.data.message);
-      } else if (error?.message) {
-        setErrorMessage(error.message);
-      } else {
-        setErrorMessage('Unable to connect to server.');
-      }
+      triggerHaptic('notificationError');
+      setErrorMessage(
+        extractApiErrorMessage(
+          error,
+          'Unable to connect to server. Please try again.',
+        ),
+      );
     } finally {
       setIsLoading(false);
     }
   };
+
+  const heroBg = isDark ? '#0B1220' : '#131B2E';
+  const primaryBtnBg = isDark ? '#596E2C' : '#4A5D23';
+  const primaryBtnBorder = isDark ? '#8B9B4C' : '#33450D';
+  const goldAccent = isDark ? '#C5A059' : '#D4AF37';
+
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
+      <View
+        ref={scrollContainerRef}
+        collapsable={false}
+        style={styles.container}
+        onLayout={() => {
+          if (keyboardHeightRef.current === 0) {
+            scrollContainerRef.current?.measureInWindow((_x, y, _w, h) => {
+              if (h > 0) baseScrollBottomRef.current = y + h;
+            });
+          }
+        }}
       >
-        {/* Header with Logo */}
-        <View style={styles.header}>
-          <View style={styles.logoBox}>
-            <Image
-              source={require('../../../assets/logo.png')}
-              style={styles.logo}
-              resizeMode="contain"
-            />
-          </View>
-          <Text style={styles.brandTitle}>
-            Defence <Text style={styles.brandAccent}>Autolink</Text>
-          </Text>
-          <Text style={styles.brandSubtitle}>Dealership CRM Portal</Text>
-        </View>
-
-        {/* Main Login Card */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Sign In</Text>
-          <Text style={styles.cardSubtitle}>
-            Enter your credentials to continue
-          </Text>
-
-          {/* Error Message Banner */}
-          {errorMessage ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>⚠️ {errorMessage}</Text>
+        <ScrollView
+          ref={scrollViewRef}
+          onScroll={e => {
+            currentScrollYRef.current = e.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={16}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: keyboardHeight > 0 ? keyboardHeight + 48 : 28 },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
+          {/* Top Executive Hero Banner */}
+          <View style={[styles.heroBanner, { backgroundColor: heroBg }]}>
+            {/* Subtle Decorative Geometric Backdrop */}
+            <View style={styles.heroSvgWrap} pointerEvents="none">
+              <Svg width="100%" height="100%" viewBox="0 0 400 240">
+                <Circle
+                  cx="350"
+                  cy="30"
+                  r="115"
+                  stroke="#C5A059"
+                  strokeWidth="1"
+                  strokeOpacity="0.18"
+                  fill="none"
+                />
+                <Circle
+                  cx="350"
+                  cy="30"
+                  r="80"
+                  stroke="#8B9B4C"
+                  strokeWidth="1"
+                  strokeOpacity="0.22"
+                  fill="none"
+                />
+                <Circle
+                  cx="45"
+                  cy="195"
+                  r="75"
+                  stroke="#FFFFFF"
+                  strokeWidth="1"
+                  strokeOpacity="0.06"
+                  fill="none"
+                />
+                <Line
+                  x1="0"
+                  y1="210"
+                  x2="400"
+                  y2="130"
+                  stroke="#C5A059"
+                  strokeWidth="0.8"
+                  strokeOpacity="0.1"
+                />
+              </Svg>
             </View>
-          ) : null}
 
-          {/* Success Message Banner */}
-          {successMessage ? (
-            <View style={styles.successBox}>
-              <Text style={styles.successText}>✅ {successMessage}</Text>
+            {/* Top Bar: Dealership Tag */}
+            <View style={styles.heroTopRow}>
+              <View style={styles.portalPill}>
+                <ShieldCheck size={13} color={goldAccent} strokeWidth={2.3} />
+                <Text style={[styles.portalPillText, { color: goldAccent }]}>
+                  CSD DEALERSHIP PORTAL
+                </Text>
+              </View>
             </View>
-          ) : null}
 
-          {/* Quick Demo Preset Pills */}
-          <View style={{ marginBottom: 12 }}>
-            <Text
-              style={{
-                color: colors.textMuted,
-                fontSize: 11,
-                marginBottom: 6,
-                fontWeight: '600',
-              }}
+            {/* Brand Emblem + Title */}
+            <Animated.View
+              style={[
+                styles.brandHeader,
+                {
+                  opacity: fadeAnim,
+                  transform: [{ translateY: slideAnim }],
+                },
+              ]}
             >
-              QUICK DEMO FILL (5 ROLES):
-            </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 6 }}
-            >
-              <TouchableOpacity
-                style={{
-                  backgroundColor:
-                    email === 'admin@example.com' ? colors.primary : '#EAECE4',
-                  paddingVertical: 6,
-                  paddingHorizontal: 10,
-                  borderRadius: 6,
-                  alignItems: 'center',
-                  borderWidth: 1,
-                  borderColor:
-                    email === 'admin@example.com'
-                      ? colors.primaryHover
-                      : colors.border,
-                }}
-                onPress={() => {
-                  setEmail('admin@example.com');
-                  setPassword('password');
-                  setErrorMessage('');
-                }}
+              <View
+                style={[
+                  styles.logoBadge,
+                  { borderColor: 'rgba(197, 160, 89, 0.45)' },
+                ]}
               >
-                <Text
-                  style={{
-                    color:
-                      email === 'admin@example.com'
-                        ? '#fff'
-                        : colors.textPrimary,
-                    fontSize: 11,
-                    fontWeight: '700',
-                  }}
-                >
-                  👑 Super Admin
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={{
-                  backgroundColor:
-                    email === 'neha.sharma@carcrm.com'
-                      ? colors.primary
-                      : '#EAECE4',
-                  paddingVertical: 6,
-                  paddingHorizontal: 10,
-                  borderRadius: 6,
-                  alignItems: 'center',
-                  borderWidth: 1,
-                  borderColor:
-                    email === 'neha.sharma@carcrm.com'
-                      ? colors.primaryHover
-                      : colors.border,
-                }}
-                onPress={() => {
-                  setEmail('neha.sharma@carcrm.com');
-                  setPassword('password');
-                  setErrorMessage('');
-                }}
-              >
-                <Text
-                  style={{
-                    color:
-                      email === 'neha.sharma@carcrm.com'
-                        ? '#fff'
-                        : colors.textPrimary,
-                    fontSize: 11,
-                    fontWeight: '700',
-                  }}
-                >
-                  👔 Manager
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={{
-                  backgroundColor:
-                    email === 'rahul.verma@carcrm.com'
-                      ? colors.primary
-                      : '#EAECE4',
-                  paddingVertical: 6,
-                  paddingHorizontal: 10,
-                  borderRadius: 6,
-                  alignItems: 'center',
-                  borderWidth: 1,
-                  borderColor:
-                    email === 'rahul.verma@carcrm.com'
-                      ? colors.primaryHover
-                      : colors.border,
-                }}
-                onPress={() => {
-                  setEmail('rahul.verma@carcrm.com');
-                  setPassword('password');
-                  setErrorMessage('');
-                }}
-              >
-                <Text
-                  style={{
-                    color:
-                      email === 'rahul.verma@carcrm.com'
-                        ? '#fff'
-                        : colors.textPrimary,
-                    fontSize: 11,
-                    fontWeight: '700',
-                  }}
-                >
-                  💼 Sales Exec
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={{
-                  backgroundColor:
-                    email === 'pooja.iyer@carcrm.com'
-                      ? colors.primary
-                      : '#EAECE4',
-                  paddingVertical: 6,
-                  paddingHorizontal: 10,
-                  borderRadius: 6,
-                  alignItems: 'center',
-                  borderWidth: 1,
-                  borderColor:
-                    email === 'pooja.iyer@carcrm.com'
-                      ? colors.primaryHover
-                      : colors.border,
-                }}
-                onPress={() => {
-                  setEmail('pooja.iyer@carcrm.com');
-                  setPassword('password');
-                  setErrorMessage('');
-                }}
-              >
-                <Text
-                  style={{
-                    color:
-                      email === 'pooja.iyer@carcrm.com'
-                        ? '#fff'
-                        : colors.textPrimary,
-                    fontSize: 11,
-                    fontWeight: '700',
-                  }}
-                >
-                  🛎️ Backoffice
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={{
-                  backgroundColor:
-                    email === 'amit.patel@carcrm.com'
-                      ? colors.primary
-                      : '#EAECE4',
-                  paddingVertical: 6,
-                  paddingHorizontal: 10,
-                  borderRadius: 6,
-                  alignItems: 'center',
-                  borderWidth: 1,
-                  borderColor:
-                    email === 'amit.patel@carcrm.com'
-                      ? colors.primaryHover
-                      : colors.border,
-                }}
-                onPress={() => {
-                  setEmail('amit.patel@carcrm.com');
-                  setPassword('password');
-                  setErrorMessage('');
-                }}
-              >
-                <Text
-                  style={{
-                    color:
-                      email === 'amit.patel@carcrm.com'
-                        ? '#fff'
-                        : colors.textPrimary,
-                    fontSize: 11,
-                    fontWeight: '700',
-                  }}
-                >
-                  📊 Accountant
-                </Text>
-              </TouchableOpacity>
-            </ScrollView>
+                <Image
+                  source={require('../../../assets/logo.png')}
+                  style={styles.logo}
+                  resizeMode="contain"
+                />
+              </View>
+              <Text style={styles.brandTitle}>
+                Defence <Text style={{ color: '#F59E0B' }}>Autolink</Text>
+              </Text>
+              <Text style={styles.brandTagline}>
+                Executive Automotive Sales &amp; Delivery Suite
+              </Text>
+            </Animated.View>
           </View>
 
-          {/* Email Input */}
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Email Address</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="name@dealership.com"
-              placeholderTextColor={colors.textMuted}
-              value={email}
-              onChangeText={text => {
-                setEmail(text);
-                setErrorMessage('');
-              }}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              editable={!isLoading}
-            />
-          </View>
-
-          {/* Password Input */}
-          <View style={styles.inputGroup}>
-            <View style={styles.passwordHeader}>
-              <Text style={styles.label}>Password</Text>
-              <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                <Text style={styles.showHideText}>
-                  {showPassword ? 'Hide' : 'Show'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-            <TextInput
-              style={styles.input}
-              placeholder="••••••••••••"
-              placeholderTextColor={colors.textMuted}
-              value={password}
-              onChangeText={text => {
-                setPassword(text);
-                setErrorMessage('');
-              }}
-              secureTextEntry={!showPassword}
-              editable={!isLoading}
-            />
-          </View>
-
-          {/* Remember Me & Server Status Row */}
-          <View style={styles.rememberRow}>
-            <View style={styles.switchWrap}>
-              <Switch
-                value={rememberMe}
-                onValueChange={setRememberMe}
-                trackColor={{ false: '#333', true: colors.primary }}
-                thumbColor={rememberMe ? colors.orange : '#aaa'}
-                disabled={isLoading}
-              />
-              <Text style={styles.rememberText}>Remember device</Text>
-            </View>
-
-            <Text style={styles.apiEndpointHint}>{DEFAULT_API_URL}</Text>
-          </View>
-
-          {/* Submit Button */}
-          <TouchableOpacity
-            style={[styles.submitBtn, isLoading && styles.submitBtnDisabled]}
-            onPress={handleLogin}
-            disabled={isLoading}
-            activeOpacity={0.8}
+          {/* Overlapping Main Sign-In Card */}
+          <Animated.View
+            style={[
+              styles.cardWrapper,
+              {
+                opacity: fadeAnim,
+                transform: [{ translateY: slideAnim }],
+              },
+            ]}
           >
-            {isLoading ? (
-              <ActivityIndicator color={colors.textWhite} size="small" />
-            ) : (
-              <Text style={styles.submitBtnText}>Sign In ➔</Text>
-            )}
-          </TouchableOpacity>
-
-          {/* Back to Splash Button */}
-          {onBackToSplash && (
-            <TouchableOpacity
-              style={styles.backBtn}
-              onPress={onBackToSplash}
-              disabled={isLoading}
+            <View
+              style={[
+                styles.card,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  shadowColor: colors.shadowColor,
+                },
+              ]}
             >
-              <Text style={styles.backBtnText}>View Splash Screen</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+              <View style={styles.cardHeader}>
+                <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>
+                  Welcome Back
+                </Text>
+                <Text
+                  style={[styles.cardSubtitle, { color: colors.textSecondary }]}
+                >
+                  Sign in with your dealership account to continue
+                </Text>
+              </View>
 
-        {/* Footer */}
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>
-            Defence Autolink CRM • Version 2.4.0-PRO
-          </Text>
-          <Text style={styles.footerSubText}>
-            Secure Automotive Dealership Cloud Gateway
-          </Text>
-        </View>
-      </ScrollView>
+              {/* Error Banner */}
+              {errorMessage ? (
+                <View
+                  style={[
+                    styles.bannerBox,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(239, 68, 68, 0.14)'
+                        : '#FEF2F2',
+                      borderColor: isDark
+                        ? 'rgba(239, 68, 68, 0.4)'
+                        : '#FECACA',
+                    },
+                  ]}
+                >
+                  <AlertCircle
+                    size={16}
+                    color={colors.danger}
+                    strokeWidth={2.2}
+                  />
+                  <Text style={[styles.bannerText, { color: colors.danger }]}>
+                    {errorMessage}
+                  </Text>
+                </View>
+              ) : null}
+
+              {/* Success Banner */}
+              {successMessage ? (
+                <View
+                  style={[
+                    styles.bannerBox,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(16, 185, 129, 0.14)'
+                        : '#ECFDF5',
+                      borderColor: isDark
+                        ? 'rgba(16, 185, 129, 0.4)'
+                        : '#A7F3D0',
+                    },
+                  ]}
+                >
+                  <CheckCircle2
+                    size={16}
+                    color={colors.success}
+                    strokeWidth={2.2}
+                  />
+                  <Text style={[styles.bannerText, { color: colors.success }]}>
+                    {successMessage}
+                  </Text>
+                </View>
+              ) : null}
+
+              {/* Email Input */}
+              <View style={styles.inputGroup}>
+                <Text style={[styles.label, { color: colors.textPrimary }]}>
+                  Email Address
+                </Text>
+                <View
+                  style={[
+                    styles.inputShell,
+                    {
+                      backgroundColor: isDark ? '#101726' : '#F8FAFC',
+                      borderColor: fieldErrors.email
+                        ? '#EA580C'
+                        : focusedField === 'email'
+                          ? colors.primary
+                          : colors.inputBorder,
+                    },
+                  ]}
+                >
+                  <Mail
+                    size={17}
+                    color={
+                      fieldErrors.email
+                        ? '#EA580C'
+                        : focusedField === 'email'
+                          ? colors.primary
+                          : colors.textMuted
+                    }
+                    strokeWidth={2}
+                  />
+                  <TextInput
+                    style={[styles.inputField, { color: colors.textPrimary }]}
+                    placeholder="name@dealership.com"
+                    placeholderTextColor={colors.inputPlaceholder}
+                    value={email}
+                    onChangeText={text => {
+                      setEmail(text);
+                      setErrorMessage('');
+                      if (fieldErrors.email) {
+                        setFieldErrors(prev => ({ ...prev, email: undefined }));
+                      }
+                    }}
+                    onFocus={() => {
+                      activeFieldRef.current = 'email';
+                      setFocusedField('email');
+                      scrollForField('email');
+                    }}
+                    onBlur={() => setFocusedField(null)}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="email-address"
+                    returnKeyType="next"
+                    onSubmitEditing={() => passwordInputRef.current?.focus()}
+                    editable={!isLoading}
+                  />
+                </View>
+                <FieldValidationTip message={fieldErrors.email} />
+              </View>
+
+              {/* Password Input */}
+              <View
+                ref={passwordGroupRef}
+                collapsable={false}
+                style={styles.inputGroup}
+              >
+                <Text style={[styles.label, { color: colors.textPrimary }]}>
+                  Password
+                </Text>
+                <View
+                  style={[
+                    styles.inputShell,
+                    {
+                      backgroundColor: isDark ? '#101726' : '#F8FAFC',
+                      borderColor: fieldErrors.password
+                        ? '#EA580C'
+                        : focusedField === 'password'
+                          ? colors.primary
+                          : colors.inputBorder,
+                    },
+                  ]}
+                >
+                  <Lock
+                    size={17}
+                    color={
+                      fieldErrors.password
+                        ? '#EA580C'
+                        : focusedField === 'password'
+                          ? colors.primary
+                          : colors.textMuted
+                    }
+                    strokeWidth={2}
+                  />
+                  <TextInput
+                    ref={passwordInputRef}
+                    style={[styles.inputField, { color: colors.textPrimary }]}
+                    placeholder="Enter your password"
+                    placeholderTextColor={colors.inputPlaceholder}
+                    value={password}
+                    onChangeText={text => {
+                      setPassword(text);
+                      setErrorMessage('');
+                      if (fieldErrors.password) {
+                        setFieldErrors(prev => ({
+                          ...prev,
+                          password: undefined,
+                        }));
+                      }
+                    }}
+                    onFocus={() => {
+                      activeFieldRef.current = 'password';
+                      setFocusedField('password');
+                      scrollForField('password');
+                    }}
+                    onBlur={() => setFocusedField(null)}
+                    secureTextEntry={!showPassword}
+                    returnKeyType="done"
+                    onSubmitEditing={handleLogin}
+                    editable={!isLoading}
+                  />
+                  <TouchableOpacity
+                    onPress={() => {
+                      triggerHaptic('selection');
+                      setShowPassword(prev => !prev);
+                    }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    style={styles.eyeBtn}
+                  >
+                    {showPassword ? (
+                      <EyeOff
+                        size={17}
+                        color={colors.textSecondary}
+                        strokeWidth={2}
+                      />
+                    ) : (
+                      <Eye
+                        size={17}
+                        color={colors.textSecondary}
+                        strokeWidth={2}
+                      />
+                    )}
+                  </TouchableOpacity>
+                </View>
+                <FieldValidationTip message={fieldErrors.password} />
+              </View>
+
+              {/* Primary Sign In CTA */}
+              <View ref={submitBtnRef} collapsable={false}>
+                <TouchableOpacity
+                  style={[
+                    styles.submitBtn,
+                    {
+                      marginTop: 6,
+                      backgroundColor: primaryBtnBg,
+                      borderColor: primaryBtnBorder,
+                    },
+                    isLoading && styles.submitBtnDisabled,
+                  ]}
+                  onPress={handleLogin}
+                  disabled={isLoading}
+                  activeOpacity={0.85}
+                >
+                  {isLoading ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <View style={styles.submitBtnInner}>
+                      <Text style={styles.submitBtnText}>Sign In</Text>
+                      <ArrowRight size={18} color="#FFFFFF" strokeWidth={2.4} />
+                    </View>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Collapsible Demo Role Quick Fill */}
+            <View style={styles.demoSection}>
+              <TouchableOpacity
+                style={[
+                  styles.demoToggleBtn,
+                  {
+                    backgroundColor: isDark ? '#101726' : '#F1F5F9',
+                    borderColor: colors.border,
+                  },
+                ]}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setShowDemoRoles(prev => !prev);
+                }}
+                activeOpacity={0.75}
+              >
+                <Text
+                  style={[
+                    styles.demoToggleText,
+                    { color: colors.textSecondary },
+                  ]}
+                >
+                  Quick Demo Access (5 Roles)
+                </Text>
+                {showDemoRoles ? (
+                  <ChevronUp size={15} color={colors.textSecondary} />
+                ) : (
+                  <ChevronDown size={15} color={colors.textSecondary} />
+                )}
+              </TouchableOpacity>
+
+              {showDemoRoles && (
+                <View style={styles.demoGrid}>
+                  {DEMO_ROLES.map(({ label, email: roleEmail, Icon }) => {
+                    const isActive = email.trim().toLowerCase() === roleEmail;
+                    return (
+                      <TouchableOpacity
+                        key={roleEmail}
+                        style={[
+                          styles.demoChip,
+                          {
+                            backgroundColor: isActive
+                              ? primaryBtnBg
+                              : isDark
+                                ? '#131B2E'
+                                : '#FFFFFF',
+                            borderColor: isActive
+                              ? primaryBtnBg
+                              : colors.border,
+                          },
+                        ]}
+                        onPress={() => {
+                          triggerHaptic('selection');
+                          setEmail(roleEmail);
+                          setPassword('password');
+                          setErrorMessage('');
+                          setFieldErrors({});
+                        }}
+                        activeOpacity={0.75}
+                      >
+                        <Icon
+                          size={13}
+                          color={isActive ? '#FFFFFF' : colors.primary}
+                          strokeWidth={2.2}
+                        />
+                        <Text
+                          style={[
+                            styles.demoChipText,
+                            {
+                              color: isActive ? '#FFFFFF' : colors.textPrimary,
+                            },
+                          ]}
+                        >
+                          {label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+
+            {/* Footer */}
+            <View style={styles.footer}>
+              <Text style={[styles.footerText, { color: colors.textMuted }]}>
+                Defence Autolink • CSD Dealership CRM
+              </Text>
+              {onBackToSplash && (
+                <TouchableOpacity
+                  onPress={onBackToSplash}
+                  disabled={isLoading}
+                  hitSlop={{ top: 6, bottom: 6, left: 10, right: 10 }}
+                >
+                  <Text
+                    style={[styles.splashLinkText, { color: colors.primary }]}
+                  >
+                    Replay Intro
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </Animated.View>
+        </ScrollView>
+      </View>
     </KeyboardAvoidingView>
   );
 };
@@ -420,190 +699,229 @@ export const LoginScreen: React.FC<Props> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
-    padding: 20,
-    paddingTop: 40,
-    paddingBottom: 40,
+    paddingBottom: 28,
   },
-  header: {
+  heroBanner: {
+    paddingTop: 18,
+    paddingHorizontal: 20,
+    paddingBottom: 56,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    overflow: 'hidden',
+  },
+  heroSvgWrap: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 24,
+    justifyContent: 'center',
+    marginBottom: 18,
   },
-  logoBox: {
-    width: 110,
-    height: 80,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+  portalPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: 'rgba(197, 160, 89, 0.3)',
+  },
+  portalPillText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+  brandHeader: {
+    alignItems: 'center',
+  },
+  logoBadge: {
+    width: 112,
+    height: 76,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 6,
-    marginBottom: 12,
+    padding: 8,
+    marginBottom: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 6,
   },
   logo: {
     width: '100%',
     height: '100%',
   },
   brandTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: colors.textPrimary,
+    fontSize: 25,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.4,
   },
-  brandAccent: {
-    color: colors.orange,
-  },
-  brandSubtitle: {
+  brandTagline: {
     fontSize: 12,
-    color: colors.textMuted,
-    marginTop: 2,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
+    color: '#94A3B8',
+    marginTop: 4,
+    fontWeight: '500',
+    letterSpacing: 0.3,
+    textAlign: 'center',
+  },
+  cardWrapper: {
+    paddingHorizontal: 18,
+    marginTop: -30,
   },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: 16,
+    borderRadius: 22,
     borderWidth: 1,
-    borderColor: colors.border,
-    padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
+    padding: 22,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.1,
+    shadowRadius: 18,
+    elevation: 6,
+  },
+  cardHeader: {
+    marginBottom: 18,
+  },
+  cardTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  cardSubtitle: {
+    fontSize: 12.5,
+    marginTop: 4,
+    lineHeight: 18,
+  },
+  bannerBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 14,
+  },
+  bannerText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '600',
+    lineHeight: 17,
+  },
+  inputGroup: {
+    marginBottom: 15,
+  },
+  label: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    marginBottom: 7,
+    letterSpacing: 0.2,
+  },
+  inputShell: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 48,
+    borderRadius: 12,
+    borderWidth: 1.2,
+    paddingHorizontal: 13,
+  },
+  inputField: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '500',
+    paddingVertical: 0,
+  },
+  eyeBtn: {
+    padding: 4,
+  },
+  submitBtn: {
+    height: 50,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#33450D',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
     shadowRadius: 8,
     elevation: 4,
   },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: colors.textPrimary,
-    marginBottom: 4,
-  },
-  cardSubtitle: {
-    fontSize: 12,
-    color: colors.textMuted,
-    marginBottom: 16,
-  },
-  errorBox: {
-    backgroundColor: 'rgba(220, 38, 38, 0.12)',
-    borderWidth: 1,
-    borderColor: colors.danger,
-    borderRadius: 8,
-    padding: 10,
-    marginBottom: 14,
-  },
-  errorText: {
-    color: colors.danger,
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  successBox: {
-    backgroundColor: 'rgba(22, 163, 74, 0.12)',
-    borderWidth: 1,
-    borderColor: colors.green,
-    borderRadius: 8,
-    padding: 10,
-    marginBottom: 14,
-  },
-  successText: {
-    color: colors.green,
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  inputGroup: {
-    marginBottom: 16,
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textPrimary,
-    marginBottom: 6,
-  },
-  passwordHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  showHideText: {
-    fontSize: 11,
-    color: colors.orange,
-    fontWeight: 'bold',
-  },
-  input: {
-    backgroundColor: colors.inputBg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    height: 44,
-    color: colors.textPrimary,
-    fontSize: 14,
-  },
-  rememberRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  switchWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  rememberText: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  apiEndpointHint: {
-    fontSize: 10,
-    color: colors.textMuted,
-    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-  },
-  submitBtn: {
-    backgroundColor: colors.primary,
-    borderWidth: 1,
-    borderColor: colors.primaryHover,
-    borderRadius: 8,
-    height: 46,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
   submitBtnDisabled: {
-    opacity: 0.6,
+    opacity: 0.65,
+  },
+  submitBtnInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   submitBtnText: {
     color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: 'bold',
-    letterSpacing: 0.5,
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
-  backBtn: {
+  demoSection: {
+    marginTop: 18,
     alignItems: 'center',
-    paddingVertical: 8,
   },
-  backBtnText: {
-    color: colors.textMuted,
-    fontSize: 12,
+  demoToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  demoToggleText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  demoGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  demoChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  demoChipText: {
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   footer: {
     alignItems: 'center',
-    marginTop: 24,
-    gap: 2,
+    marginTop: 22,
+    gap: 6,
   },
   footerText: {
     fontSize: 11,
-    color: colors.textMuted,
-    fontWeight: '500',
+    fontWeight: '600',
+    letterSpacing: 0.3,
   },
-  footerSubText: {
-    fontSize: 10,
-    color: colors.textMuted,
+  splashLinkText: {
+    fontSize: 11.5,
+    fontWeight: '700',
   },
 });

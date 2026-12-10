@@ -34,7 +34,7 @@ import { FieldValidationTip } from '../../shared';
 import { api } from '../../core/api/client';
 import { leadApi } from './leadService';
 import { brandApi, modelApi, variantApi, leadSourceApi, leadStatusApi, userApi } from '../masters/masterService';
-import { BrandItem, LEAD_STATUS_OPTIONS, matchesVehicleSegment, ModelItem, SourceItem, StatusItem, UserItem, VariantItem } from './types';
+import { BrandItem, findDefaultAdminUser, LEAD_STATUS_OPTIONS, matchesVehicleSegment, ModelItem, SourceItem, StatusItem, UserItem, VariantItem } from './types';
 import { DatePickerModal } from './components/DatePickerModal';
 import { DuplicateLeadInfo, DuplicateLeadModal } from './components/DuplicateLeadModal';
 
@@ -122,6 +122,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
   const [selectedSource, setSelectedSource] = useState<SourceItem | null>(null);
   const [statusName, setStatusName] = useState('New');
   const [selectedExecutive, setSelectedExecutive] = useState<UserItem | null>(null);
+  const hasSelectedExecutiveRef = useRef(false);
 
   const [sources, setSources] = useState<SourceItem[]>(route?.params?.sources || []);
   const [statuses, setStatuses] = useState<StatusItem[]>(route?.params?.statuses || []);
@@ -241,6 +242,15 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
   useEffect(() => {
     loadInitialMasters();
   }, [loadInitialMasters]);
+
+  useEffect(() => {
+    if (!hasSelectedExecutiveRef.current && !selectedExecutive && users.length > 0) {
+      const defaultAdmin = findDefaultAdminUser(users);
+      if (defaultAdmin) {
+        setSelectedExecutive(defaultAdmin);
+      }
+    }
+  }, [users, selectedExecutive]);
 
   // Filtered brands strictly matching selected Vehicle Segment
   const displayedBrands = useMemo(() => {
@@ -1103,12 +1113,14 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                     label: u.name,
                     sublabel: u.role || u.role_name || 'Sales Executive',
                   })),
-                  (item) =>
+                  (item) => {
+                    hasSelectedExecutiveRef.current = true;
                     setSelectedExecutive({
                       id: item.id,
                       name: item.label,
                       role: item.sublabel,
-                    })
+                    });
+                  }
                 )
               }
               activeOpacity={0.7}

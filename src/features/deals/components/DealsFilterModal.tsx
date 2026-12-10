@@ -21,11 +21,14 @@ import { DatePickerModal } from '../../leads/components/DatePickerModal';
 
 export const DEAL_STAGE_OPTIONS = [
   { key: 'all', label: 'All Stages' },
-  { key: 'booking_confirmed', label: 'Booking Confirmed' },
-  { key: 'in_transit', label: 'In Transit' },
-  { key: 'ready_for_delivery', label: 'Ready for Delivery' },
+  { key: 'csd_id_done', label: 'CSD ID Done' },
+  { key: 'loan_sanction_done', label: 'Loan Sanction Done' },
+  { key: 'demand_done', label: 'Demand Done' },
+  { key: 'demand_approval_done', label: 'Demand Approval Done' },
+  { key: 'loan_payment_done', label: 'Loan Payment Done' },
+  { key: 'customer_payment_done', label: 'Customer Payment Done' },
+  { key: 'po_released', label: 'PO Released' },
   { key: 'delivered', label: 'Delivered' },
-  { key: 'cancelled', label: 'Cancelled' },
 ];
 
 export const DEAL_PAYMENT_OPTIONS = [

@@ -133,7 +133,7 @@ export const PrintableInvoiceModal: React.FC<PrintableInvoiceModalProps> = ({
               </View>
 
               <View style={styles.voucherTitleBar}>
-                <Text style={styles.voucherTitle}>TAX INVOICE / PAYMENT RECEIPT</Text>
+                <Text style={styles.voucherTitle}>RECEIPT</Text>
                 <View style={styles.statusPill}>
                   <CheckCircle2 size={11} color="#15803D" strokeWidth={2.5} />
                   <Text style={styles.statusPillText}>{invoice.status || 'PAID'}</Text>
@@ -142,7 +142,7 @@ export const PrintableInvoiceModal: React.FC<PrintableInvoiceModalProps> = ({
 
               <View style={styles.metaRow}>
                 <Text style={styles.metaText}>
-                  Invoice No: <Text style={{ fontWeight: '800' }}>{invoice.invoice_no}</Text>
+                  Receipt No: <Text style={{ fontWeight: '800' }}>{invoice.invoice_no}</Text>
                 </Text>
                 <Text style={styles.metaText}>
                   Date: <Text style={{ fontWeight: '700' }}>{invoice.payment_date}</Text> {invoice.time || ''}
@@ -218,14 +218,13 @@ export const PrintableInvoiceModal: React.FC<PrintableInvoiceModalProps> = ({
               ]}
             >
               <View style={[styles.tableHeader, { backgroundColor: isDark ? '#0F172A' : '#F1F5F9' }]}>
-                <Text style={[styles.thCell, { flex: 2 }]}>Particulars</Text>
-                <Text style={[styles.thCell, { flex: 1, textAlign: 'center' }]}>HSN</Text>
+                <Text style={[styles.thCell, { flex: 2.5 }]}>Particulars</Text>
                 <Text style={[styles.thCell, { flex: 1, textAlign: 'center' }]}>Mode</Text>
                 <Text style={[styles.thCell, { flex: 1.5, textAlign: 'right' }]}>Amount</Text>
               </View>
 
               <View style={styles.tableRow}>
-                <View style={{ flex: 2 }}>
+                <View style={{ flex: 2.5 }}>
                   <Text style={[styles.tdMainText, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
                     {invoice.payment_type || 'Installment Payment'}
                   </Text>
@@ -233,7 +232,6 @@ export const PrintableInvoiceModal: React.FC<PrintableInvoiceModalProps> = ({
                     Ref: {invoice.transaction_reference || 'VERIFIED'}
                   </Text>
                 </View>
-                <Text style={[styles.tdCell, { flex: 1, textAlign: 'center' }]}>998313</Text>
                 <Text style={[styles.tdCell, { flex: 1, textAlign: 'center' }]}>
                   {(invoice.payment_mode || 'UPI').toUpperCase()}
                 </Text>

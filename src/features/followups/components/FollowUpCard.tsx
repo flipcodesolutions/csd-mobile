@@ -449,7 +449,17 @@ export const FollowUpCard: React.FC<FollowUpCardProps> = memo(({
             <FileText size={11} color="#FFFFFF" strokeWidth={2.4} style={{ marginRight: 4 }} />
             <Text style={styles.actionBadgeBtnText}>Quotation Send</Text>
           </TouchableOpacity>
-        ) : isQuotationSent ? (
+        ) : isQuotationSent &&
+          !String(
+            (item as any).outcome ||
+              (item as any).status ||
+              (item as any).lead_status ||
+              (item as any).status_name ||
+              item.lead?.status_name ||
+              ''
+          )
+            .toLowerCase()
+            .includes('booking') ? (
           <TouchableOpacity
             style={[
               styles.actionBadgeBtn,

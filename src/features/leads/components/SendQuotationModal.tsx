@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -88,8 +88,9 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
   const [execName, setExecName] = useState('');
   const [execPhone, setExecPhone] = useState('');
 
-  // 11-Field Price Breakdown Parameters (aligned with csd-front ca6f030)
+  // 11-Field Price Breakdown Parameters (aligned with csd-front)
   const [csdPrice, setCsdPrice] = useState('0');
+  const [selectedRtoType, setSelectedRtoType] = useState<'gujarat_rto' | 'bh_rto' | 'crtm'>('gujarat_rto');
   const [gjRto, setGjRto] = useState('0');
   const [bhRto, setBhRto] = useState('0');
   const [crtm, setCrtm] = useState('0');
@@ -226,13 +227,24 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
     return Number.isFinite(n) && n > 0 ? n : 0;
   };
 
-  // On Road Price Calculation (sum of all 11 breakdown fields, matching csd-front ca6f030)
+  const getSelectedRtoValue = useCallback(() => {
+    if (selectedRtoType === 'bh_rto') return bhRto;
+    if (selectedRtoType === 'crtm') return crtm;
+    return gjRto;
+  }, [selectedRtoType, bhRto, crtm, gjRto]);
+
+  const handleSelectedRtoValueChange = (val: string) => {
+    const clean = val.replace(/\D/g, '');
+    if (selectedRtoType === 'bh_rto') setBhRto(clean);
+    else if (selectedRtoType === 'crtm') setCrtm(clean);
+    else setGjRto(clean);
+  };
+
+  // On Road Price Calculation (active RTO + breakdown fields, matching csd-front)
   const estimatedOnRoadPrice = useMemo(() => {
     return (
       toNum(csdPrice) +
-      toNum(gjRto) +
-      toNum(bhRto) +
-      toNum(crtm) +
+      toNum(getSelectedRtoValue()) +
       toNum(insurance) +
       toNum(accessories) +
       toNum(amc) +
@@ -243,9 +255,7 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
     );
   }, [
     csdPrice,
-    gjRto,
-    bhRto,
-    crtm,
+    getSelectedRtoValue,
     insurance,
     accessories,
     amc,
@@ -286,10 +296,15 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
         },
       ];
 
+      const activeRtoItem =
+        selectedRtoType === 'bh_rto'
+          ? { item_name: 'BH RTO', description: 'BH Series RTO & Road Tax', amount: bhRtoNum }
+          : selectedRtoType === 'crtm'
+          ? { item_name: 'CRTM', description: 'CRTM Charges', amount: crtmNum }
+          : { item_name: 'Gujarat RTO', description: 'Gujarat State RTO & Registration', amount: gjRtoNum };
+
       [
-        { item_name: 'Gujarat RTO', description: 'Gujarat State RTO & Registration', amount: gjRtoNum },
-        { item_name: 'BH RTO', description: 'BH Series RTO & Road Tax', amount: bhRtoNum },
-        { item_name: 'CRTM', description: 'CRTM Charges', amount: crtmNum },
+        activeRtoItem,
         { item_name: 'Insurance', description: 'Comprehensive Vehicle Insurance', amount: insNum },
         { item_name: 'Accessories', description: 'Dealership Accessories', amount: accNum },
         { item_name: 'AMC', description: 'Annual Maintenance Contract (AMC)', amount: amcNum },
@@ -323,10 +338,15 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
         variant_id: selectedVariantId,
         ex_showroom_price: csdBase,
         csd_base_price: csdBase,
-        rto_charges: gjRtoNum + bhRtoNum,
-        gj_rto: gjRtoNum,
-        bh_rto: bhRtoNum,
-        crtm: crtmNum,
+        rto_charges:
+          selectedRtoType === 'gujarat_rto'
+            ? gjRtoNum
+            : selectedRtoType === 'bh_rto'
+            ? bhRtoNum
+            : 0,
+        gj_rto: selectedRtoType === 'gujarat_rto' ? gjRtoNum : 0,
+        bh_rto: selectedRtoType === 'bh_rto' ? bhRtoNum : 0,
+        crtm: selectedRtoType === 'crtm' ? crtmNum : 0,
         insurance_charges: insNum,
         accessories_charges: accNum,
         amc: amcNum,
@@ -759,7 +779,11 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
 
                     <View style={styles.gridField}>
                       <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                        Gujarat RTO (₹)
+                        {selectedRtoType === 'bh_rto'
+                          ? 'BH RTO (₹)'
+                          : selectedRtoType === 'crtm'
+                          ? 'CRTM (₹)'
+                          : 'Gujarat RTO (₹)'}
                       </Text>
                       <StartAlignedInput
                         style={[
@@ -770,8 +794,8 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
                             color: colors.textPrimary,
                           },
                         ]}
-                        value={gjRto}
-                        onChangeText={(t) => setGjRto(t.replace(/\D/g, ''))}
+                        value={getSelectedRtoValue()}
+                        onChangeText={handleSelectedRtoValueChange}
                         placeholder="0"
                         placeholderTextColor="#94A3B8"
                         keyboardType="numeric"
@@ -779,47 +803,51 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
                     </View>
                   </View>
 
-                  <View style={styles.formGrid}>
-                    <View style={styles.gridField}>
-                      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                        BH RTO (₹)
-                      </Text>
-                      <StartAlignedInput
-                        style={[
-                          styles.input,
-                          {
-                            backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                            borderColor: isDark ? '#1E293B' : '#CBD5E1',
-                            color: colors.textPrimary,
-                          },
-                        ]}
-                        value={bhRto}
-                        onChangeText={(t) => setBhRto(t.replace(/\D/g, ''))}
-                        placeholder="0"
-                        placeholderTextColor="#94A3B8"
-                        keyboardType="numeric"
-                      />
-                    </View>
-
-                    <View style={styles.gridField}>
-                      <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                        CRTM (₹)
-                      </Text>
-                      <StartAlignedInput
-                        style={[
-                          styles.input,
-                          {
-                            backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-                            borderColor: isDark ? '#1E293B' : '#CBD5E1',
-                            color: colors.textPrimary,
-                          },
-                        ]}
-                        value={crtm}
-                        onChangeText={(t) => setCrtm(t.replace(/\D/g, ''))}
-                        placeholder="0"
-                        placeholderTextColor="#94A3B8"
-                        keyboardType="numeric"
-                      />
+                  <View style={{ marginBottom: 12 }}>
+                    <Text style={[styles.fieldLabel, { color: colors.textSecondary, marginBottom: 6 }]}>
+                      RTO / Registration Type
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      {[
+                        { key: 'gujarat_rto', label: 'Gujarat RTO' },
+                        { key: 'bh_rto', label: 'BH RTO' },
+                        { key: 'crtm', label: 'CRTM' },
+                      ].map((opt) => {
+                        const active = selectedRtoType === opt.key;
+                        return (
+                          <TouchableOpacity
+                            key={opt.key}
+                            onPress={() => setSelectedRtoType(opt.key as any)}
+                            style={{
+                              flex: 1,
+                              paddingVertical: 9,
+                              borderRadius: 8,
+                              borderWidth: 1,
+                              alignItems: 'center',
+                              backgroundColor: active
+                                ? '#2563EB'
+                                : isDark
+                                ? '#131B2E'
+                                : '#FFFFFF',
+                              borderColor: active
+                                ? '#2563EB'
+                                : isDark
+                                ? '#1E293B'
+                                : '#CBD5E1',
+                            }}
+                          >
+                            <Text
+                              style={{
+                                fontSize: 12,
+                                fontWeight: '700',
+                                color: active ? '#FFFFFF' : colors.textPrimary,
+                              }}
+                            >
+                              {opt.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
                     </View>
                   </View>
 
@@ -1017,10 +1045,14 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
 
                   <View style={styles.previewRow}>
                     <Text style={[styles.previewLabel, { color: colors.textSecondary }]}>
-                      GUJARAT RTO + BH RTO:
+                      {selectedRtoType === 'bh_rto'
+                        ? 'BH RTO:'
+                        : selectedRtoType === 'crtm'
+                        ? 'CRTM:'
+                        : 'GUJARAT RTO:'}
                     </Text>
                     <Text style={[styles.previewValue, { color: colors.textPrimary }]}>
-                      ₹{(toNum(gjRto) + toNum(bhRto)).toLocaleString('en-IN')}
+                      ₹{toNum(getSelectedRtoValue()).toLocaleString('en-IN')}
                     </Text>
                   </View>
 
@@ -1030,7 +1062,6 @@ export const SendQuotationModal: React.FC<SendQuotationModalProps> = ({
                     </Text>
                     <Text style={[styles.previewValue, { color: colors.textPrimary }]}>
                       ₹{(
-                        toNum(crtm) +
                         toNum(insurance) +
                         toNum(accessories) +
                         toNum(amc) +

@@ -123,25 +123,42 @@ export const DealCard: React.FC<DealCardProps> = ({
       .toUpperCase()
     : 'DL';
 
-  // Delivery Stage Badge Styling (5 Stages, separated from discount approval)
+  // Delivery Stage Badge Styling (aligned with csd-front DELIVERY_STAGE_OPTIONS)
   const getStageBadge = (stage?: string) => {
-    const s = (stage || deal.deal_status || 'booking_confirmed').toLowerCase().replace(/_/g, ' ');
-    if (s.includes('discount pending') || s.includes('discount rejected')) {
-      return { bg: '#DBEAFE', text: '#1D4ED8', label: 'Booking Confirmed' };
-    }
-    if (s.includes('deliver')) {
+    const raw = String(stage || deal.deal_status || 'booking_confirmed').trim().toLowerCase();
+    if (raw === 'delivered' || raw.includes('delivered')) {
       return { bg: '#DCFCE7', text: '#15803D', label: 'Delivered' };
     }
-    if (s.includes('ready')) {
-      return { bg: '#E0E7FF', text: '#3730A3', label: 'Ready for Delivery' };
+    if (raw === 'po_released' || raw.includes('ready')) {
+      return { bg: '#DBEAFE', text: '#1D4ED8', label: raw === 'po_released' ? 'PO Released' : 'Ready for Delivery' };
     }
-    if (s.includes('transit')) {
-      return { bg: '#FEF3C7', text: '#B45309', label: 'In Transit' };
+    if (raw === 'loan_payment_done') {
+      return { bg: '#E0F2FE', text: '#0369A1', label: 'Loan Payment Done' };
     }
-    if (s.includes('cancel')) {
-      return { bg: '#FEE2E2', text: '#B91C1C', label: 'Cancelled' };
+    if (raw === 'customer_payment_done') {
+      return { bg: '#E0F2FE', text: '#0369A1', label: 'Customer Payment Done' };
     }
-    // Default: Booking Confirmed
+    if (raw === 'demand_approval_done') {
+      return { bg: '#E0F2FE', text: '#0369A1', label: 'Demand Approval Done' };
+    }
+    if (raw === 'csd_id_done') {
+      return { bg: '#FEF3C7', text: '#B45309', label: 'CSD ID Done' };
+    }
+    if (raw === 'loan_sanction_done') {
+      return { bg: '#FEF3C7', text: '#B45309', label: 'Loan Sanction Done' };
+    }
+    if (raw === 'demand_done') {
+      return { bg: '#FEF3C7', text: '#B45309', label: 'Demand Done' };
+    }
+    if (raw.includes('transit')) {
+      return { bg: '#E0F2FE', text: '#0369A1', label: 'In Transit' };
+    }
+    if (raw.includes('cancel') || raw.includes('discount_rejected')) {
+      return { bg: '#FEE2E2', text: '#B91C1C', label: raw.includes('cancel') ? 'Cancelled' : 'Discount Rejected' };
+    }
+    if (raw.includes('discount_pending')) {
+      return { bg: '#FEF3C7', text: '#B45309', label: 'Discount Pending' };
+    }
     return { bg: '#DBEAFE', text: '#1D4ED8', label: 'Booking Confirmed' };
   };
 

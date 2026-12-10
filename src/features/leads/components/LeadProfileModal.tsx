@@ -43,7 +43,7 @@ import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { appStorage } from '../../../core/storage/storage';
 import { isSuperAdminRole } from '../../../core/utils/roleUtils';
-import { CustomerLead } from '../types';
+import { CustomerLead, isLeadBookingDone } from '../types';
 import { leadApi } from '../leadService';
 import { quotationApi, quotationService } from '../../quotations/quotationService';
 import followUpService from '../../followups/followUpService';
@@ -320,22 +320,21 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
   const posting = targetLead.posting || 'Not Specified';
 
   // Use clean status directly from DB/API, mapping Booking/Deal Won to 'Booking Done'
-  const statusProp = (lead as any).status;
+  const statusProp = (targetLead as any).status;
   const statusFromString = typeof statusProp === 'string' ? statusProp : statusProp?.name;
   const rawStatus =
-    lead.status_name ||
-    lead.lead_status ||
+    targetLead.status_name ||
+    targetLead.lead_status ||
     statusFromString ||
-    (lead.is_converted ? 'Booking Done' : 'New');
+    (targetLead.is_converted ? 'Booking Done' : 'New');
   const lowerStatus = rawStatus.toLowerCase().trim();
+  const isBookingDone = isLeadBookingDone(targetLead);
   let currentLeadStatus = rawStatus;
   if (lowerStatus.includes('discount')) {
     currentLeadStatus = 'Follow-up';
-  } else if (
-    lowerStatus.includes('deal') ||
-    lowerStatus.includes('won') ||
-    lowerStatus.includes('book')
-  ) {
+  } else if (lowerStatus.includes('lost')) {
+    currentLeadStatus = 'Lost';
+  } else if (isBookingDone) {
     currentLeadStatus = 'Booking Done';
   } else if (lowerStatus.includes('drop')) {
     currentLeadStatus = 'Drop';
@@ -343,8 +342,6 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
     currentLeadStatus = 'Follow-up';
   } else if (lowerStatus.includes('quotation')) {
     currentLeadStatus = 'Quotation Sent';
-  } else if (lowerStatus.includes('lost')) {
-    currentLeadStatus = 'Lost';
   } else if (lowerStatus.includes('new')) {
     currentLeadStatus = 'New';
   }
@@ -500,17 +497,19 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
                 <Text style={styles.actionBtnHeaderText}>Create Quotation</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[styles.actionBtnHeader, { backgroundColor: '#16A34A' }]}
-                onPress={() => {
-                  triggerHaptic('selection');
-                  onClose();
-                  onConvertToDeal(lead);
-                }}
-              >
-                <Award size={12} color="#FFFFFF" strokeWidth={2.2} />
-                <Text style={styles.actionBtnHeaderText}>Convert Booking</Text>
-              </TouchableOpacity>
+              {!isBookingDone && (
+                <TouchableOpacity
+                  style={[styles.actionBtnHeader, { backgroundColor: '#16A34A' }]}
+                  onPress={() => {
+                    triggerHaptic('selection');
+                    onClose();
+                    onConvertToDeal(lead);
+                  }}
+                >
+                  <Award size={12} color="#FFFFFF" strokeWidth={2.2} />
+                  <Text style={styles.actionBtnHeaderText}>Convert Booking</Text>
+                </TouchableOpacity>
+              )}
 
               {/* Task 1: Lead Edit button next to Convert to Deal */}
               <TouchableOpacity
@@ -1036,24 +1035,26 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
                             )}
                           </TouchableOpacity>
 
-                          <TouchableOpacity
-                            style={[
-                              styles.deleteQuotationBtn,
-                              { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2' },
-                            ]}
-                            onPress={() => handleDeleteQuotation(q)}
-                            disabled={isDeletingQuotationId === q.id}
-                            activeOpacity={0.7}
-                          >
-                            {isDeletingQuotationId === q.id ? (
-                              <ActivityIndicator size="small" color="#DC2626" />
-                            ) : (
-                              <>
-                                <Trash2 size={12} color="#DC2626" strokeWidth={2.2} />
-                                <Text style={styles.deleteQuotationBtnText}>Delete</Text>
-                              </>
-                            )}
-                          </TouchableOpacity>
+                          {isSuperAdmin && (
+                            <TouchableOpacity
+                              style={[
+                                styles.deleteQuotationBtn,
+                                { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2' },
+                              ]}
+                              onPress={() => handleDeleteQuotation(q)}
+                              disabled={isDeletingQuotationId === q.id}
+                              activeOpacity={0.7}
+                            >
+                              {isDeletingQuotationId === q.id ? (
+                                <ActivityIndicator size="small" color="#DC2626" />
+                              ) : (
+                                <>
+                                  <Trash2 size={12} color="#DC2626" strokeWidth={2.2} />
+                                  <Text style={styles.deleteQuotationBtnText}>Delete</Text>
+                                </>
+                              )}
+                            </TouchableOpacity>
+                          )}
                         </View>
                       </View>
                     ))
@@ -1388,18 +1389,20 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
                       >
                         No deal or booking created for this customer yet.
                       </Text>
-                      <TouchableOpacity
-                        style={[styles.checkPendingInsuranceBtn, { marginTop: 10 }]}
-                        onPress={() => {
-                          onClose();
-                          onConvertToDeal(lead);
-                        }}
-                        activeOpacity={0.8}
-                      >
-                        <Text style={styles.checkPendingInsuranceBtnText}>
-                          🏆 Convert Lead to Deal
-                        </Text>
-                      </TouchableOpacity>
+                      {!isBookingDone && (
+                        <TouchableOpacity
+                          style={[styles.checkPendingInsuranceBtn, { marginTop: 10 }]}
+                          onPress={() => {
+                            onClose();
+                            onConvertToDeal(lead);
+                          }}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={styles.checkPendingInsuranceBtnText}>
+                            🏆 Convert Lead to Deal
+                          </Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
                   ) : (
                     <View>

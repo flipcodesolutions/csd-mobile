@@ -27,6 +27,7 @@ import { DuplicateLeadInfo, DuplicateLeadModal } from './DuplicateLeadModal';
 import {
   BrandItem,
   CustomerLead,
+  findDefaultAdminUser,
   LEAD_STATUS_OPTIONS,
   matchesVehicleSegment,
   ModelItem,
@@ -280,7 +281,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
       setBudget(''); // Default Blank
       setSourceId(sources[0]?.id || null);
       setStatusName('New');
-      setAssignedTo(users[0]?.id || null);
+      setAssignedTo(findDefaultAdminUser(users)?.id || null);
       setNotes('');
     }
     setDuplicateLeadInfo(null);

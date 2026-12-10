@@ -1,3 +1,5 @@
+import { isSuperAdminRole } from '../../core/utils/roleUtils';
+
 export interface CustomerLead {
   id: number;
   name: string;
@@ -166,4 +168,49 @@ export interface UserItem {
   name: string;
   role?: string;
   role_name?: string;
+}
+
+/**
+ * Checks whether a lead's status represents a confirmed booking / converted deal
+ * (excluding Deal Lost / Lost).
+ */
+export function isLeadBookingDone(lead: any): boolean {
+  if (!lead) return false;
+  if (lead.is_converted) return true;
+  const statusObj = lead.status;
+  const statusFromObj =
+    typeof statusObj === 'string' ? statusObj : statusObj?.name;
+  const lower = String(
+    lead.status_name || lead.lead_status || statusFromObj || '',
+  )
+    .toLowerCase()
+    .trim();
+  if (!lower || lower.includes('lost')) return false;
+  return (
+    lower.includes('book') ||
+    lower.includes('won') ||
+    lower.includes('deal & booking') ||
+    lower.includes('deal_won') ||
+    lower === 'converted' ||
+    lower === 'delivered'
+  );
+}
+
+/**
+ * Picks the Admin / Super Admin user as the default lead assignee, falling back
+ * to the first user only if no Admin user is present.
+ */
+export function findDefaultAdminUser<
+  T extends { name?: string; role?: any; role_name?: string },
+>(users: T[]): T | undefined {
+  if (!Array.isArray(users) || users.length === 0) return undefined;
+  return (
+    users.find((u) => {
+      const rawRole = u.role_name || u.role;
+      return rawRole ? isSuperAdminRole(rawRole) : false;
+    }) ||
+    users.find((u) => /\badmin\b/i.test(u.name || '')) ||
+    users.find((u) => /admin/i.test(u.name || '')) ||
+    users[0]
+  );
 }

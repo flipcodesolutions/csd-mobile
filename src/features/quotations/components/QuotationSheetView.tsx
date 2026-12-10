@@ -215,35 +215,27 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
                   </View>
                 </View>
 
-                {/* Row 3: GUJARAT RTO */}
-                <View style={styles.tableRow}>
-                  <View style={[styles.cell, styles.colLeft]}>
-                    <Text style={styles.rowLabel}>GUJARAT RTO</Text>
-                  </View>
-                  <View style={[styles.cell, styles.colRight]}>
-                    <Text style={styles.rowValue}>{formatRowVal(b.gjRto)}</Text>
-                  </View>
-                </View>
-
-                {/* Row 4: BH RTO */}
-                <View style={styles.tableRow}>
-                  <View style={[styles.cell, styles.colLeft]}>
-                    <Text style={styles.rowLabel}>BH RTO</Text>
-                  </View>
-                  <View style={[styles.cell, styles.colRight]}>
-                    <Text style={styles.rowValue}>{formatRowVal(b.bhRto)}</Text>
-                  </View>
-                </View>
-
-                {/* Row 5: CRTM */}
-                <View style={styles.tableRow}>
-                  <View style={[styles.cell, styles.colLeft]}>
-                    <Text style={styles.rowLabel}>CRTM</Text>
-                  </View>
-                  <View style={[styles.cell, styles.colRight]}>
-                    <Text style={styles.rowValue}>{formatRowVal(b.crtm)}</Text>
-                  </View>
-                </View>
+                {/* SELECTED RTO / CRTM ROW */}
+                {(() => {
+                  const rtoRows = [
+                    parseAmount(b.gjRto) > 0 ? { label: 'GUJARAT RTO', value: b.gjRto } : null,
+                    parseAmount(b.bhRto) > 0 ? { label: 'BH RTO', value: b.bhRto } : null,
+                    parseAmount(b.crtm) > 0 ? { label: 'CRTM', value: b.crtm } : null,
+                  ].filter(Boolean) as Array<{ label: string; value: string | number }>;
+                  if (rtoRows.length === 0) {
+                    rtoRows.push({ label: 'GUJARAT RTO', value: b.gjRto });
+                  }
+                  return rtoRows.map((row) => (
+                    <View key={row.label} style={styles.tableRow}>
+                      <View style={[styles.cell, styles.colLeft]}>
+                        <Text style={styles.rowLabel}>{row.label}</Text>
+                      </View>
+                      <View style={[styles.cell, styles.colRight]}>
+                        <Text style={styles.rowValue}>{formatRowVal(row.value)}</Text>
+                      </View>
+                    </View>
+                  ));
+                })()}
 
                 {/* Row 6: Insurance */}
                 <View style={styles.tableRow}>
@@ -326,9 +318,12 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
                 </View>
 
                 {/* Delivery Price Note Row */}
-                <View style={[styles.tableRow, styles.deliveryNoticeRow]}>
+                <View style={[styles.tableRow, styles.deliveryNoticeRow, { flexDirection: 'column' }]}>
                   <Text style={styles.deliveryNoticeText}>
                     Price applicable at the time of delivery
+                  </Text>
+                  <Text style={[styles.deliveryNoticeText, { fontSize: 10.5, color: '#991B1B', marginTop: 2 }]}>
+                    Note : This Quotation is not valid for Bank Loan Purpose
                   </Text>
                 </View>
               </View>
@@ -361,7 +356,7 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
                 <View style={styles.signatorySection}>
                   <Text style={styles.signatoryCompany}>For DEFENCE AUTOLINK</Text>
                   <Text style={styles.signatorySub}>
-                    (Authorized Multi-Brand Dealership Signatory)
+                    This document does not require a physical signature.
                   </Text>
                 </View>
               </View>
@@ -370,7 +365,7 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
               <View style={styles.branchesFooter}>
                 <Text style={styles.branchesLabel}>: Branches :</Text>
                 <Text style={styles.branchesList}>
-                  Ahmedabad - Gandhinagar - Dhrangadhra - Vadodara - Bhavnagar
+                  AHMEDABAD | GANDHINAGAR | DHRANGADHRA | VADODARA | BHAVNAGAR
                 </Text>
                 <View style={styles.socialRow}>
                   <TouchableOpacity

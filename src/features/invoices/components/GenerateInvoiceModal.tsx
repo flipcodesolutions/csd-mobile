@@ -36,6 +36,7 @@ import {
 import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
 import { FieldValidationTip } from '../../../shared';
 import { invoiceService } from '../invoiceService';
+import { userApi } from '../../masters/masterService';
 import { appStorage } from '../../../core/storage/storage';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
 import { DealPickerModal } from './DealPickerModal';
@@ -93,6 +94,13 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
   }, []);
 
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(deal || null);
+  const [superAdmins, setSuperAdmins] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (visible) {
+      userApi.getSuperAdmins().then(setSuperAdmins).catch(() => setSuperAdmins([]));
+    }
+  }, [visible]);
   const [dealPickerVisible, setDealPickerVisible] = useState(false);
 
   const [invoiceNumber, setInvoiceNumber] = useState('');
@@ -846,25 +854,57 @@ export const GenerateInvoiceModal: React.FC<GenerateInvoiceModalProps> = ({
               {isCash && (
                 <View style={styles.gridCol}>
                   <Text style={[styles.fieldLabel, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                    Received By <Text style={styles.req}>*</Text>
+                    Received By (Super Admin) <Text style={styles.req}>*</Text>
                   </Text>
-                  <TextInput
-                    style={[
-                      styles.input,
-                      {
-                        backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                        color: isDark ? '#FFFFFF' : '#0F172A',
-                        borderColor: getFieldBorderColor(fieldErrors.receivedBy),
-                      },
-                    ]}
-                    value={receivedBy}
-                    onChangeText={(val) => {
-                      setReceivedBy(val);
-                      clearFieldError('receivedBy');
-                    }}
-                    placeholder="e.g. Name (Role)"
-                    placeholderTextColor="#94A3B8"
-                  />
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 6, paddingVertical: 4 }}
+                  >
+                    {superAdmins.map((admin) => {
+                      const displayName =
+                        admin.name || admin.full_name || admin.username || `Admin #${admin.id}`;
+                      const isSel = receivedBy === displayName;
+                      return (
+                        <TouchableOpacity
+                          key={admin.id}
+                          onPress={() => {
+                            setReceivedBy(displayName);
+                            clearFieldError('receivedBy');
+                          }}
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 8,
+                            borderRadius: 8,
+                            borderWidth: 1,
+                            backgroundColor: isSel
+                              ? '#2563EB'
+                              : isDark
+                              ? '#1E293B'
+                              : '#F8FAFC',
+                            borderColor: isSel
+                              ? '#2563EB'
+                              : getFieldBorderColor(fieldErrors.receivedBy),
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: '700',
+                              color: isSel ? '#FFFFFF' : isDark ? '#FFFFFF' : '#0F172A',
+                            }}
+                          >
+                            {displayName}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                    {superAdmins.length === 0 && (
+                      <Text style={{ fontSize: 12, color: '#94A3B8', paddingVertical: 6 }}>
+                        No Super Admins found
+                      </Text>
+                    )}
+                  </ScrollView>
                   <FieldValidationTip message={fieldErrors.receivedBy} />
                 </View>
               )}

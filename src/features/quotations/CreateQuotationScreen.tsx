@@ -107,6 +107,8 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
   const [leadsList, setLeadsList] = useState<any[]>([]);
   const [brandsList, setBrandsList] = useState<any[]>([]);
   const [modelsList, setModelsList] = useState<any[]>([]);
+  const [selectedRtoType, setSelectedRtoType] = useState<'gujarat_rto' | 'bh_rto' | 'crtm'>('gujarat_rto');
+
   const [variantsList, setVariantsList] = useState<any[]>([]);
 
   // Task 2: Comparable & Alternative Models Catalog
@@ -461,14 +463,24 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
     return isNaN(num) ? 0 : num;
   };
 
-  // Live On-Road Total Calculation (sum of all 11 breakdown fields, matching Web)
+  const getSelectedRtoValue = useCallback(() => {
+    if (selectedRtoType === 'bh_rto') return breakdown.bhRto;
+    if (selectedRtoType === 'crtm') return breakdown.crtm;
+    return breakdown.gjRto;
+  }, [selectedRtoType, breakdown.bhRto, breakdown.crtm, breakdown.gjRto]);
+
+  const handleSelectedRtoValueChange = (value: string) => {
+    if (selectedRtoType === 'bh_rto') setBreakdown((p) => ({ ...p, bhRto: value }));
+    else if (selectedRtoType === 'crtm') setBreakdown((p) => ({ ...p, crtm: value }));
+    else setBreakdown((p) => ({ ...p, gjRto: value }));
+  };
+
+  // Live On-Road Total Calculation (sum of active RTO + breakdown fields, matching Web)
   const grandTotal = useMemo(() => {
     return Math.max(
       0,
       parseNum(breakdown.csdPrice) +
-      parseNum(breakdown.gjRto) +
-      parseNum(breakdown.bhRto) +
-      parseNum(breakdown.crtm) +
+      parseNum(getSelectedRtoValue()) +
       parseNum(breakdown.insurance) +
       parseNum(breakdown.accessories) +
       parseNum(breakdown.amc) +
@@ -477,7 +489,7 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
       parseNum(breakdown.modelDifference) +
       parseNum(breakdown.transportation),
     );
-  }, [breakdown]);
+  }, [breakdown, getSelectedRtoValue]);
 
   const formatInr = (val: number | string) => {
     const num = typeof val === 'number' ? val : parseNum(val);
@@ -690,10 +702,15 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
         },
       ];
 
+      const activeRtoItem =
+        selectedRtoType === 'bh_rto'
+          ? { item_name: 'BH RTO', description: 'BH Series RTO & Road Tax', amount: parseNum(breakdown.bhRto) }
+          : selectedRtoType === 'crtm'
+          ? { item_name: 'CRTM', description: 'CRTM Charges', amount: parseNum(breakdown.crtm) }
+          : { item_name: 'Gujarat RTO', description: 'Gujarat State RTO & Registration', amount: parseNum(breakdown.gjRto) };
+
       const chargeItems = [
-        { item_name: 'Gujarat RTO', description: 'Gujarat State RTO & Registration', amount: parseNum(breakdown.gjRto) },
-        { item_name: 'BH RTO', description: 'BH Series RTO & Road Tax', amount: parseNum(breakdown.bhRto) },
-        { item_name: 'CRTM', description: 'CRTM Charges', amount: parseNum(breakdown.crtm) },
+        activeRtoItem,
         { item_name: 'Insurance', description: 'Comprehensive Vehicle Insurance', amount: parseNum(breakdown.insurance) },
         { item_name: 'Accessories', description: 'Dealership Accessories', amount: parseNum(breakdown.accessories) },
         { item_name: 'AMC', description: 'Annual Maintenance Contract (AMC)', amount: parseNum(breakdown.amc) },
@@ -753,7 +770,12 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
         // Financial totals & breakdown
         ex_showroom_price: csdBase,
         csd_base_price: csdBase,
-        rto_charges: (parseNum(breakdown.gjRto) || 0) + (parseNum(breakdown.bhRto) || 0),
+        rto_charges:
+          selectedRtoType === 'gujarat_rto'
+            ? parseNum(breakdown.gjRto) || 0
+            : selectedRtoType === 'bh_rto'
+            ? parseNum(breakdown.bhRto) || 0
+            : 0,
         insurance_charges: parseNum(breakdown.insurance) || 0,
         accessories_charges: parseNum(breakdown.accessories) || 0,
         final_on_road_price: effectiveTotal,
@@ -763,9 +785,9 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
         total: effectiveTotal,
 
         // Specific breakdown parameters
-        gj_rto: parseNum(breakdown.gjRto) || 0,
-        bh_rto: parseNum(breakdown.bhRto) || 0,
-        crtm: parseNum(breakdown.crtm) || 0,
+        gj_rto: selectedRtoType === 'gujarat_rto' ? parseNum(breakdown.gjRto) || 0 : 0,
+        bh_rto: selectedRtoType === 'bh_rto' ? parseNum(breakdown.bhRto) || 0 : 0,
+        crtm: selectedRtoType === 'crtm' ? parseNum(breakdown.crtm) || 0 : 0,
         amc: parseNum(breakdown.amc) || 0,
         ms_rewards: parseNum(breakdown.msReward) || 0,
         service_charge: parseNum(breakdown.serviceCharge) || 0,
@@ -1356,7 +1378,11 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
 
             <View style={styles.inputCol}>
               <Text style={[styles.label, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                Gujarat RTO
+                {selectedRtoType === 'bh_rto'
+                  ? 'BH RTO'
+                  : selectedRtoType === 'crtm'
+                  ? 'CRTM'
+                  : 'Gujarat RTO'}
               </Text>
               <TextInput
                 style={[
@@ -1368,8 +1394,8 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
                     borderColor: isDark ? '#334155' : '#CBD5E1',
                   },
                 ]}
-                value={breakdown.gjRto}
-                onChangeText={(t) => setBreakdown((p) => ({ ...p, gjRto: t }))}
+                value={getSelectedRtoValue()}
+                onChangeText={handleSelectedRtoValueChange}
                 placeholder="0"
                 placeholderTextColor="#94A3B8"
                 keyboardType="numeric"
@@ -1377,50 +1403,52 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
             </View>
           </View>
 
-          {/* Row: BH RTO & CRTM */}
-          <View style={styles.inputGrid}>
-            <View style={styles.inputCol}>
-              <Text style={[styles.label, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                BH RTO
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  styles.numericInput,
-                  {
-                    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                    color: isDark ? '#FFFFFF' : '#0F172A',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
-                  },
-                ]}
-                value={breakdown.bhRto}
-                onChangeText={(t) => setBreakdown((p) => ({ ...p, bhRto: t }))}
-                placeholder="0"
-                placeholderTextColor="#94A3B8"
-                keyboardType="numeric"
-              />
-            </View>
-
-            <View style={styles.inputCol}>
-              <Text style={[styles.label, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                CRTM
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  styles.numericInput,
-                  {
-                    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                    color: isDark ? '#FFFFFF' : '#0F172A',
-                    borderColor: isDark ? '#334155' : '#CBD5E1',
-                  },
-                ]}
-                value={breakdown.crtm}
-                onChangeText={(t) => setBreakdown((p) => ({ ...p, crtm: t }))}
-                placeholder="0"
-                placeholderTextColor="#94A3B8"
-                keyboardType="numeric"
-              />
+          {/* Row: RTO / Registration Type Selector */}
+          <View style={{ marginBottom: 12 }}>
+            <Text style={[styles.label, { color: isDark ? '#CBD5E1' : '#334155', marginBottom: 6 }]}>
+              RTO / Registration Type
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {[
+                { key: 'gujarat_rto', label: 'Gujarat RTO' },
+                { key: 'bh_rto', label: 'BH RTO' },
+                { key: 'crtm', label: 'CRTM' },
+              ].map((opt) => {
+                const active = selectedRtoType === opt.key;
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    onPress={() => setSelectedRtoType(opt.key as any)}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 9,
+                      borderRadius: 8,
+                      borderWidth: 1,
+                      alignItems: 'center',
+                      backgroundColor: active
+                        ? '#2563EB'
+                        : isDark
+                        ? '#0F172A'
+                        : '#F8FAFC',
+                      borderColor: active
+                        ? '#2563EB'
+                        : isDark
+                        ? '#334155'
+                        : '#CBD5E1',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: active ? '#FFFFFF' : isDark ? '#CBD5E1' : '#334155',
+                      }}
+                    >
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
 
