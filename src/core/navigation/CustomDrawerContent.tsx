@@ -211,6 +211,7 @@ export const CustomDrawerContent: React.FC<
               { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
               { id: 'lead-dates', label: 'Lead Dates Manager', icon: Calendar },
               { id: 'follow-ups', label: 'Follow-Ups', icon: PhoneForwarded },
+              { id: 'km-logs', label: 'Petrol Allowance', icon: Gauge },
               {
                 id: 'call-recordings',
                 label: 'Call Recordings',
@@ -256,19 +257,7 @@ export const CustomDrawerContent: React.FC<
           },
           {
             title: 'MASTER DATA',
-            items: [
-              { id: 'brand', label: 'Brands', icon: Building2 },
-              { id: 'model', label: 'Models', icon: Car },
-              { id: 'variant', label: 'Variants', icon: Zap },
-              { id: 'update-price', label: 'Update Price', icon: IndianRupee },
-              {
-                id: 'insurance-companies',
-                label: 'Insurance Companies',
-                icon: Briefcase,
-              },
-              { id: 'expense-master', label: 'Expense', icon: Receipt },
-              { id: 'lead-source', label: 'Lead Sources', icon: Radio },
-            ],
+            items: [{ id: 'expense-master', label: 'Expense', icon: Receipt }],
           },
           {
             title: 'ACCOUNT',
@@ -397,11 +386,9 @@ export const CustomDrawerContent: React.FC<
             title: 'MAIN MENU',
             items: [
               { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-              { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
               { id: 'lead-dates', label: 'Lead Dates Manager', icon: Calendar },
+              { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
               { id: 'follow-ups', label: 'Follow-Ups', icon: PhoneForwarded },
-              { id: 'km-logs', label: 'Petrol Allowance', icon: Gauge },
-              { id: 'call-recordings', label: 'Call Recordings', icon: Mic },
               {
                 id: 'send-quotation',
                 label: 'Send Quotation',
@@ -413,6 +400,24 @@ export const CustomDrawerContent: React.FC<
                 label: 'Generate Invoice',
                 icon: ReceiptText,
               },
+              { id: 'km-logs', label: 'Petrol Allowance', icon: Gauge },
+              { id: 'call-recordings', label: 'Call Recordings', icon: Mic },
+              { id: 'users', label: 'Users & Team', icon: Users },
+              {
+                id: 'reports-analytics',
+                label: 'Reports & Analytics',
+                icon: BarChart2,
+              },
+              {
+                id: 'expense-details',
+                label: 'Expense Details',
+                icon: CreditCard,
+              },
+            ],
+          },
+          {
+            title: 'INSURANCE',
+            items: [
               {
                 id: 'pending-insurance',
                 label: 'Pending Insurance',
@@ -427,17 +432,6 @@ export const CustomDrawerContent: React.FC<
                 id: 'insurance-records',
                 label: 'Insurance Records',
                 icon: Shield,
-              },
-              { id: 'users', label: 'Users & Team', icon: Users },
-              {
-                id: 'reports-analytics',
-                label: 'Reports & Analytics',
-                icon: BarChart2,
-              },
-              {
-                id: 'expense-details',
-                label: 'Expense Details',
-                icon: CreditCard,
               },
             ],
           },
@@ -613,8 +607,8 @@ export const CustomDrawerContent: React.FC<
                         color: isActive
                           ? '#FFFFFF'
                           : isDark
-                          ? '#CBD5E1'
-                          : '#334155',
+                            ? '#CBD5E1'
+                            : '#334155',
                       },
                       isActive && styles.menuLabelActive,
                     ]}
@@ -631,8 +625,8 @@ export const CustomDrawerContent: React.FC<
                           backgroundColor: isActive
                             ? '#FFFFFF'
                             : isDark
-                            ? 'rgba(238, 104, 0, 0.2)'
-                            : '#FFF7ED',
+                              ? 'rgba(238, 104, 0, 0.2)'
+                              : '#FFF7ED',
                         },
                       ]}
                     >
@@ -643,8 +637,8 @@ export const CustomDrawerContent: React.FC<
                             color: isActive
                               ? '#58632A'
                               : isDark
-                              ? '#FB923C'
-                              : '#EA580C',
+                                ? '#FB923C'
+                                : '#EA580C',
                           },
                         ]}
                       >
