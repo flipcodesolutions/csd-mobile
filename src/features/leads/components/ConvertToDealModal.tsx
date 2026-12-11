@@ -42,11 +42,16 @@ import {
   parseAccessoriesNumeric,
 } from '../../../core/utils/followUpOptions';
 import { showErrorToast } from '../../../core/utils/toast';
-import { FieldValidationTip, StartAlignedInput } from '../../../shared';
-import { CustomerLead, INSURANCE_TYPE_OPTIONS, REMINDER_DAYS_OPTIONS } from '../types';
+import { DropdownField, FieldValidationTip, StartAlignedInput } from '../../../shared';
+import { CustomerLead } from '../types';
 import { ConvertLeadDealPayload } from '../../deals/dealService';
 import { quotationApi } from '../../quotations/quotationService';
 import { userApi } from '../../masters/masterService';
+import {
+  INSURANCE_TYPES,
+  REMINDER_DAYS_OPTIONS as INS_REMINDER_OPTIONS,
+  insuranceService,
+} from '../../insurance/insuranceService';
 import { appStorage } from '../../../core/storage/storage';
 import { DatePickerModal } from './DatePickerModal';
 
@@ -179,7 +184,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
   const [cashDiscount, setCashDiscount] = useState('0');
   const [accessoriesDiscount, setAccessoriesDiscount] = useState('0');
   const [otherDiscount, setOtherDiscount] = useState('0');
-  const [hasInsurance, setHasInsurance] = useState<'No' | 'Yes'>('No');
+  const [hasInsurance, setHasInsurance] = useState<'No' | 'Yes'>('Yes');
 
   // Section 2: Vehicle Specification & Delivery
   const [vehicleColor, setVehicleColor] = useState('');
@@ -198,14 +203,15 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
 
   // Insurance Sub-Modal States
   const [insuranceModalVisible, setInsuranceModalVisible] = useState(false);
+  const [companyOptions, setCompanyOptions] = useState<string[]>(TOP_INSURERS);
   const [insCompany, setInsCompany] = useState('');
   const [insPolicyNumber, setInsPolicyNumber] = useState('');
-  const [insType, setInsType] = useState<string>('Comprehensive (1+3 Years)');
+  const [insType, setInsType] = useState<string>(INSURANCE_TYPES[0]);
   const [insPremium, setInsPremium] = useState('');
   const [insVehicleNumber, setInsVehicleNumber] = useState('');
   const [insStartDate, setInsStartDate] = useState('');
   const [insExpiryDate, setInsExpiryDate] = useState('');
-  const [insReminderDays, setInsReminderDays] = useState<string>('30 Days Before Expiry');
+  const [insReminderDays, setInsReminderDays] = useState<string>(INS_REMINDER_OPTIONS[0].label);
   const [insNotes, setInsNotes] = useState('');
   const [datePickerTarget, setDatePickerTarget] = useState<'insStart' | 'insExpiry' | null>(null);
 
@@ -261,7 +267,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
       setSelectedQuotationId(null);
       setVehicleColor('');
       setVinChassis('');
-      setHasInsurance('No');
+      setHasInsurance('Yes');
       setAdvanceAmount('');
       setPaymentType('');
       setPaymentMode('');
@@ -283,10 +289,22 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
       setInsExpiryDate(expiryStr);
       setInsCompany('');
       setInsPolicyNumber('');
+      setInsType(INSURANCE_TYPES[0]);
       setInsVehicleNumber('');
+      setInsReminderDays(INS_REMINDER_OPTIONS[0].label);
       setInsNotes('');
       setFieldErrors({});
       setSubmitError(null);
+
+      // Load active insurance companies for dropdown
+      insuranceService
+        .getCompanies()
+        .then((names: string[]) => {
+          if (names && names.length > 0) {
+            setCompanyOptions(names);
+          }
+        })
+        .catch(() => {});
 
       // Fetch quotations (do not auto-select, keep blank until user taps quotation)
       setIsLoadingQuotations(true);
@@ -469,12 +487,8 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
   const handlePrimaryConfirm = () => {
     triggerHaptic('impactMedium');
     if (!validateBeforeConversion()) return;
-    if (hasInsurance === 'Yes') {
-      // Open Insurance Policy Sub-Modal!
-      setInsuranceModalVisible(true);
-    } else {
-      executeConversion();
-    }
+    // Insurance is always included on deal conversion; proceed directly to Insurance Policy popup
+    setInsuranceModalVisible(true);
   };
 
   const handleInsuranceModalSubmit = () => {
@@ -879,50 +893,6 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                     </Text>
                   </View>
                 )}
-              </View>
-
-              {/* Insurance Included Radio Group */}
-              <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  INSURANCE INCLUDED? (Default: No)
-                </Text>
-                <View style={styles.radioGroupRow}>
-                  {(['No', 'Yes'] as const).map((opt) => {
-                    const isSel = hasInsurance === opt;
-                    return (
-                      <TouchableOpacity
-                        key={opt}
-                        style={[
-                          styles.radioOption,
-                          {
-                            backgroundColor: isSel
-                              ? colors.primary
-                              : isDark
-                                ? '#131B2E'
-                                : '#F1F5F9',
-                            borderColor: isSel
-                              ? colors.primaryDark
-                              : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
-                          },
-                        ]}
-                        onPress={() => setHasInsurance(opt)}
-                      >
-                        <Text
-                          style={[
-                            styles.radioOptionText,
-                            {
-                              color: isSel ? '#FFFFFF' : colors.textPrimary,
-                            },
-                          ]}
-                        >
-                          {opt}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
               </View>
             </View>
 
@@ -1388,9 +1358,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <Text style={styles.submitBtnText}>
-                  {hasInsurance === 'Yes'
-                    ? 'Proceed to Insurance Policy ➔'
-                    : 'Confirm & Convert Booking'}
+                  Proceed to Insurance Policy ➔
                 </Text>
               )}
             </TouchableOpacity>
@@ -1476,50 +1444,20 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
-              {/* Insurance Company */}
+              {/* Insurance Company (Dropdown) */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  INSURANCE COMPANY (OPTIONAL)
-                </Text>
-                <StartAlignedInput
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: isDark ? '#101726' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#CBD5E1',
-                      color: colors.textPrimary,
-                    },
-                  ]}
+                <DropdownField
+                  label="INSURANCE COMPANY (OPTIONAL)"
                   value={insCompany}
-                  onChangeText={setInsCompany}
-                  placeholder="e.g. HDFC ERGO, ICICI Lombard, Tata AIG (optional)"
-                  placeholderTextColor={colors.textMuted}
+                  options={companyOptions.map((cmp) => ({ label: cmp, value: cmp }))}
+                  placeholder="Select Insurance Company..."
+                  modalTitle="Select Insurance Company"
+                  searchable
+                  searchPlaceholder="Search insurance company..."
+                  allowClear
+                  clearLabel="None / Clear"
+                  onSelect={(val) => setInsCompany(val)}
                 />
-                {/* Suggestions */}
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.insChipsScroll}>
-                  {TOP_INSURERS.map((cmp) => (
-                    <TouchableOpacity
-                      key={cmp}
-                      style={[
-                        styles.insChip,
-                        {
-                          backgroundColor: insCompany === cmp ? colors.primary : isDark ? '#101726' : '#F1F5F9',
-                          borderColor: isDark ? '#1E293B' : '#CBD5E1',
-                        },
-                      ]}
-                      onPress={() => setInsCompany(cmp)}
-                    >
-                      <Text
-                        style={[
-                          styles.insChipText,
-                          { color: insCompany === cmp ? '#FFFFFF' : colors.textPrimary },
-                        ]}
-                      >
-                        {cmp}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
               </View>
 
               {/* Policy Number */}
@@ -1543,50 +1481,16 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                 />
               </View>
 
-              {/* Insurance Type (Screenshot 3 Matching Options) */}
+              {/* Insurance Type (Dropdown matching Insurance pages) */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  INSURANCE TYPE (OPTIONAL)
-                </Text>
-                <View style={styles.insTypeContainer}>
-                  {INSURANCE_TYPE_OPTIONS.map((t) => {
-                    const isSel = insType === t;
-                    return (
-                      <TouchableOpacity
-                        key={t}
-                        style={[
-                          styles.insTypeOption,
-                          {
-                            backgroundColor: isSel
-                              ? colors.primary
-                              : isDark
-                                ? '#101726'
-                                : '#F8FAFC',
-                            borderColor: isSel
-                              ? colors.primaryDark
-                              : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
-                          },
-                        ]}
-                        onPress={() => setInsType(t)}
-                      >
-                        <Text
-                          style={[
-                            styles.insTypeText,
-                            {
-                              color: isSel ? '#FFFFFF' : colors.textPrimary,
-                              fontWeight: isSel ? '700' : '500',
-                            },
-                          ]}
-                        >
-                          {t}
-                        </Text>
-                        {isSel && <Check size={14} color="#FFFFFF" strokeWidth={2.5} />}
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                <DropdownField
+                  label="INSURANCE TYPE (OPTIONAL)"
+                  value={insType}
+                  options={INSURANCE_TYPES.map((t) => ({ label: t, value: t }))}
+                  placeholder="Select Insurance Type..."
+                  modalTitle="Select Insurance Type"
+                  onSelect={(val) => setInsType(val)}
+                />
               </View>
 
               {/* Premium Amount & Vehicle Number */}
@@ -1707,49 +1611,19 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                 </View>
               </View>
 
-              {/* Reminder Days Before (Screenshot 4 Matching Options) */}
+              {/* Reminder Days Before (Dropdown) */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  REMINDER DAYS BEFORE (OPTIONAL)
-                </Text>
-                <View style={styles.radioGroupRow}>
-                  {REMINDER_DAYS_OPTIONS.map((interval) => {
-                    const isSel = insReminderDays === interval;
-                    return (
-                      <TouchableOpacity
-                        key={interval}
-                        style={[
-                          styles.radioOption,
-                          {
-                            backgroundColor: isSel
-                              ? colors.primary
-                              : isDark
-                                ? '#101726'
-                                : '#F1F5F9',
-                            borderColor: isSel
-                              ? colors.primaryDark
-                              : isDark
-                                ? '#1E293B'
-                                : '#CBD5E1',
-                          },
-                        ]}
-                        onPress={() => setInsReminderDays(interval)}
-                      >
-                        <Text
-                          style={[
-                            styles.radioOptionText,
-                            {
-                              color: isSel ? '#FFFFFF' : colors.textPrimary,
-                              fontSize: 9,
-                            },
-                          ]}
-                        >
-                          {interval}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                <DropdownField
+                  label="REMINDER DAYS BEFORE (OPTIONAL)"
+                  value={insReminderDays}
+                  options={INS_REMINDER_OPTIONS.map((opt) => ({
+                    label: opt.label,
+                    value: opt.label,
+                  }))}
+                  placeholder="Select Reminder Days..."
+                  modalTitle="Select Reminder Days Before"
+                  onSelect={(val) => setInsReminderDays(val)}
+                />
               </View>
 
               {/* First Renewal Reminder Date Display */}

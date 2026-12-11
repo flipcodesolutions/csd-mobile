@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Linking,
   RefreshControl,
@@ -12,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  ArrowLeft,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -23,17 +25,21 @@ import {
   MessageCircle,
   Phone,
   RefreshCw,
+  RotateCcw,
   Search,
   Shield,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  Trash2,
   User,
   X,
 } from 'lucide-react-native';
 import { colors } from '../../core/theme/colors';
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
+import { extractApiErrorMessage } from '../../core/utils/followUpOptions';
+import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 import { EditInsuranceModal } from './components/EditInsuranceModal';
 import { InsuranceDetailModal } from './components/InsuranceDetailModal';
 import { InsuranceFilterModal } from './components/InsuranceFilterModal';
@@ -56,6 +62,7 @@ export const InsuranceRecordsScreen: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
 
   // Filters state
+  const [recordView, setRecordView] = useState<'active' | 'trash'>('active');
   const [statusFilter, setStatusFilter] = useState('all');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
@@ -98,6 +105,7 @@ export const InsuranceRecordsScreen: React.FC = () => {
       status: string = statusFilter,
       from: string = fromDate,
       to: string = toDate,
+      view: 'active' | 'trash' = recordView,
     ) => {
       try {
         if (isLoadMore) {
@@ -109,6 +117,8 @@ export const InsuranceRecordsScreen: React.FC = () => {
         const res = await insuranceService.getRecords({
           page: pageNumber,
           per_page: 10,
+          view,
+          trash: view === 'trash' ? 1 : undefined,
           search: search.trim() || undefined,
           status: status !== 'all' ? status : undefined,
           from_date: toIsoDate(from) || undefined,
@@ -133,25 +143,105 @@ export const InsuranceRecordsScreen: React.FC = () => {
         setIsRefreshing(false);
       }
     },
-    [searchTerm, statusFilter, fromDate, toDate, isRefreshing],
+    [searchTerm, statusFilter, fromDate, toDate, recordView, isRefreshing],
   );
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadData(1, false, searchTerm, statusFilter, fromDate, toDate);
+      loadData(1, false, searchTerm, statusFilter, fromDate, toDate, recordView);
     }, 250);
     return () => clearTimeout(timer);
-  }, [searchTerm, statusFilter, fromDate, toDate]);
+  }, [searchTerm, statusFilter, fromDate, toDate, recordView]);
 
   const handleRefresh = () => {
     setIsRefreshing(true);
-    loadData(1, false, searchTerm, statusFilter, fromDate, toDate);
+    loadData(1, false, searchTerm, statusFilter, fromDate, toDate, recordView);
   };
 
   const handleLoadMore = () => {
     if (!isLoadingMore && hasMore && !isLoading && !isRefreshing) {
-      loadData(page + 1, true, searchTerm, statusFilter, fromDate, toDate);
+      loadData(page + 1, true, searchTerm, statusFilter, fromDate, toDate, recordView);
     }
+  };
+
+  const handleMoveToTrash = (item: InsuranceRecord) => {
+    Alert.alert(
+      'Move to Trash',
+      `Are you sure you want to move ${item.customer_name || 'this insurance record'} to Trash?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Move to Trash',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const res = await insuranceService.deleteInsurance(item.id);
+              if (res?.status) {
+                showSuccessToast(res.message || 'Insurance record moved to Trash.');
+                loadData(1, false, searchTerm, statusFilter, fromDate, toDate, recordView);
+              } else {
+                showErrorToast(res?.message || 'Failed to move record to Trash.');
+              }
+            } catch (err: any) {
+              showErrorToast(extractApiErrorMessage(err, 'Failed to move record to Trash.'));
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const handleRestoreRecord = (item: InsuranceRecord) => {
+    Alert.alert(
+      'Restore Insurance Record',
+      `Restore ${item.customer_name || 'this insurance record'} back to active records?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Restore',
+          onPress: async () => {
+            try {
+              const res = await insuranceService.restoreInsurance(item.id);
+              if (res?.status) {
+                showSuccessToast(res.message || 'Insurance record restored.');
+                loadData(1, false, searchTerm, statusFilter, fromDate, toDate, recordView);
+              } else {
+                showErrorToast(res?.message || 'Failed to restore record.');
+              }
+            } catch (err: any) {
+              showErrorToast(extractApiErrorMessage(err, 'Failed to restore record.'));
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const handleForceDeleteRecord = (item: InsuranceRecord) => {
+    Alert.alert(
+      'Delete Permanently',
+      `Permanently delete ${item.customer_name || 'this insurance record'}? This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Permanently',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const res = await insuranceService.forceDeleteInsurance(item.id);
+              if (res?.status) {
+                showSuccessToast(res.message || 'Insurance record permanently deleted.');
+                loadData(1, false, searchTerm, statusFilter, fromDate, toDate, recordView);
+              } else {
+                showErrorToast(res?.message || 'Failed to permanently delete record.');
+              }
+            } catch (err: any) {
+              showErrorToast(extractApiErrorMessage(err, 'Failed to permanently delete record.'));
+            }
+          },
+        },
+      ],
+    );
   };
 
   const getActiveFilterCount = () => {
@@ -393,37 +483,97 @@ export const InsuranceRecordsScreen: React.FC = () => {
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[
-              styles.actionBtn,
-              {
-                backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-                borderColor: isDark ? '#334155' : '#E2E8F0',
-              },
-            ]}
-            onPress={() => {
-              triggerHaptic('impactLight');
-              setSelectedRecord(item);
-              setShowEditModal(true);
-            }}
-          >
-            <Edit3 size={14} color={colors.primary} />
-            <Text style={[styles.actionBtnText, { color: colors.primary }]}>
-              Edit
-            </Text>
-          </TouchableOpacity>
+          {recordView !== 'trash' ? (
+            <>
+              <TouchableOpacity
+                style={[
+                  styles.actionBtn,
+                  {
+                    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                  },
+                ]}
+                onPress={() => {
+                  triggerHaptic('impactLight');
+                  setSelectedRecord(item);
+                  setShowEditModal(true);
+                }}
+              >
+                <Edit3 size={14} color={colors.primary} />
+                <Text style={[styles.actionBtnText, { color: colors.primary }]}>
+                  Edit
+                </Text>
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[styles.renewBtn, { backgroundColor: colors.orange }]}
-            onPress={() => {
-              triggerHaptic('impactMedium');
-              setSelectedRecord(item);
-              setShowRenewModal(true);
-            }}
-          >
-            <RefreshCw size={14} color="#FFFFFF" />
-            <Text style={styles.renewBtnText}>Renew Policy</Text>
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.renewBtn, { backgroundColor: colors.orange }]}
+                onPress={() => {
+                  triggerHaptic('impactMedium');
+                  setSelectedRecord(item);
+                  setShowRenewModal(true);
+                }}
+              >
+                <RefreshCw size={14} color="#FFFFFF" />
+                <Text style={styles.renewBtnText}>Renew Policy</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.trashIconBtn,
+                  {
+                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.14)' : '#FEF2F2',
+                    borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FECACA',
+                  },
+                ]}
+                onPress={() => {
+                  triggerHaptic('impactLight');
+                  handleMoveToTrash(item);
+                }}
+              >
+                <Trash2 size={14} color="#DC2626" />
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <TouchableOpacity
+                style={[
+                  styles.actionBtn,
+                  {
+                    backgroundColor: isDark ? 'rgba(16, 185, 129, 0.14)' : '#ECFDF5',
+                    borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+                  },
+                ]}
+                onPress={() => {
+                  triggerHaptic('impactLight');
+                  handleRestoreRecord(item);
+                }}
+              >
+                <RotateCcw size={14} color="#059669" />
+                <Text style={[styles.actionBtnText, { color: '#059669' }]}>
+                  Restore
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.actionBtn,
+                  {
+                    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.14)' : '#FEF2F2',
+                    borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FECACA',
+                  },
+                ]}
+                onPress={() => {
+                  triggerHaptic('impactMedium');
+                  handleForceDeleteRecord(item);
+                }}
+              >
+                <Trash2 size={14} color="#DC2626" />
+                <Text style={[styles.actionBtnText, { color: '#DC2626' }]}>
+                  Delete
+                </Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
       </View>
     );
@@ -461,21 +611,71 @@ export const InsuranceRecordsScreen: React.FC = () => {
         }
         ListHeaderComponent={
           <View style={styles.headerSection}>
-            {/* Title & Total Badge */}
-            <View style={styles.titleRow}>
-              <Text
-                style={[
-                  styles.pageTitle,
-                  { color: isDark ? '#F1F5F9' : '#0F172A' },
-                ]}
-              >
-                Insurance Records
-              </Text>
-              <View style={styles.totalBadge}>
-                <Text style={styles.totalBadgeText}>
-                  {totalCount} Total Records
+            {/* Title, Total Badge & Trash Toggle */}
+            <View style={[styles.titleRow, { justifyContent: 'space-between' }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', flex: 1 }}>
+                <Text
+                  style={[
+                    styles.pageTitle,
+                    {
+                      color:
+                        recordView === 'trash'
+                          ? '#DC2626'
+                          : isDark
+                          ? '#F1F5F9'
+                          : '#0F172A',
+                    },
+                  ]}
+                >
+                  {recordView === 'trash' ? 'Trashed Insurance' : 'Insurance Records'}
                 </Text>
+                <View
+                  style={[
+                    styles.totalBadge,
+                    recordView === 'trash' && { backgroundColor: '#FEE2E2' },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.totalBadgeText,
+                      recordView === 'trash' && { color: '#DC2626' },
+                    ]}
+                  >
+                    {totalCount} {recordView === 'trash' ? 'Trashed' : 'Total Records'}
+                  </Text>
+                </View>
               </View>
+
+              <TouchableOpacity
+                style={[
+                  styles.trashToggleBtn,
+                  recordView === 'trash'
+                    ? { backgroundColor: '#DC2626', borderColor: '#DC2626' }
+                    : {
+                        backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                        borderColor: isDark ? '#334155' : '#FECACA',
+                      },
+                ]}
+                onPress={() => {
+                  triggerHaptic('impactLight');
+                  setRecordView(prev => (prev === 'trash' ? 'active' : 'trash'));
+                  setPage(1);
+                }}
+              >
+                {recordView === 'trash' ? (
+                  <ArrowLeft size={14} color="#FFFFFF" />
+                ) : (
+                  <Trash2 size={14} color="#DC2626" />
+                )}
+                <Text
+                  style={[
+                    styles.trashToggleBtnText,
+                    { color: recordView === 'trash' ? '#FFFFFF' : '#DC2626' },
+                  ]}
+                >
+                  {recordView === 'trash' ? 'Active' : 'Trash'}
+                </Text>
+              </TouchableOpacity>
             </View>
 
             {/* Search and Filter Button Row */}
@@ -739,6 +939,27 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 11,
     fontWeight: '700',
+  },
+  trashToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  trashToggleBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  trashIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   pageSubtitle: {
     fontSize: 13,

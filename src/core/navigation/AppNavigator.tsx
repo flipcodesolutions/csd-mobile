@@ -28,7 +28,6 @@ import { SendQuotationScreen } from '../../features/quotations/SendQuotationScre
 import { CreateLeadScreen } from '../../features/leads/CreateLeadScreen';
 import { DealsScreen } from '../../features/deals/DealsScreen';
 import { InvoiceScreen } from '../../features/invoices/InvoiceScreen';
-import { PendingInsuranceScreen } from '../../features/insurance/PendingInsuranceScreen';
 import { InsuranceRemindersScreen } from '../../features/insurance/InsuranceRemindersScreen';
 import { InsuranceRecordsScreen } from '../../features/insurance/InsuranceRecordsScreen';
 import { ExpenseDetailsScreen } from '../../features/expenses/ExpenseDetailsScreen';
@@ -64,7 +63,6 @@ export type DrawerParamList = {
   'send-quotation': { leadId?: number } | undefined;
   deals: undefined;
   'generate-invoice': undefined;
-  'pending-insurance': undefined;
   'insurance-reminders': undefined;
   'insurance-records': undefined;
   users: undefined;
@@ -104,7 +102,6 @@ const SCREEN_TITLES: Record<string, string> = {
   'send-quotation': 'Send Quotation',
   deals: 'Deals & Bookings',
   'generate-invoice': 'Generate Invoice',
-  'pending-insurance': 'Pending Insurance',
   'insurance-reminders': 'Insurance Reminders',
   'insurance-records': 'Insurance Records',
   users: 'Users & Team',
@@ -290,10 +287,6 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
 
       <Drawer.Screen name="deals" component={DealsScreen} />
       <Drawer.Screen name="generate-invoice" component={InvoiceScreen} />
-      <Drawer.Screen
-        name="pending-insurance"
-        component={PendingInsuranceScreen}
-      />
       <Drawer.Screen
         name="insurance-reminders"
         component={InsuranceRemindersScreen}

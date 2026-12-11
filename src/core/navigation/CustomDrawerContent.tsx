@@ -52,7 +52,6 @@ export type ScreenName =
   | 'send-quotation'
   | 'deals'
   | 'generate-invoice'
-  | 'pending-insurance'
   | 'insurance-reminders'
   | 'insurance-records'
   | 'users'
@@ -158,7 +157,6 @@ export const CustomDrawerContent: React.FC<
                 id: 'my-leads',
                 label: 'My Assigned Leads',
                 icon: UserCheck,
-                badge: 'Live',
               },
               { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
               { id: 'lead-dates', label: 'Lead Dates Manager', icon: Calendar },
@@ -171,11 +169,6 @@ export const CustomDrawerContent: React.FC<
                 icon: FileSpreadsheet,
               },
               { id: 'deals', label: 'Deals & Bookings', icon: Trophy },
-              {
-                id: 'pending-insurance',
-                label: 'Pending Insurance',
-                icon: ShieldAlert,
-              },
               {
                 id: 'insurance-reminders',
                 label: 'Insurance Reminders',
@@ -233,11 +226,6 @@ export const CustomDrawerContent: React.FC<
                 icon: ReceiptText,
               },
               {
-                id: 'pending-insurance',
-                label: 'Pending Insurance',
-                icon: ShieldAlert,
-              },
-              {
                 id: 'insurance-reminders',
                 label: 'Insurance Reminders',
                 icon: ShieldCheck,
@@ -247,17 +235,12 @@ export const CustomDrawerContent: React.FC<
                 label: 'Insurance Records',
                 icon: Shield,
               },
-              { id: 'users', label: 'Users & Team', icon: Users },
               {
                 id: 'expense-details',
                 label: 'Expense Details',
                 icon: CreditCard,
               },
             ],
-          },
-          {
-            title: 'MASTER DATA',
-            items: [{ id: 'expense-master', label: 'Expense', icon: Receipt }],
           },
           {
             title: 'ACCOUNT',
@@ -294,11 +277,6 @@ export const CustomDrawerContent: React.FC<
                 id: 'expense-details',
                 label: 'Expense Details',
                 icon: CreditCard,
-              },
-              {
-                id: 'pending-insurance',
-                label: 'Pending Insurance',
-                icon: ShieldAlert,
               },
               {
                 id: 'insurance-reminders',
@@ -418,11 +396,6 @@ export const CustomDrawerContent: React.FC<
           {
             title: 'INSURANCE',
             items: [
-              {
-                id: 'pending-insurance',
-                label: 'Pending Insurance',
-                icon: ShieldAlert,
-              },
               {
                 id: 'insurance-reminders',
                 label: 'Insurance Reminders',

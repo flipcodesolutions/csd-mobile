@@ -1173,29 +1173,6 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
                   </Text>
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <TouchableOpacity
-                    style={[
-                      styles.headerQueueBtn,
-                      {
-                        backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                        borderColor: isDark ? '#334155' : '#CBD5E1',
-                      },
-                    ]}
-                    onPress={() => {
-                      onClose();
-                      navigation?.navigate('pending-insurance');
-                    }}
-                    activeOpacity={0.8}
-                  >
-                    <Text
-                      style={[
-                        styles.headerQueueBtnText,
-                        { color: isDark ? '#94A3B8' : '#334155' },
-                      ]}
-                    >
-                      🛡️ Queue
-                    </Text>
-                  </TouchableOpacity>
                   {insuranceOpen ? (
                     <ChevronUp size={18} color={colors.textSecondary} />
                   ) : (
@@ -1236,18 +1213,6 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
                       >
                         This customer does not have an active insurance policy on record.
                       </Text>
-                      <TouchableOpacity
-                        style={styles.checkPendingInsuranceBtn}
-                        onPress={() => {
-                          onClose();
-                          navigation?.navigate('pending-insurance');
-                        }}
-                        activeOpacity={0.8}
-                      >
-                        <Text style={styles.checkPendingInsuranceBtnText}>
-                          🛡️ Check Pending Insurance Deals
-                        </Text>
-                      </TouchableOpacity>
                     </View>
                   ) : (
                     <View style={{ gap: 8, marginTop: 4 }}>

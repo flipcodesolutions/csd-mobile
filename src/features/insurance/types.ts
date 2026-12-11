@@ -150,6 +150,8 @@ export interface InsuranceFilterParams {
   from_date?: string;
   to_date?: string;
   days?: number;
+  view?: 'active' | 'trash';
+  trash?: number;
 }
 
 export interface InsurancePagination {

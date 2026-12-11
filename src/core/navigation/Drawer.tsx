@@ -46,7 +46,6 @@ export type ScreenName =
   | 'send-quotation'
   | 'deals'
   | 'generate-invoice'
-  | 'pending-insurance'
   | 'insurance-reminders'
   | 'insurance-records'
   | 'users'

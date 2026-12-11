@@ -1073,13 +1073,6 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
                 Insurance Policies & History ({insurancePolicies.length})
               </Text>
             </View>
-            <TouchableOpacity
-              style={styles.headerQueueBtn}
-              onPress={() => navigation?.navigate('pending-insurance')}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.headerQueueBtnText}>🛡️ Pending Insurance Queue</Text>
-            </TouchableOpacity>
           </View>
 
           {insurancePolicies.length === 0 ? (
@@ -1091,15 +1084,6 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
               <Text style={styles.insuranceEmptySub}>
                 This customer does not have an active insurance policy on record.
               </Text>
-              <TouchableOpacity
-                style={styles.checkPendingInsuranceBtn}
-                onPress={() => navigation?.navigate('pending-insurance')}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.checkPendingInsuranceBtnText}>
-                  🛡️ Check Pending Insurance Deals
-                </Text>
-              </TouchableOpacity>
             </View>
           ) : (
             <View style={{ gap: 10 }}>

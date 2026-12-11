@@ -327,6 +327,8 @@ export const insuranceService = {
       if (params?.status && params.status !== 'all') cleanParams.status = params.status;
       if (params?.from_date) cleanParams.from_date = params.from_date;
       if (params?.to_date) cleanParams.to_date = params.to_date;
+      if (params?.view) cleanParams.view = params.view;
+      if (params?.trash !== undefined) cleanParams.trash = params.trash;
 
       const response = await api.get('/insurance-records', { params: cleanParams });
       const rawData = response.data;
@@ -524,6 +526,24 @@ export const insuranceService = {
     }
 
     return [];
+  },
+
+  /**
+   * Soft-delete (Move to Trash), Restore, and Permanently Delete Insurance Record
+   */
+  deleteInsurance: async (id: number | string) => {
+    const response = await api.delete(`/insurance-records/${id}`);
+    return response.data;
+  },
+
+  restoreInsurance: async (id: number | string) => {
+    const response = await api.post(`/insurance-records/${id}/restore`);
+    return response.data;
+  },
+
+  forceDeleteInsurance: async (id: number | string) => {
+    const response = await api.delete(`/insurance-records/${id}/force`);
+    return response.data;
   },
 
   /**
