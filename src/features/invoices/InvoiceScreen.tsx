@@ -692,6 +692,15 @@ export const InvoiceScreen: React.FC = () => {
             return (
               <DealInvoiceCard
                 deal={d}
+                onCustomerPress={
+                  d.lead_id
+                    ? () => {
+                        const parentNav = navigation.getParent();
+                        if (parentNav) parentNav.navigate('LeadDetail', { leadId: d.lead_id });
+                        else navigation.navigate('LeadDetail', { leadId: d.lead_id });
+                      }
+                    : undefined
+                }
                 onAddBill={(dl) => {
                   setSelectedDealForInvoice(dl);
                   setGenerateModalVisible(true);
@@ -704,17 +713,27 @@ export const InvoiceScreen: React.FC = () => {
             );
           } else {
             const inv = item as InvoiceRecord;
+            const matchedDeal = enrichedDeals.find((d) => d.id === inv.deal_id);
+            const leadId = (inv as any).lead_id || matchedDeal?.lead_id;
             return (
               <MasterInvoiceCard
                 invoice={inv}
+                onCustomerPress={
+                  leadId
+                    ? () => {
+                        const parentNav = navigation.getParent();
+                        if (parentNav) parentNav.navigate('LeadDetail', { leadId });
+                        else navigation.navigate('LeadDetail', { leadId });
+                      }
+                    : undefined
+                }
                 onViewBill={(record) => {
                   setSelectedInvoiceForPrint(record);
                   setPrintModalVisible(true);
                 }}
                 onViewDealLedger={(record) => {
-                  const matched = enrichedDeals.find((d) => d.id === record.deal_id);
-                  if (matched) {
-                    setSelectedDealForLedger(matched);
+                  if (matchedDeal) {
+                    setSelectedDealForLedger(matchedDeal);
                     setLedgerModalVisible(true);
                   }
                 }}

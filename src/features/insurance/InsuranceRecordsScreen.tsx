@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import {
   ArrowLeft,
   Calendar,
@@ -50,6 +51,7 @@ import { InsurancePagination, InsuranceRecord } from './types';
 export const InsuranceRecordsScreen: React.FC = () => {
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation<any>();
 
   const [records, setRecords] = useState<InsuranceRecord[]>([]);
   const [page, setPage] = useState(1);
@@ -317,15 +319,43 @@ export const InsuranceRecordsScreen: React.FC = () => {
         {/* Customer Info */}
         <View style={styles.customerRow}>
           <View style={{ flex: 1 }}>
-            <Text
-              style={[
-                styles.customerName,
-                { color: isDark ? '#F1F5F9' : '#0F172A' },
-              ]}
-              numberOfLines={1}
-            >
-              {item.customer_name}
-            </Text>
+            {(() => {
+              const leadId = (item as any).lead_id || (item as any).customer_id || (item.deal as any)?.lead_id;
+              return leadId ? (
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    triggerHaptic('impactLight');
+                    const parentNav = navigation.getParent();
+                    if (parentNav) parentNav.navigate('LeadDetail', { leadId });
+                    else navigation.navigate('LeadDetail', { leadId });
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.customerName,
+                      {
+                        color: isDark ? '#60A5FA' : '#2563EB',
+                        textDecorationLine: 'underline',
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {item.customer_name}
+                  </Text>
+                </TouchableOpacity>
+              ) : (
+                <Text
+                  style={[
+                    styles.customerName,
+                    { color: isDark ? '#F1F5F9' : '#0F172A' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {item.customer_name}
+                </Text>
+              );
+            })()}
             <Text
               style={[
                 styles.customerSub,

@@ -28,6 +28,7 @@ interface DealInvoiceCardProps {
 
 export const DealInvoiceCard: React.FC<DealInvoiceCardProps> = ({
   deal,
+  onCustomerPress,
   onAddBill,
   onViewLedger,
 }) => {
@@ -106,15 +107,38 @@ export const DealInvoiceCard: React.FC<DealInvoiceCardProps> = ({
           </View>
 
           <View style={{ flex: 1, marginLeft: 10 }}>
-            {/* Customer Name (Non-clickable) */}
-            <View style={styles.customerNameBtn}>
-              <Text
-                style={[styles.customerName, { color: isDark ? '#F1F5F9' : '#0F172A' }]}
-                numberOfLines={1}
+            {onCustomerPress ? (
+              <TouchableOpacity
+                style={styles.customerNameBtn}
+                activeOpacity={0.7}
+                onPress={() => {
+                  triggerHaptic('impactLight');
+                  onCustomerPress(deal);
+                }}
               >
-                {deal.customer_name || 'Customer'}
-              </Text>
-            </View>
+                <Text
+                  style={[
+                    styles.customerName,
+                    {
+                      color: isDark ? '#60A5FA' : '#2563EB',
+                      textDecorationLine: 'underline',
+                    },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {deal.customer_name || 'Customer'}
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.customerNameBtn}>
+                <Text
+                  style={[styles.customerName, { color: isDark ? '#F1F5F9' : '#0F172A' }]}
+                  numberOfLines={1}
+                >
+                  {deal.customer_name || 'Customer'}
+                </Text>
+              </View>
+            )}
 
             {/* Sub-row: Phone & City */}
             <View style={styles.contactSubRow}>

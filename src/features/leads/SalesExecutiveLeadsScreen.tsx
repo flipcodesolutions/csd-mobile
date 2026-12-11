@@ -655,7 +655,8 @@ const styles = StyleSheet.create({
   customerName: {
     fontSize: 16,
     fontWeight: '700',
-    color: colors.textPrimary,
+    color: '#2563EB',
+    textDecorationLine: 'underline',
   },
   cityText: {
     fontSize: 12,

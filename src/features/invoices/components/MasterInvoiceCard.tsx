@@ -29,6 +29,7 @@ interface MasterInvoiceCardProps {
 
 export const MasterInvoiceCard: React.FC<MasterInvoiceCardProps> = ({
   invoice,
+  onCustomerPress,
   onViewBill,
   onViewDealLedger,
 }) => {
@@ -106,13 +107,36 @@ export const MasterInvoiceCard: React.FC<MasterInvoiceCardProps> = ({
       {/* 2. Customer & Vehicle Particulars */}
       <View style={styles.particularsContainer}>
         <View style={styles.customerRow}>
-          {/* Customer Name (Non-clickable) */}
-          <View style={styles.customerBtn}>
-            <User size={13} color={isDark ? '#94A3B8' : '#64748B'} />
-            <Text style={[styles.customerName, { color: isDark ? '#F1F5F9' : '#0F172A' }]}>
-              {invoice.customer_name}
-            </Text>
-          </View>
+          {onCustomerPress ? (
+            <TouchableOpacity
+              style={styles.customerBtn}
+              activeOpacity={0.7}
+              onPress={() => {
+                triggerHaptic('impactLight');
+                onCustomerPress(invoice);
+              }}
+            >
+              <User size={13} color={isDark ? '#60A5FA' : '#2563EB'} />
+              <Text
+                style={[
+                  styles.customerName,
+                  {
+                    color: isDark ? '#60A5FA' : '#2563EB',
+                    textDecorationLine: 'underline',
+                  },
+                ]}
+              >
+                {invoice.customer_name}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.customerBtn}>
+              <User size={13} color={isDark ? '#94A3B8' : '#64748B'} />
+              <Text style={[styles.customerName, { color: isDark ? '#F1F5F9' : '#0F172A' }]}>
+                {invoice.customer_name}
+              </Text>
+            </View>
+          )}
 
           {invoice.customer_phone ? (
             <View style={styles.contactItem}>

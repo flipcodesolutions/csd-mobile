@@ -460,7 +460,8 @@ const styles = StyleSheet.create({
   customerName: {
     fontSize: 16,
     fontWeight: '800',
-    color: THEME.primaryNavy,
+    color: '#2563EB',
+    textDecorationLine: 'underline',
     letterSpacing: -0.2,
   },
   row1Badges: {

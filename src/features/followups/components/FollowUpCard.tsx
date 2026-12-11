@@ -142,7 +142,10 @@ export const FollowUpCard: React.FC<FollowUpCardProps> = memo(({
                 <Text
                   style={[
                     styles.customerName,
-                    { color: isDark ? '#60A5FA' : '#0D1554' },
+                    {
+                      color: isDark ? '#60A5FA' : '#2563EB',
+                      textDecorationLine: 'underline',
+                    },
                   ]}
                   numberOfLines={1}
                 >

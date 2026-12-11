@@ -161,19 +161,19 @@ export const QuotationCard: React.FC<QuotationCardProps> = ({
         activeOpacity={0.7}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >
-        <User size={15} color={isDark ? '#60A5FA' : '#1E3A8A'} />
+        <User size={15} color={isDark ? '#60A5FA' : '#2563EB'} />
         <Text
           style={[
             styles.customerName,
             {
-              color: isDark ? '#60A5FA' : '#1E3A8A',
+              color: isDark ? '#60A5FA' : '#2563EB',
               textDecorationLine: 'underline',
             },
           ]}
         >
           {quotation.customer_name || 'Walk-in Customer'}
         </Text>
-        <ChevronRight size={14} color={isDark ? '#60A5FA' : '#1E3A8A'} strokeWidth={2.5} />
+        <ChevronRight size={14} color={isDark ? '#60A5FA' : '#2563EB'} strokeWidth={2.5} />
       </TouchableOpacity>
 
       {quotation.customer_phone ? (
