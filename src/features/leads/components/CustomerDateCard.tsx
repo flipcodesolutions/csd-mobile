@@ -37,6 +37,7 @@ interface CustomerDateCardProps {
   onClearAnniversaryDate: (lead: CustomerLead) => void;
   onSaveDates: (lead: CustomerLead) => void;
   onCall?: (phone: string) => void;
+  onCustomerPress?: (lead: CustomerLead) => void;
 }
 
 const MONTHS_SHORT = [
@@ -94,6 +95,7 @@ export const CustomerDateCard: React.FC<CustomerDateCardProps> = React.memo(({
   onClearAnniversaryDate,
   onSaveDates,
   onCall,
+  onCustomerPress,
 }) => {
   const { colors, isDark } = useTheme();
 
@@ -200,12 +202,35 @@ export const CustomerDateCard: React.FC<CustomerDateCardProps> = React.memo(({
       {/* --------------------------------------------------------- */}
       <View style={styles.rowHeader}>
         <View style={styles.nameSection}>
-          <Text
-            style={[styles.customerName, { color: colors.textPrimary }]}
-            numberOfLines={1}
-          >
-            {item.name || 'Unknown Customer'}
-          </Text>
+          {onCustomerPress ? (
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => {
+                triggerHaptic('selection');
+                onCustomerPress(item);
+              }}
+            >
+              <Text
+                style={[
+                  styles.customerName,
+                  {
+                    color: isDark ? '#60A5FA' : '#2563EB',
+                    textDecorationLine: 'underline',
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {item.name || 'Unknown Customer'}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <Text
+              style={[styles.customerName, { color: colors.textPrimary }]}
+              numberOfLines={1}
+            >
+              {item.name || 'Unknown Customer'}
+            </Text>
+          )}
         </View>
 
         <View style={styles.badgesRow}>

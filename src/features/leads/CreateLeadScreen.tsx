@@ -98,7 +98,7 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
   // ----------------------------------------------------
   // Section B: Vehicle Requirement
   // ----------------------------------------------------
-  const [segment, setSegment] = useState<'4 Wheeler' | '2 Wheeler' | null>(null);
+  const [segment, setSegment] = useState<'4 Wheeler' | '2 Wheeler' | null>('4 Wheeler');
   const [selectedBrand, setSelectedBrand] = useState<BrandItem | null>(null);
   const [selectedModel, setSelectedModel] = useState<ModelItem | null>(null);
   const [selectedVariant, setSelectedVariant] = useState<VariantItem | null>(null);

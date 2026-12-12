@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
+import { DropdownField } from '../../../shared';
 
 export const DEAL_STAGE_OPTIONS = [
   { key: 'all', label: 'All Stages' },
@@ -180,126 +181,34 @@ export const DealsFilterModal: React.FC<DealsFilterModalProps> = ({
             style={styles.modalBody}
             showsVerticalScrollIndicator={false}
           >
-            {/* 1. Delivery Stage Filter */}
+            {/* 1. Delivery Stage Filter (Dropdown) */}
             <View style={styles.sectionContainer}>
-              <Text
-                style={[
-                  styles.sectionTitle,
-                  { color: isDark ? '#E2E8F0' : '#1E293B' },
-                ]}
-              >
-                Delivery Stage
-              </Text>
-              <View style={styles.chipsRow}>
-                {DEAL_STAGE_OPTIONS.map((opt) => {
-                  const isSelected = selectedStage === opt.key;
-                  return (
-                    <TouchableOpacity
-                      key={opt.key}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: isSelected
-                            ? colors.primary
-                            : isDark
-                            ? '#1E293B'
-                            : '#F8FAFC',
-                          borderColor: isSelected
-                            ? colors.primary
-                            : isDark
-                            ? '#334155'
-                            : '#E2E8F0',
-                        },
-                      ]}
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setSelectedStage(opt.key);
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      {isSelected && (
-                        <Check size={13} color="#FFFFFF" strokeWidth={2.5} style={{ marginRight: 4 }} />
-                      )}
-                      <Text
-                        style={[
-                          styles.chipText,
-                          {
-                            color: isSelected
-                              ? '#FFFFFF'
-                              : isDark
-                              ? '#CBD5E1'
-                              : '#334155',
-                            fontWeight: isSelected ? '700' : '500',
-                          },
-                        ]}
-                      >
-                        {opt.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <DropdownField
+                label="DELIVERY STAGE"
+                placeholder="All Stages"
+                modalTitle="Select Delivery Stage"
+                value={selectedStage}
+                options={DEAL_STAGE_OPTIONS.map((opt) => ({
+                  label: opt.label,
+                  value: opt.key,
+                }))}
+                onSelect={(val) => setSelectedStage(val || 'all')}
+              />
             </View>
 
-            {/* 2. Payment Status Filter */}
+            {/* 2. Payment Status Filter (Dropdown) */}
             <View style={styles.sectionContainer}>
-              <Text
-                style={[
-                  styles.sectionTitle,
-                  { color: isDark ? '#E2E8F0' : '#1E293B' },
-                ]}
-              >
-                Payment Status
-              </Text>
-              <View style={styles.chipsRow}>
-                {DEAL_PAYMENT_OPTIONS.map((opt) => {
-                  const isSelected = selectedPayment === opt.key;
-                  return (
-                    <TouchableOpacity
-                      key={opt.key}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: isSelected
-                            ? colors.primary
-                            : isDark
-                            ? '#1E293B'
-                            : '#F8FAFC',
-                          borderColor: isSelected
-                            ? colors.primary
-                            : isDark
-                            ? '#334155'
-                            : '#E2E8F0',
-                        },
-                      ]}
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setSelectedPayment(opt.key);
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      {isSelected && (
-                        <Check size={13} color="#FFFFFF" strokeWidth={2.5} style={{ marginRight: 4 }} />
-                      )}
-                      <Text
-                        style={[
-                          styles.chipText,
-                          {
-                            color: isSelected
-                              ? '#FFFFFF'
-                              : isDark
-                              ? '#CBD5E1'
-                              : '#334155',
-                            fontWeight: isSelected ? '700' : '500',
-                          },
-                        ]}
-                      >
-                        {opt.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <DropdownField
+                label="PAYMENT STATUS"
+                placeholder="All Payments"
+                modalTitle="Select Payment Status"
+                value={selectedPayment}
+                options={DEAL_PAYMENT_OPTIONS.map((opt) => ({
+                  label: opt.label,
+                  value: opt.key,
+                }))}
+                onSelect={(val) => setSelectedPayment(val || 'all')}
+              />
             </View>
 
             {/* 3. Date Range Filter */}

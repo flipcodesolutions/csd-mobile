@@ -517,6 +517,12 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
           onClearBirthDate={handleClearBirthDate}
           onClearAnniversaryDate={handleClearAnniversaryDate}
           onSaveDates={handleSaveDates}
+          onCustomerPress={(ld) => {
+            if (!ld?.id) return;
+            const parentNav = navigation?.getParent?.();
+            if (parentNav) parentNav.navigate('LeadDetail', { leadId: ld.id });
+            else navigation?.navigate('LeadDetail', { leadId: ld.id });
+          }}
         />
       );
     },

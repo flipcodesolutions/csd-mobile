@@ -176,137 +176,41 @@ export const LeadsFilterModal: React.FC<LeadsFilterModalProps> = ({
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* 1. Vehicle Segment */}
+          {/* 1. Vehicle Segment Dropdown */}
           <View style={styles.sectionBlock}>
-            <Text
-              style={[
-                styles.sectionLabel,
-                { color: colors.textSecondary },
+            <DropdownField
+              label="VEHICLE SEGMENT"
+              placeholder="All Segments"
+              modalTitle="Select Vehicle Segment"
+              value={segment}
+              options={[
+                { label: 'All Segments', value: 'All' },
+                { label: '4W Passenger (4 Wheeler)', value: '4 Wheeler' },
+                { label: '2W Motorbikes (2 Wheeler)', value: '2 Wheeler' },
               ]}
-            >
-              VEHICLE SEGMENT
-            </Text>
-            <View style={styles.chipsRow}>
-              {(
-                [
-                  { key: 'All', label: 'All Segments' },
-                  { key: '4 Wheeler', label: '4W Passenger' },
-                  { key: '2 Wheeler', label: '2W Motorbikes' },
-                ] as const
-              ).map(({ key: seg, label }) => {
-                const isActive = segment === seg;
-                return (
-                  <TouchableOpacity
-                    key={seg}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: isActive
-                          ? colors.primary
-                          : isDark
-                          ? '#101726'
-                          : '#F8FAFC',
-                        borderColor: isActive
-                          ? colors.primaryDark
-                          : isDark
-                          ? '#1E293B'
-                          : '#E2E8F0',
-                      },
-                    ]}
-                    onPress={() => {
-                      triggerHaptic('selection');
-                      setSegment(seg);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        {
-                          color: isActive
-                            ? '#FFFFFF'
-                            : colors.textPrimary,
-                          fontWeight: isActive ? '700' : '500',
-                        },
-                      ]}
-                    >
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+              onSelect={(val) =>
+                setSegment((val || 'All') as 'All' | '4 Wheeler' | '2 Wheeler')
+              }
+            />
           </View>
 
-          {/* 2. Priority / Urgency */}
+          {/* 2. Priority / Urgency Dropdown */}
           <View style={styles.sectionBlock}>
-            <Text
-              style={[
-                styles.sectionLabel,
-                { color: colors.textSecondary },
+            <DropdownField
+              label="PRIORITY & URGENCY"
+              placeholder="All Priority"
+              modalTitle="Select Priority"
+              value={priority}
+              options={[
+                { label: 'All Priority', value: 'All' },
+                { label: 'Hot Leads', value: 'Hot' },
+                { label: 'Warm Leads', value: 'Warm' },
+                { label: 'Cold Leads', value: 'Cold' },
               ]}
-            >
-              PRIORITY & URGENCY
-            </Text>
-            <View style={styles.chipsRow}>
-              {(['All', 'Hot', 'Warm', 'Cold'] as const).map((p) => {
-                const isActive = priority === p;
-                return (
-                  <TouchableOpacity
-                    key={p}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: isActive
-                          ? colors.primary
-                          : isDark
-                          ? '#101726'
-                          : '#F8FAFC',
-                        borderColor: isActive
-                          ? colors.primaryDark
-                          : isDark
-                          ? '#1E293B'
-                          : '#E2E8F0',
-                      },
-                    ]}
-                    onPress={() => {
-                      triggerHaptic('selection');
-                      setPriority(p);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    {p !== 'All' && (
-                      <View
-                        style={[
-                          styles.chipDot,
-                          {
-                            backgroundColor:
-                              p === 'Hot'
-                                ? '#EF4444'
-                                : p === 'Warm'
-                                ? '#F59E0B'
-                                : '#38BDF8',
-                          },
-                        ]}
-                      />
-                    )}
-                    <Text
-                      style={[
-                        styles.chipText,
-                        {
-                          color: isActive
-                            ? '#FFFFFF'
-                            : colors.textPrimary,
-                          fontWeight: isActive ? '700' : '500',
-                        },
-                      ]}
-                    >
-                      {p === 'All' ? 'All Priority' : `${p} Leads`}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+              onSelect={(val) =>
+                setPriority((val || 'All') as 'All' | 'Hot' | 'Warm' | 'Cold')
+              }
+            />
           </View>
 
           {/* 3. Pipeline Stage */}

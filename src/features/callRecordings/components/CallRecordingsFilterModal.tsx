@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
+import { DropdownField } from '../../../shared';
 import { getTodayDate, getYesterdayDate } from '../callRecordingService';
 import { formatRoleDisplayName } from '../../../core/utils/roleUtils';
 import { StaffOption } from '../types';
@@ -394,58 +395,22 @@ export const CallRecordingsFilterModal: React.FC<CallRecordingsFilterModalProps>
                 </View>
               </View>
 
-              {/* 2. Role Filter */}
+              {/* 2. Role Filter (Dropdown) */}
               <View style={styles.sectionBlock}>
-                <Text
-                  style={[styles.sectionLabel, { color: colors.textSecondary }]}
-                >
-                  ROLE
-                </Text>
-                <View style={styles.chipsWrap}>
-                  {ROLE_OPTIONS.map((opt) => {
-                    const active = roleFilter === opt.value;
-                    return (
-                      <TouchableOpacity
-                        key={opt.value || 'default'}
-                        onPress={() => {
-                          triggerHaptic('selection');
-                          setRoleFilter(opt.value);
-                          setStaffFilter('all');
-                        }}
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: active
-                              ? colors.primary
-                              : isDark
-                              ? '#101726'
-                              : '#F8FAFC',
-                            borderColor: active
-                              ? colors.primary
-                              : isDark
-                              ? '#1E293B'
-                              : '#E2E8F0',
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.chipText,
-                            {
-                              color: active
-                                ? isDark
-                                  ? '#0B111A'
-                                  : '#FFFFFF'
-                                : colors.textPrimary,
-                            },
-                          ]}
-                        >
-                          {opt.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                <DropdownField
+                  label="ROLE"
+                  placeholder="Select Role (All)"
+                  modalTitle="Select Role"
+                  value={roleFilter}
+                  options={ROLE_OPTIONS.map((opt) => ({
+                    label: opt.label,
+                    value: opt.value,
+                  }))}
+                  onSelect={(val) => {
+                    setRoleFilter(val);
+                    setStaffFilter('all');
+                  }}
+                />
               </View>
 
               {/* 3. Staff Member Filter */}

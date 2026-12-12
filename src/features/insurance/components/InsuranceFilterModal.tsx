@@ -12,6 +12,7 @@ import { colors } from '../../../core/theme/colors';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
+import { DropdownField } from '../../../shared';
 
 interface InsuranceFilterModalProps {
   visible: boolean;
@@ -112,57 +113,15 @@ export const InsuranceFilterModal: React.FC<InsuranceFilterModalProps> = ({
           </View>
 
           <View style={styles.content}>
-            {/* Status Filter */}
-            <Text
-              style={[
-                styles.sectionLabel,
-                { color: isDark ? '#E2E8F0' : '#1E293B' },
-              ]}
-            >
-              Policy Status
-            </Text>
-            <View style={styles.statusChipsGrid}>
-              {STATUS_OPTIONS.map((opt) => {
-                const isSelected = selectedStatus === opt.value;
-                return (
-                  <TouchableOpacity
-                    key={opt.value}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: isSelected
-                          ? colors.primary
-                          : isDark
-                          ? '#1E293B'
-                          : '#F1F5F9',
-                        borderColor: isSelected
-                          ? colors.primary
-                          : isDark
-                          ? '#334155'
-                          : '#E2E8F0',
-                      },
-                    ]}
-                    onPress={() => setSelectedStatus(opt.value)}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        {
-                          color: isSelected
-                            ? '#FFFFFF'
-                            : isDark
-                            ? '#CBD5E1'
-                            : '#334155',
-                          fontWeight: isSelected ? '700' : '500',
-                        },
-                      ]}
-                    >
-                      {opt.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            {/* Status Filter (Dropdown) */}
+            <DropdownField
+              label="POLICY STATUS"
+              placeholder="All Statuses"
+              modalTitle="Select Policy Status"
+              value={selectedStatus}
+              options={STATUS_OPTIONS}
+              onSelect={(val) => setSelectedStatus(val || 'all')}
+            />
 
             {/* Date Range Section */}
             <Text

@@ -23,6 +23,7 @@ import { colors } from '../../../core/theme/colors';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
+import { DropdownField } from '../../../shared';
 import { ExpenseCategory } from '../types';
 
 export interface ExpenseFilters {
@@ -133,149 +134,44 @@ export const ExpenseFilterModal: React.FC<ExpenseFilterModalProps> = ({
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
           >
-            {/* 1. Payment Type Filter */}
+            {/* 1. Payment Type Filter (Dropdown) */}
             <View style={styles.section}>
-              <Text
-                style={[
-                  styles.sectionTitle,
-                  { color: isDark ? '#CBD5E1' : '#334155' },
+              <DropdownField
+                label="PAYMENT METHOD"
+                placeholder="All Methods"
+                modalTitle="Select Payment Method"
+                value={paymentType}
+                options={[
+                  { label: 'All Methods', value: 'All' },
+                  { label: 'Online', value: 'Online' },
+                  { label: 'Offline', value: 'Offline' },
                 ]}
-              >
-                PAYMENT METHOD
-              </Text>
-              <View style={styles.pillsRow}>
-                {(['All', 'Online', 'Offline'] as const).map((type) => {
-                  const isSelected = paymentType === type;
-                  return (
-                    <TouchableOpacity
-                      key={type}
-                      style={[
-                        styles.filterPill,
-                        {
-                          backgroundColor: isSelected
-                            ? colors.primary
-                            : isDark
-                              ? '#1E293B'
-                              : '#F1F5F9',
-                          borderColor: isSelected
-                            ? colors.primaryHover
-                            : isDark
-                              ? '#334155'
-                              : '#CBD5E1',
-                        },
-                      ]}
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setPaymentType(type);
-                      }}
-                      activeOpacity={0.8}
-                    >
-                      {type === 'Online' && (
-                        <Globe size={13} color={isSelected ? '#FFFFFF' : '#16A34A'} />
-                      )}
-                      {type === 'Offline' && (
-                        <Wallet size={13} color={isSelected ? '#FFFFFF' : '#D97706'} />
-                      )}
-                      <Text
-                        style={[
-                          styles.filterPillText,
-                          {
-                            color: isSelected
-                              ? '#FFFFFF'
-                              : isDark
-                                ? '#E2E8F0'
-                                : '#1E293B',
-                          },
-                        ]}
-                      >
-                        {type === 'All' ? 'All Methods' : type}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+                onSelect={(val) =>
+                  setPaymentType((val || 'All') as 'All' | 'Online' | 'Offline')
+                }
+              />
             </View>
 
-            {/* 2. Expense Category Filter */}
+            {/* 2. Expense Category Filter (Dropdown) */}
             <View style={styles.section}>
-              <Text
-                style={[
-                  styles.sectionTitle,
-                  { color: isDark ? '#CBD5E1' : '#334155' },
+              <DropdownField
+                label="EXPENSE CATEGORY"
+                placeholder="All Categories"
+                modalTitle="Select Expense Category"
+                searchable
+                searchPlaceholder="Search category..."
+                value={categoryId === 'All' ? 'All' : String(categoryId)}
+                options={[
+                  { label: 'All Categories', value: 'All' },
+                  ...categories.map((cat) => ({
+                    label: cat.name || cat.title || `Category #${cat.id}`,
+                    value: String(cat.id),
+                  })),
                 ]}
-              >
-                EXPENSE CATEGORY
-              </Text>
-              <View style={styles.categoryPillsWrap}>
-                <TouchableOpacity
-                  style={[
-                    styles.categoryChip,
-                    {
-                      backgroundColor: categoryId === 'All'
-                        ? colors.primary
-                        : isDark
-                          ? '#1E293B'
-                          : '#F1F5F9',
-                      borderColor: categoryId === 'All'
-                        ? colors.primaryHover
-                        : isDark
-                          ? '#334155'
-                          : '#CBD5E1',
-                    },
-                  ]}
-                  onPress={() => {
-                    triggerHaptic('selection');
-                    setCategoryId('All');
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.categoryChipText,
-                      { color: categoryId === 'All' ? '#FFFFFF' : isDark ? '#E2E8F0' : '#1E293B' },
-                    ]}
-                  >
-                    All Categories
-                  </Text>
-                </TouchableOpacity>
-
-                {categories.map((cat) => {
-                  const isSelected = categoryId === cat.id;
-                  return (
-                    <TouchableOpacity
-                      key={`cat-filter-${cat.id}`}
-                      style={[
-                        styles.categoryChip,
-                        {
-                          backgroundColor: isSelected
-                            ? colors.primary
-                            : isDark
-                              ? '#1E293B'
-                              : '#F1F5F9',
-                          borderColor: isSelected
-                            ? colors.primaryHover
-                            : isDark
-                              ? '#334155'
-                              : '#CBD5E1',
-                        },
-                      ]}
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setCategoryId(cat.id);
-                      }}
-                    >
-                      <Tag size={12} color={isSelected ? '#FFFFFF' : colors.primary} />
-                      <Text
-                        style={[
-                          styles.categoryChipText,
-                          { color: isSelected ? '#FFFFFF' : isDark ? '#E2E8F0' : '#1E293B' },
-                        ]}
-                      >
-                        {cat.name || cat.title}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+                onSelect={(val) =>
+                  setCategoryId(!val || val === 'All' ? 'All' : Number(val))
+                }
+              />
             </View>
 
             {/* 3. Date Range Filter */}

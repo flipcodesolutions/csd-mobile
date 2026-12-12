@@ -31,6 +31,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import {
@@ -127,6 +128,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
 }) => {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation<any>();
 
   // Keyboard avoidance tracking
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -703,7 +705,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                     <Text style={{ fontWeight: '800' }}>Quotation Required: </Text>
                     No quotation found for {lead?.name || 'this lead'}. Please create a quotation first before converting this lead to a deal.
                   </Text>
-                  {onCreateQuotation && lead && (
+                  {lead && (
                     <TouchableOpacity
                       style={{
                         alignSelf: 'flex-start',
@@ -714,7 +716,19 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                       }}
                       onPress={() => {
                         onClose();
-                        onCreateQuotation(lead);
+                        if (onCreateQuotation) {
+                          onCreateQuotation(lead);
+                        } else {
+                          const routeNames = navigation.getState?.()?.routeNames || [];
+                          if (routeNames.includes('send-quotation')) {
+                            navigation.navigate('send-quotation', { leadId: lead.id });
+                          } else {
+                            navigation.navigate('MainDrawer', {
+                              screen: 'send-quotation',
+                              params: { leadId: lead.id },
+                            });
+                          }
+                        }
                       }}
                     >
                       <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>

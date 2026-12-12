@@ -578,125 +578,65 @@ export const ModelScreen: React.FC<ModelScreenProps> = () => {
                 ) : null}
               </View>
 
-              {/* Vehicle Segment Filter Pills (Horizontal Scroll) */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.filterScroll}
+              {/* Segment & Brand Filter Dropdowns Side-by-Side */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  gap: 10,
+                  paddingHorizontal: 14,
+                  paddingTop: 10,
+                }}
               >
-                {segmentTabs.map(tab => {
-                  const isActive = segmentFilter === tab.id;
-                  return (
-                    <TouchableOpacity
-                      key={tab.id}
-                      style={[
-                        styles.filterTabPill,
-                        {
-                          backgroundColor: isActive
-                            ? colors.primary
-                            : isDark
-                            ? '#101726'
-                            : '#FFFFFF',
-                          borderColor: isActive
-                            ? colors.primaryDark
-                            : isDark
-                            ? '#1E293B'
-                            : '#CBD5E1',
-                        },
-                      ]}
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setSegmentFilter(tab.id);
-                        flatListRef.current?.scrollToOffset({
-                          offset: 0,
-                          animated: true,
-                        });
-                        fetchData(
-                          1,
-                          false,
-                          perPage,
-                          undefined,
-                          tab.id,
-                          undefined,
-                        );
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.filterTabText,
-                          {
-                            color: isActive
-                              ? '#FFFFFF'
-                              : isDark
-                              ? '#CBD5E1'
-                              : '#475569',
-                            fontWeight: isActive ? '800' : '600',
-                          },
-                        ]}
-                      >
-                        {tab.label}
-                      </Text>
-                      <View
-                        style={[
-                          styles.countBadge,
-                          {
-                            backgroundColor: isActive
-                              ? '#FFFFFF'
-                              : isDark
-                              ? '#1E293B'
-                              : '#F1F5F9',
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.countBadgeText,
-                            {
-                              color: isActive
-                                ? colors.primaryDark
-                                : isDark
-                                ? '#CBD5E1'
-                                : '#64748B',
-                            },
-                          ]}
-                        >
-                          {tab.count}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-
-              {/* Brand Filter Dropdown */}
-              {brands.length > 0 && (
-                <View style={{ paddingHorizontal: 14, paddingTop: 8 }}>
+                <View style={{ flex: 1 }}>
                   <DropdownField
                     compact
-                    searchable
-                    searchPlaceholder="Search brand..."
-                    modalTitle="Filter by Brand"
-                    placeholder="All Brands"
-                    allowClear
-                    clearLabel="All Brands"
-                    value={selectedBrandId === 'All' ? '' : String(selectedBrandId)}
-                    options={brands.map(b => ({
-                      label: b.name,
-                      value: String(b.id),
+                    modalTitle="Filter by Segment"
+                    placeholder="All Segments"
+                    value={segmentFilter}
+                    options={segmentTabs.map(tab => ({
+                      label: `${tab.label} (${tab.count})`,
+                      value: tab.id,
                     }))}
                     onSelect={val => {
-                      const nextId = val ? Number(val) : 'All';
-                      setSelectedBrandId(nextId);
+                      const nextSeg = (val || 'All') as 'All' | '4 Wheeler' | '2 Wheeler';
+                      setSegmentFilter(nextSeg);
                       flatListRef.current?.scrollToOffset({
                         offset: 0,
                         animated: true,
                       });
-                      fetchData(1, false, perPage, undefined, undefined, nextId);
+                      fetchData(1, false, perPage, undefined, nextSeg, undefined);
                     }}
                   />
                 </View>
-              )}
+
+                {brands.length > 0 && (
+                  <View style={{ flex: 1 }}>
+                    <DropdownField
+                      compact
+                      searchable
+                      searchPlaceholder="Search brand..."
+                      modalTitle="Filter by Brand"
+                      placeholder="All Brands"
+                      allowClear
+                      clearLabel="All Brands"
+                      value={selectedBrandId === 'All' ? '' : String(selectedBrandId)}
+                      options={brands.map(b => ({
+                        label: b.name,
+                        value: String(b.id),
+                      }))}
+                      onSelect={val => {
+                        const nextId = val ? Number(val) : 'All';
+                        setSelectedBrandId(nextId);
+                        flatListRef.current?.scrollToOffset({
+                          offset: 0,
+                          animated: true,
+                        });
+                        fetchData(1, false, perPage, undefined, undefined, nextId);
+                      }}
+                    />
+                  </View>
+                )}
+              </View>
             </View>
           </>
         }

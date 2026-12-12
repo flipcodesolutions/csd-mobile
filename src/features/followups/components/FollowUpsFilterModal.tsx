@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { DatePickerModal } from '../../leads/components/DatePickerModal';
+import { DropdownField } from '../../../shared';
 import {
   CANONICAL_CALL_OUTCOMES,
   FollowUpStats,
@@ -420,260 +421,42 @@ export const FollowUpsFilterModal: React.FC<FollowUpsFilterModalProps> = ({
                 </View>
               </View>
 
-              {/* 2. Timing / Due Filter Section */}
+              {/* 2. Timing / Due Filter Section (Dropdown) */}
               <View style={styles.sectionBlock}>
-                <Text
-                  style={[
-                    styles.sectionLabel,
-                    { color: colors.textSecondary },
-                  ]}
-                >
-                  FOLLOW-UP TIMELINE & SCHEDULE
-                </Text>
-                <View style={styles.chipsWrap}>
-                  {timingTabs.map((tab) => {
-                    const isActive = activeTab === tab.id;
-                    return (
-                      <TouchableOpacity
-                        key={tab.id}
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: isActive
-                              ? colors.primary
-                              : isDark
-                              ? '#101726'
-                              : '#F8FAFC',
-                            borderColor: isActive
-                              ? colors.primaryDark
-                              : isDark
-                              ? '#1E293B'
-                              : '#E2E8F0',
-                          },
-                        ]}
-                        onPress={() => {
-                          triggerHaptic('selection');
-                          setActiveTab(tab.id);
-                        }}
-                        activeOpacity={0.7}
-                      >
-                        {isActive && (
-                          <Check
-                            size={12}
-                            color="#FFFFFF"
-                            strokeWidth={3}
-                            style={{ marginRight: 4 }}
-                          />
-                        )}
-                        <Text
-                          style={[
-                            styles.chipText,
-                            {
-                              color: isActive
-                                ? '#FFFFFF'
-                                : colors.textPrimary,
-                              fontWeight: isActive ? '700' : '500',
-                            },
-                          ]}
-                        >
-                          {tab.label}
-                        </Text>
-                        <View
-                          style={[
-                            styles.chipCountBadge,
-                            {
-                              backgroundColor: isActive
-                                ? 'rgba(255, 255, 255, 0.25)'
-                                : isDark
-                                ? '#1E293B'
-                                : '#E2E8F0',
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.chipCountText,
-                              {
-                                color: isActive
-                                  ? '#FFFFFF'
-                                  : colors.textSecondary,
-                              },
-                            ]}
-                          >
-                            {tab.count}
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                <DropdownField
+                  label="FOLLOW-UP TIMELINE & SCHEDULE"
+                  placeholder="Select Timeline"
+                  modalTitle="Select Follow-Up Timeline"
+                  value={activeTab}
+                  options={timingTabs.map((tab) => ({
+                    label: `${tab.label} (${tab.count})`,
+                    value: tab.id,
+                  }))}
+                  onSelect={(val) => {
+                    if (val) setActiveTab(val as FollowUpTab);
+                  }}
+                />
               </View>
 
-              {/* 3. Call Outcome Section */}
+              {/* 3. Call Outcome Section (Dropdown) */}
               <View style={styles.sectionBlock}>
-                <Text
-                  style={[
-                    styles.sectionLabel,
-                    { color: colors.textSecondary },
+                <DropdownField
+                  label="STATUS"
+                  placeholder="All Statuses"
+                  modalTitle="Select Follow-Up Status"
+                  value={selectedOutcome}
+                  options={[
+                    {
+                      label: `All Statuses (${outcomeCounts['all'] ?? 0})`,
+                      value: 'all',
+                    },
+                    ...CANONICAL_CALL_OUTCOMES.map((oc) => ({
+                      label: `${oc} (${outcomeCounts[oc] ?? 0})`,
+                      value: oc,
+                    })),
                   ]}
-                >
-                  STATUS
-                </Text>
-                <View style={styles.chipsWrap}>
-                  {/* Option: All Outcomes */}
-                  <TouchableOpacity
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor:
-                          selectedOutcome === 'all'
-                            ? colors.primary
-                            : isDark
-                            ? '#101726'
-                            : '#F8FAFC',
-                        borderColor:
-                          selectedOutcome === 'all'
-                            ? colors.primaryDark
-                            : isDark
-                            ? '#1E293B'
-                            : '#E2E8F0',
-                      },
-                    ]}
-                    onPress={() => {
-                      triggerHaptic('selection');
-                      setSelectedOutcome('all');
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    {selectedOutcome === 'all' && (
-                      <Check
-                        size={12}
-                        color="#FFFFFF"
-                        strokeWidth={3}
-                        style={{ marginRight: 4 }}
-                      />
-                    )}
-                    <Text
-                      style={[
-                        styles.chipText,
-                        {
-                          color:
-                            selectedOutcome === 'all'
-                              ? '#FFFFFF'
-                              : colors.textPrimary,
-                          fontWeight: selectedOutcome === 'all' ? '700' : '500',
-                        },
-                      ]}
-                    >
-                      All Statuses
-                    </Text>
-                    <View
-                      style={[
-                        styles.chipCountBadge,
-                        {
-                          backgroundColor:
-                            selectedOutcome === 'all'
-                              ? 'rgba(255, 255, 255, 0.25)'
-                              : isDark
-                              ? '#1E293B'
-                              : '#E2E8F0',
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.chipCountText,
-                          {
-                            color:
-                              selectedOutcome === 'all'
-                                ? '#FFFFFF'
-                                : colors.textSecondary,
-                          },
-                        ]}
-                      >
-                        {outcomeCounts['all'] ?? 0}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-
-                  {/* 7 Canonical Outcomes */}
-                  {CANONICAL_CALL_OUTCOMES.map((oc) => {
-                    const isActive = selectedOutcome === oc;
-                    const cnt = outcomeCounts[oc] ?? 0;
-                    return (
-                      <TouchableOpacity
-                        key={oc}
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: isActive
-                              ? colors.primary
-                              : isDark
-                              ? '#101726'
-                              : '#F8FAFC',
-                            borderColor: isActive
-                              ? colors.primaryDark
-                              : isDark
-                              ? '#1E293B'
-                              : '#E2E8F0',
-                          },
-                        ]}
-                        onPress={() => {
-                          triggerHaptic('selection');
-                          setSelectedOutcome(oc);
-                        }}
-                        activeOpacity={0.7}
-                      >
-                        {isActive && (
-                          <Check
-                            size={12}
-                            color="#FFFFFF"
-                            strokeWidth={3}
-                            style={{ marginRight: 4 }}
-                          />
-                        )}
-                        <Text
-                          style={[
-                            styles.chipText,
-                            {
-                              color: isActive
-                                ? '#FFFFFF'
-                                : colors.textPrimary,
-                              fontWeight: isActive ? '700' : '500',
-                            },
-                          ]}
-                        >
-                          {oc}
-                        </Text>
-                        <View
-                          style={[
-                            styles.chipCountBadge,
-                            {
-                              backgroundColor: isActive
-                                ? 'rgba(255, 255, 255, 0.25)'
-                                : isDark
-                                ? '#1E293B'
-                                : '#E2E8F0',
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.chipCountText,
-                              {
-                                color: isActive
-                                  ? '#FFFFFF'
-                                  : colors.textSecondary,
-                              },
-                            ]}
-                          >
-                            {cnt}
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                  onSelect={(val) => setSelectedOutcome(val || 'all')}
+                />
               </View>
             </ScrollView>
 

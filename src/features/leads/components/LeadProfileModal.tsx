@@ -43,9 +43,12 @@ import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { appStorage } from '../../../core/storage/storage';
 import { isSuperAdminRole } from '../../../core/utils/roleUtils';
+import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
 import { CustomerLead, isLeadBookingDone } from '../types';
 import { leadApi } from '../leadService';
 import { quotationApi, quotationService } from '../../quotations/quotationService';
+import { QuotationSheetView } from '../../quotations/components/QuotationSheetView';
+import { QuotationFormData } from '../../quotations/types';
 import followUpService from '../../followups/followUpService';
 import { isValidFollowUpOutcome, normalizeOutcome } from '../../followups/types';
 import { PrintableInvoiceModal } from '../../invoices/components/PrintableInvoiceModal';
@@ -125,6 +128,7 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
   const [fetchedInsurances, setFetchedInsurances] = useState<any[]>([]);
   const [isLoadingSubData, setIsLoadingSubData] = useState(false);
   const [downloadingPdfId, setDownloadingPdfId] = useState<number | null>(null);
+  const [previewQuote, setPreviewQuote] = useState<any | null>(null);
   const [isDeletingFollowUpId, setIsDeletingFollowUpId] = useState<number | null>(null);
   const [isDeletingQuotationId, setIsDeletingQuotationId] = useState<number | null>(null);
   const [selectedInvoiceForBill, setSelectedInvoiceForBill] = useState<InvoiceRecord | null>(null);
@@ -269,14 +273,15 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
     }
   }, [visible, lead, fetchProfileDetails]);
 
-  const handleDownloadPdf = async (quotationId: number) => {
+  const handleDownloadPdf = async (quotationId: number, quotationNo?: string) => {
     try {
       setDownloadingPdfId(quotationId);
       triggerHaptic('selection');
-      await quotationApi.downloadPdf(quotationId);
-      Alert.alert('Quotation PDF', `Quotation #${quotationId} PDF downloaded.`);
+      showSuccessToast('Downloading...', 'Initiating Quotation PDF download.');
+      const path = await quotationService.downloadPdf(quotationId, quotationNo);
+      showSuccessToast('Downloaded', `Saved to ${path}`);
     } catch (err: any) {
-      Alert.alert('Download Error', err?.message || 'Could not download PDF.');
+      showErrorToast('Download Failed', err?.message || 'Could not download PDF.');
     } finally {
       setDownloadingPdfId(null);
     }
@@ -522,19 +527,6 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
               >
                 <Edit3 size={12} color="#FFFFFF" strokeWidth={2.2} />
                 <Text style={styles.actionBtnHeaderText}>Edit Lead</Text>
-              </TouchableOpacity>
-
-              {/* View Full Lead Detail Screen */}
-              <TouchableOpacity
-                style={[styles.actionBtnHeader, { backgroundColor: '#58632A' }]}
-                onPress={() => {
-                  triggerHaptic('selection');
-                  onClose();
-                  (navigation.getParent() as any)?.navigate('LeadDetail', { leadId: lead.id });
-                }}
-              >
-                <Eye size={12} color="#FFFFFF" strokeWidth={2.2} />
-                <Text style={styles.actionBtnHeaderText}>Full Detail View</Text>
               </TouchableOpacity>
 
               {/* Delete Lead Button (Super Admin Only) */}
@@ -1022,7 +1014,7 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
                         <View style={styles.qActionRow}>
                           <TouchableOpacity
                             style={[styles.pdfBtn, { backgroundColor: isDark ? '#1E293B' : '#E0F2FE' }]}
-                            onPress={() => handleDownloadPdf(q.id)}
+                            onPress={() => handleDownloadPdf(q.id, q.quotation_number)}
                             disabled={downloadingPdfId === q.id}
                           >
                             {downloadingPdfId === q.id ? (
@@ -1033,6 +1025,17 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
                                 <Text style={styles.pdfBtnText}>Download PDF</Text>
                               </>
                             )}
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            style={[styles.pdfBtn, { backgroundColor: isDark ? '#1E293B' : '#EFF6FF' }]}
+                            onPress={() => {
+                              triggerHaptic('selection');
+                              setPreviewQuote(q);
+                            }}
+                          >
+                            <Eye size={12} color="#2563EB" />
+                            <Text style={[styles.pdfBtnText, { color: '#2563EB' }]}>View</Text>
                           </TouchableOpacity>
 
                           {isSuperAdmin && (
@@ -1733,6 +1736,60 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
         invoice={selectedInvoiceForBill}
         onClose={() => setSelectedInvoiceForBill(null)}
       />
+
+      {previewQuote && (
+        <QuotationSheetView
+          visible={previewQuote !== null}
+          data={{
+            leadId: lead?.id || null,
+            clientName: lead?.name || previewQuote.customer_name || '',
+            clientMobile: lead?.phone || previewQuote.customer_phone || '',
+            clientEmail: lead?.email || previewQuote.customer_email || '',
+            cityJurisdiction: lead?.city || previewQuote.customer_address || '',
+            quotationDate:
+              previewQuote.quotation_date ||
+              (previewQuote.created_at ? previewQuote.created_at.split('T')[0] : ''),
+            brandId: previewQuote.brand_id || null,
+            brandName: previewQuote.brand_name || lead?.brand_name || '',
+            modelId: previewQuote.model_id || null,
+            modelName: previewQuote.model_name || lead?.model_name || '',
+            variantId: previewQuote.variant_id || null,
+            variantName: previewQuote.variant_name || lead?.variant_name || '',
+            sheetCarTitle: previewQuote.brand_name || lead?.brand_name || '',
+            sheetModelTitle:
+              previewQuote.variant_name ||
+              previewQuote.model_name ||
+              lead?.model_variant ||
+              '',
+            fuelType: previewQuote.fuel_type || 'PETROL',
+            executiveName: previewQuote.executive_name || lead?.assigned_user_name || '',
+            executivePhone: previewQuote.executive_phone || '',
+            breakdown: {
+              csdPrice: String(previewQuote.csd_base_price || previewQuote.ex_showroom_price || ''),
+              gjRto: String(previewQuote.gj_rto || previewQuote.rto_charges || ''),
+              bhRto: String(previewQuote.bh_rto || ''),
+              crtm: String(previewQuote.crtm || ''),
+              insurance: String(previewQuote.insurance_charges || ''),
+              accessories: String(previewQuote.accessories_charges || ''),
+              amc: String(previewQuote.amc || previewQuote.warranty || previewQuote.extended_warranty || ''),
+              msReward: String(previewQuote.ms_rewards || previewQuote.discount_amount || ''),
+              serviceCharge: String(previewQuote.service_charge || ''),
+              modelDifference: String(previewQuote.model_difference || ''),
+              transportation: String(previewQuote.transportation || previewQuote.diff_amt_cash || ''),
+            },
+            grandTotal: Number(
+              previewQuote.final_on_road_price ||
+                previewQuote.grand_total ||
+                previewQuote.total_amount ||
+                previewQuote.total ||
+                0
+            ),
+          } as QuotationFormData}
+          quotationId={previewQuote.id}
+          quotationNo={previewQuote.quotation_number}
+          onClose={() => setPreviewQuote(null)}
+        />
+      )}
     </>
   );
 };

@@ -484,10 +484,11 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
   const handleDownloadPdf = async (quotationId: number, quotationNo?: string) => {
     try {
       setIsDownloadingPdfId(quotationId);
-      await quotationService.downloadPdf(quotationId, quotationNo);
-      Alert.alert('Success', `Quotation #${quotationNo || quotationId} PDF downloaded.`);
+      showSuccessToast('Downloading...', 'Initiating Quotation PDF download.');
+      const path = await quotationService.downloadPdf(quotationId, quotationNo);
+      showSuccessToast('Downloaded', `Saved to ${path}`);
     } catch (err: any) {
-      Alert.alert('Download Error', err?.message || 'Could not download PDF.');
+      showErrorToast('Download Failed', err?.message || 'Could not download PDF.');
     } finally {
       setIsDownloadingPdfId(null);
     }
