@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Animated,
   Image,
+  ImageBackground,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -11,8 +12,10 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AlertCircle,
   ArrowRight,
@@ -21,14 +24,13 @@ import {
   EyeOff,
   Lock,
   Mail,
-  ShieldCheck,
 } from 'lucide-react-native';
-import Svg, { Circle, Line } from 'react-native-svg';
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { extractApiErrorMessage } from '../../core/utils/followUpOptions';
 import { FieldValidationTip } from '../../shared';
 import { authApi } from './authService';
+import { ForgotPasswordModal } from './ForgotPasswordModal';
 
 interface Props {
   onBackToSplash?: () => void;
@@ -40,6 +42,8 @@ export const LoginScreen: React.FC<Props> = ({
   onLoginSuccess,
 }) => {
   const { colors, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { height: screenHeight } = useWindowDimensions();
 
   // Form State
   const [email, setEmail] = useState('');
@@ -51,6 +55,7 @@ export const LoginScreen: React.FC<Props> = ({
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   const [isLoading, setIsLoading] = useState(false);
+  const [showForgotModal, setShowForgotModal] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{
     email?: string;
     password?: string;
@@ -196,156 +201,74 @@ export const LoginScreen: React.FC<Props> = ({
     }
   };
 
-  const heroBg = isDark ? '#0B1220' : '#131B2E';
-  const primaryBtnBg = isDark ? '#596E2C' : '#4A5D23';
-  const primaryBtnBorder = isDark ? '#8B9B4C' : '#33450D';
-  const goldAccent = isDark ? '#C5A059' : '#D4AF37';
+  const primaryBtnBg = '#58632A';
+  const primaryBtnBorder = '#465020';
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.container, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <ImageBackground
+      source={require('../../../assets/loginbackground.jpeg')}
+      style={styles.bgImage}
+      resizeMode="stretch"
     >
-      <View
-        ref={scrollContainerRef}
-        collapsable={false}
+      <KeyboardAvoidingView
         style={styles.container}
-        onLayout={() => {
-          if (keyboardHeightRef.current === 0) {
-            scrollContainerRef.current?.measureInWindow((_x, y, _w, h) => {
-              if (h > 0) baseScrollBottomRef.current = y + h;
-            });
-          }
-        }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView
-          ref={scrollViewRef}
-          onScroll={e => {
-            currentScrollYRef.current = e.nativeEvent.contentOffset.y;
+        <View
+          ref={scrollContainerRef}
+          collapsable={false}
+          style={styles.container}
+          onLayout={() => {
+            if (keyboardHeightRef.current === 0) {
+              scrollContainerRef.current?.measureInWindow((_x, y, _w, h) => {
+                if (h > 0) baseScrollBottomRef.current = y + h;
+              });
+            }
           }}
-          scrollEventThrottle={16}
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: keyboardHeight > 0 ? keyboardHeight + 48 : 28 },
-          ]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          bounces={false}
         >
-          {/* Top Executive Hero Banner */}
-          <View style={[styles.heroBanner, { backgroundColor: heroBg }]}>
-            {/* Subtle Decorative Geometric Backdrop */}
-            <View style={styles.heroSvgWrap} pointerEvents="none">
-              <Svg width="100%" height="100%" viewBox="0 0 400 240">
-                <Circle
-                  cx="350"
-                  cy="30"
-                  r="115"
-                  stroke="#C5A059"
-                  strokeWidth="1"
-                  strokeOpacity="0.18"
-                  fill="none"
-                />
-                <Circle
-                  cx="350"
-                  cy="30"
-                  r="80"
-                  stroke="#8B9B4C"
-                  strokeWidth="1"
-                  strokeOpacity="0.22"
-                  fill="none"
-                />
-                <Circle
-                  cx="45"
-                  cy="195"
-                  r="75"
-                  stroke="#FFFFFF"
-                  strokeWidth="1"
-                  strokeOpacity="0.06"
-                  fill="none"
-                />
-                <Line
-                  x1="0"
-                  y1="210"
-                  x2="400"
-                  y2="130"
-                  stroke="#C5A059"
-                  strokeWidth="0.8"
-                  strokeOpacity="0.1"
-                />
-              </Svg>
-            </View>
-
-            {/* Top Bar: Dealership Tag */}
-            <View style={styles.heroTopRow}>
-              <View style={styles.portalPill}>
-                <ShieldCheck size={13} color={goldAccent} strokeWidth={2.3} />
-                <Text style={[styles.portalPillText, { color: goldAccent }]}>
-                  CSD DEALERSHIP PORTAL
-                </Text>
-              </View>
-            </View>
-
-            {/* Brand Emblem + Title */}
+          <ScrollView
+            ref={scrollViewRef}
+            onScroll={e => {
+              currentScrollYRef.current = e.nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={16}
+            contentContainerStyle={[
+              styles.scrollContent,
+              {
+                paddingTop: insets.top + Math.max(40, Math.round(screenHeight * 0.07)),
+                paddingBottom:
+                  keyboardHeight > 0
+                    ? keyboardHeight + 36
+                    : insets.bottom + Math.max(28, Math.round(screenHeight * 0.14)),
+              },
+            ]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
+            {/* Clean Login Content Over Background */}
             <Animated.View
               style={[
-                styles.brandHeader,
+                styles.formContainer,
                 {
                   opacity: fadeAnim,
                   transform: [{ translateY: slideAnim }],
                 },
               ]}
             >
-              <View
-                style={[
-                  styles.logoBadge,
-                  { borderColor: 'rgba(197, 160, 89, 0.45)' },
-                ]}
-              >
+              {/* Centered Brand Logo */}
+              <View style={styles.logoWrap}>
                 <Image
                   source={require('../../../assets/logo.png')}
                   style={styles.logo}
                   resizeMode="contain"
                 />
               </View>
-              <Text style={styles.brandTitle}>
-                Defence <Text style={{ color: '#F59E0B' }}>Autolink</Text>
-              </Text>
-              <Text style={styles.brandTagline}>
-                Executive Automotive Sales &amp; Delivery Suite
-              </Text>
-            </Animated.View>
-          </View>
 
-          {/* Overlapping Main Sign-In Card */}
-          <Animated.View
-            style={[
-              styles.cardWrapper,
-              {
-                opacity: fadeAnim,
-                transform: [{ translateY: slideAnim }],
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: colors.card,
-                  borderColor: colors.border,
-                  shadowColor: colors.shadowColor,
-                },
-              ]}
-            >
-              <View style={styles.cardHeader}>
-                <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>
-                  Welcome Back
-                </Text>
-                <Text
-                  style={[styles.cardSubtitle, { color: colors.textSecondary }]}
-                >
-                  Sign in with your dealership account to continue
-                </Text>
+              {/* Left-Aligned Heading */}
+              <View style={styles.headerBlock}>
+                <Text style={styles.title}>Sign In</Text>
+                <Text style={styles.subtitle}>Access your CRM workspace</Text>
               </View>
 
               {/* Error Banner */}
@@ -402,37 +325,33 @@ export const LoginScreen: React.FC<Props> = ({
 
               {/* Email Input */}
               <View style={styles.inputGroup}>
-                <Text style={[styles.label, { color: colors.textPrimary }]}>
-                  Email Address
-                </Text>
                 <View
                   style={[
                     styles.inputShell,
                     {
-                      backgroundColor: isDark ? '#101726' : '#F8FAFC',
                       borderColor: fieldErrors.email
                         ? '#EA580C'
                         : focusedField === 'email'
-                          ? colors.primary
-                          : colors.inputBorder,
+                          ? primaryBtnBg
+                          : '#CBD5E1',
                     },
                   ]}
                 >
                   <Mail
-                    size={17}
+                    size={18}
                     color={
                       fieldErrors.email
                         ? '#EA580C'
                         : focusedField === 'email'
-                          ? colors.primary
-                          : colors.textMuted
+                          ? primaryBtnBg
+                          : '#475569'
                     }
                     strokeWidth={2}
                   />
                   <TextInput
-                    style={[styles.inputField, { color: colors.textPrimary }]}
+                    style={styles.inputField}
                     placeholder="name@dealership.com"
-                    placeholderTextColor={colors.inputPlaceholder}
+                    placeholderTextColor="#94A3B8"
                     value={email}
                     onChangeText={text => {
                       setEmail(text);
@@ -464,38 +383,34 @@ export const LoginScreen: React.FC<Props> = ({
                 collapsable={false}
                 style={styles.inputGroup}
               >
-                <Text style={[styles.label, { color: colors.textPrimary }]}>
-                  Password
-                </Text>
                 <View
                   style={[
                     styles.inputShell,
                     {
-                      backgroundColor: isDark ? '#101726' : '#F8FAFC',
                       borderColor: fieldErrors.password
                         ? '#EA580C'
                         : focusedField === 'password'
-                          ? colors.primary
-                          : colors.inputBorder,
+                          ? primaryBtnBg
+                          : '#CBD5E1',
                     },
                   ]}
                 >
                   <Lock
-                    size={17}
+                    size={18}
                     color={
                       fieldErrors.password
                         ? '#EA580C'
                         : focusedField === 'password'
-                          ? colors.primary
-                          : colors.textMuted
+                          ? primaryBtnBg
+                          : '#475569'
                     }
                     strokeWidth={2}
                   />
                   <TextInput
                     ref={passwordInputRef}
-                    style={[styles.inputField, { color: colors.textPrimary }]}
-                    placeholder="Enter your password"
-                    placeholderTextColor={colors.inputPlaceholder}
+                    style={styles.inputField}
+                    placeholder="••••••••"
+                    placeholderTextColor="#94A3B8"
                     value={password}
                     onChangeText={text => {
                       setPassword(text);
@@ -527,21 +442,27 @@ export const LoginScreen: React.FC<Props> = ({
                     style={styles.eyeBtn}
                   >
                     {showPassword ? (
-                      <EyeOff
-                        size={17}
-                        color={colors.textSecondary}
-                        strokeWidth={2}
-                      />
+                      <EyeOff size={18} color="#475569" strokeWidth={2} />
                     ) : (
-                      <Eye
-                        size={17}
-                        color={colors.textSecondary}
-                        strokeWidth={2}
-                      />
+                      <Eye size={18} color="#475569" strokeWidth={2} />
                     )}
                   </TouchableOpacity>
                 </View>
                 <FieldValidationTip message={fieldErrors.password} />
+              </View>
+
+              {/* Forgot Password Link */}
+              <View style={styles.forgotRow}>
+                <TouchableOpacity
+                  onPress={() => {
+                    triggerHaptic('selection');
+                    setShowForgotModal(true);
+                  }}
+                  disabled={isLoading}
+                  hitSlop={{ top: 6, bottom: 6, left: 10, right: 10 }}
+                >
+                  <Text style={styles.forgotLinkText}>Forgot Password?</Text>
+                </TouchableOpacity>
               </View>
 
               {/* Primary Sign In CTA */}
@@ -550,7 +471,7 @@ export const LoginScreen: React.FC<Props> = ({
                   style={[
                     styles.submitBtn,
                     {
-                      marginTop: 6,
+                      marginTop: 8,
                       backgroundColor: primaryBtnBg,
                       borderColor: primaryBtnBorder,
                     },
@@ -570,141 +491,83 @@ export const LoginScreen: React.FC<Props> = ({
                   )}
                 </TouchableOpacity>
               </View>
-            </View>
 
-            {/* Footer */}
-            <View style={styles.footer}>
-              <Text style={[styles.footerText, { color: colors.textMuted }]}>
-                Defence Autolink • CSD Dealership CRM
-              </Text>
+              {/* Optional Replay Intro Link */}
               {onBackToSplash && (
-                <TouchableOpacity
-                  onPress={onBackToSplash}
-                  disabled={isLoading}
-                  hitSlop={{ top: 6, bottom: 6, left: 10, right: 10 }}
-                >
-                  <Text
-                    style={[styles.splashLinkText, { color: colors.primary }]}
+                <View style={styles.footer}>
+                  <TouchableOpacity
+                    onPress={onBackToSplash}
+                    disabled={isLoading}
+                    hitSlop={{ top: 6, bottom: 6, left: 10, right: 10 }}
                   >
-                    Replay Intro
-                  </Text>
-                </TouchableOpacity>
+                    <Text
+                      style={[styles.splashLinkText, { color: primaryBtnBg }]}
+                    >
+                      Replay Intro
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               )}
-            </View>
-          </Animated.View>
-        </ScrollView>
-      </View>
-    </KeyboardAvoidingView>
+            </Animated.View>
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+
+    <ForgotPasswordModal
+      visible={showForgotModal}
+      initialEmail={email}
+      onClose={() => setShowForgotModal(false)}
+      onPasswordResetSuccess={resetEmail => {
+        setEmail(resetEmail);
+        setPassword('');
+        setErrorMessage('');
+        setSuccessMessage(
+          'Password updated! You can now sign in with your new password.',
+        );
+      }}
+    />
+    </ImageBackground>
   );
 };
 
 const styles = StyleSheet.create({
+  bgImage: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
+  },
   container: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    paddingBottom: 28,
+    paddingHorizontal: 24,
   },
-  heroBanner: {
-    paddingTop: 18,
-    paddingHorizontal: 20,
-    paddingBottom: 56,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    overflow: 'hidden',
+  formContainer: {
+    width: '100%',
   },
-  heroSvgWrap: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-  },
-  heroTopRow: {
-    flexDirection: 'row',
+  logoWrap: {
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 18,
-  },
-  portalPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(197, 160, 89, 0.3)',
-  },
-  portalPillText: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1,
-  },
-  brandHeader: {
-    alignItems: 'center',
-  },
-  logoBadge: {
-    width: 112,
-    height: 76,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 8,
-    marginBottom: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 6,
+    marginBottom: 24,
   },
   logo: {
-    width: '100%',
-    height: '100%',
+    width: 175,
+    height: 115,
   },
-  brandTitle: {
-    fontSize: 25,
+  headerBlock: {
+    marginBottom: 22,
+  },
+  title: {
+    fontSize: 28,
     fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.4,
+    color: '#0F172A',
+    letterSpacing: -0.4,
   },
-  brandTagline: {
-    fontSize: 12,
-    color: '#94A3B8',
-    marginTop: 4,
+  subtitle: {
+    fontSize: 15,
     fontWeight: '500',
-    letterSpacing: 0.3,
-    textAlign: 'center',
-  },
-  cardWrapper: {
-    paddingHorizontal: 18,
-    marginTop: -30,
-  },
-  card: {
-    borderRadius: 22,
-    borderWidth: 1,
-    padding: 22,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 18,
-    elevation: 6,
-  },
-  cardHeader: {
-    marginBottom: 18,
-  },
-  cardTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.2,
-  },
-  cardSubtitle: {
-    fontSize: 12.5,
+    color: '#475569',
     marginTop: 4,
-    lineHeight: 18,
   },
   bannerBox: {
     flexDirection: 'row',
@@ -723,41 +586,52 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   inputGroup: {
-    marginBottom: 15,
-  },
-  label: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    marginBottom: 7,
-    letterSpacing: 0.2,
+    marginBottom: 14,
   },
   inputShell: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    height: 48,
+    gap: 12,
+    height: 52,
     borderRadius: 12,
     borderWidth: 1.2,
-    paddingHorizontal: 13,
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    paddingHorizontal: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
   },
   inputField: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '500',
+    color: '#0F172A',
     paddingVertical: 0,
   },
   eyeBtn: {
     padding: 4,
   },
+  forgotRow: {
+    alignItems: 'flex-end',
+    marginTop: -4,
+    marginBottom: 8,
+  },
+  forgotLinkText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#58632A',
+  },
   submitBtn: {
-    height: 50,
-    borderRadius: 14,
+    height: 52,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#33450D',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
+    shadowOpacity: 0.24,
     shadowRadius: 8,
     elevation: 4,
   },
@@ -771,59 +645,16 @@ const styles = StyleSheet.create({
   },
   submitBtnText: {
     color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  demoSection: {
-    marginTop: 18,
-    alignItems: 'center',
-  },
-  demoToggleBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  demoToggleText: {
-    fontSize: 11.5,
+    fontSize: 16,
     fontWeight: '700',
-  },
-  demoGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 12,
-  },
-  demoChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  demoChipText: {
-    fontSize: 11.5,
-    fontWeight: '700',
+    letterSpacing: 0.3,
   },
   footer: {
     alignItems: 'center',
-    marginTop: 22,
-    gap: 6,
-  },
-  footerText: {
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 0.3,
+    marginTop: 18,
   },
   splashLinkText: {
-    fontSize: 11.5,
+    fontSize: 12.5,
     fontWeight: '700',
   },
 });

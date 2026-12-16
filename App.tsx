@@ -95,23 +95,15 @@ function MainApp() {
   // 2. Login Screen
   if (!isLoggedIn) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-        <View
-          style={{ height: insets.top, backgroundColor: colors.background }}
-        />
-        <View style={{ flex: 1 }}>
-          <LoginScreen
-            onBackToSplash={() => setIsSplashDone(false)}
-            onLoginSuccess={(email, user) => {
-              setCurrentUserEmail(email);
-              if (user?.role) setCurrentUserRole(user.role);
-              setIsLoggedIn(true);
-            }}
-          />
-        </View>
-        <View
-          style={{ height: insets.bottom, backgroundColor: colors.background }}
+      <View style={styles.container}>
+        <StatusBar barStyle="dark-content" />
+        <LoginScreen
+          onBackToSplash={() => setIsSplashDone(false)}
+          onLoginSuccess={(email, user) => {
+            setCurrentUserEmail(email);
+            if (user?.role) setCurrentUserRole(user.role);
+            setIsLoggedIn(true);
+          }}
         />
       </View>
     );

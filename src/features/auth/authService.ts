@@ -107,6 +107,36 @@ export const authService = {
     return response.data;
   },
 
+  forgotPassword: async (email: string) => {
+    const response = await api.post('/auth/forgot-password', {
+      email: email.trim(),
+    });
+    return response.data;
+  },
+
+  verifyOtp: async (email: string, otp: string) => {
+    const response = await api.post('/auth/verify-otp', {
+      email: email.trim(),
+      otp,
+    });
+    return response.data;
+  },
+
+  resetPassword: async (payload: {
+    email: string;
+    token: string;
+    password: string;
+    password_confirmation: string;
+  }) => {
+    const response = await api.post('/auth/reset-password', {
+      email: payload.email.trim(),
+      token: payload.token,
+      password: payload.password,
+      password_confirmation: payload.password_confirmation,
+    });
+    return response.data;
+  },
+
   restoreSession: async () => {
     const token = await appStorage.getToken();
     if (token) {
