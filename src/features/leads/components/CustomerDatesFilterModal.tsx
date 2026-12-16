@@ -9,17 +9,14 @@ import {
 } from 'react-native';
 import {
   Calendar,
-  Check,
   RotateCcw,
   SlidersHorizontal,
   X,
-  Cake,
-  Heart,
-  Users,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
+import { DropdownField } from '../../../shared';
 
 export type DateFilterType = 'all' | 'missing_dob' | 'missing_anniversary' | 'missing_both' | 'has_both';
 export type DateFieldOption = 'any' | 'birth_date' | 'anniversary_date' | 'created_at';
@@ -51,12 +48,12 @@ interface CustomerDatesFilterModalProps {
   ) => void;
 }
 
-const FILTER_PRESETS: { key: DateFilterType; label: string; icon: any; color: string }[] = [
-  { key: 'all', label: 'All Leads', icon: Users, color: '#58632A' },
-  { key: 'missing_dob', label: 'Missing Birth Date', icon: Cake, color: '#E11D48' },
-  { key: 'missing_anniversary', label: 'Missing Anniversary', icon: Heart, color: '#2563EB' },
-  { key: 'missing_both', label: 'Missing Both Dates', icon: Calendar, color: '#DC2626' },
-  { key: 'has_both', label: 'Has Both Dates', icon: Check, color: '#16A34A' },
+const FILTER_PRESETS: { key: DateFilterType; label: string }[] = [
+  { key: 'all', label: 'All Leads' },
+  { key: 'missing_dob', label: 'Missing Birth Date' },
+  { key: 'missing_anniversary', label: 'Missing Anniversary' },
+  { key: 'missing_both', label: 'Missing Both Dates' },
+  { key: 'has_both', label: 'Has Both Dates' },
 ];
 
 const DATE_FIELD_OPTIONS: { key: DateFieldOption; label: string; hint: string }[] = [
@@ -242,98 +239,21 @@ export const CustomerDatesFilterModal: React.FC<CustomerDatesFilterModalProps> =
                 Quickly target leads with missing or populated celebration dates
               </Text>
 
-              <View style={styles.presetsList}>
-                {FILTER_PRESETS.map((preset) => {
-                  const Icon = preset.icon;
-                  const isSelected = localFilters.filterType === preset.key;
-                  const count = getPresetCount(preset.key);
-
-                  return (
-                    <TouchableOpacity
-                      key={preset.key}
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setLocalFilters((prev) => ({ ...prev, filterType: preset.key }));
-                      }}
-                      activeOpacity={0.7}
-                      style={[
-                        styles.presetCard,
-                        {
-                          backgroundColor: isSelected
-                            ? isDark
-                              ? '#1E293B'
-                              : '#F4F7EB'
-                            : isDark
-                              ? '#0F172A'
-                              : '#F8FAFC',
-                          borderColor: isSelected
-                            ? '#58632A'
-                            : isDark
-                              ? '#1E293B'
-                              : '#E2E8F0',
-                        },
-                      ]}
-                    >
-                      <View style={styles.presetLeft}>
-                        <View
-                          style={[
-                            styles.presetIconWrap,
-                            { backgroundColor: `${preset.color}18` },
-                          ]}
-                        >
-                          <Icon size={16} color={preset.color} strokeWidth={2.2} />
-                        </View>
-                        <Text
-                          style={[
-                            styles.presetLabel,
-                            {
-                              color: isSelected
-                                ? '#58632A'
-                                : colors.textPrimary,
-                              fontWeight: isSelected ? '700' : '500',
-                            },
-                          ]}
-                        >
-                          {preset.label}
-                        </Text>
-                      </View>
-
-                      <View style={styles.presetRight}>
-                        <View
-                          style={[
-                            styles.countPill,
-                            {
-                              backgroundColor: isSelected
-                                ? '#58632A'
-                                : isDark
-                                  ? '#334155'
-                                  : '#E2E8F0',
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.countPillText,
-                              {
-                                color: isSelected
-                                  ? '#FFFFFF'
-                                  : colors.textSecondary,
-                              },
-                            ]}
-                          >
-                            {count}
-                          </Text>
-                        </View>
-                        {isSelected && (
-                          <View style={styles.selectedTick}>
-                            <Check size={14} color="#58632A" strokeWidth={3} />
-                          </View>
-                        )}
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <DropdownField
+                modalTitle="Customer Date Status"
+                value={localFilters.filterType}
+                options={FILTER_PRESETS.map((preset) => ({
+                  label: preset.label,
+                  value: preset.key,
+                  subtitle: `${getPresetCount(preset.key)} customers`,
+                }))}
+                onSelect={(value) =>
+                  setLocalFilters((prev) => ({
+                    ...prev,
+                    filterType: value as DateFilterType,
+                  }))
+                }
+              />
             </View>
 
             {/* Section 2: Date Field Selector */}
@@ -345,50 +265,21 @@ export const CustomerDatesFilterModal: React.FC<CustomerDatesFilterModalProps> =
                 Select which date column applies to the range below
               </Text>
 
-              <View style={styles.dateFieldChipsRow}>
-                {DATE_FIELD_OPTIONS.map((opt) => {
-                  const isSelected = localFilters.dateField === opt.key;
-                  return (
-                    <TouchableOpacity
-                      key={opt.key}
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setLocalFilters((prev) => ({ ...prev, dateField: opt.key }));
-                      }}
-                      activeOpacity={0.7}
-                      style={[
-                        styles.fieldChip,
-                        {
-                          backgroundColor: isSelected
-                            ? '#58632A'
-                            : isDark
-                              ? '#0F172A'
-                              : '#F1F5F9',
-                          borderColor: isSelected
-                            ? '#58632A'
-                            : isDark
-                              ? '#1E293B'
-                              : '#CBD5E1',
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.fieldChipText,
-                          {
-                            color: isSelected
-                              ? '#FFFFFF'
-                              : colors.textPrimary,
-                            fontWeight: isSelected ? '700' : '500',
-                          },
-                        ]}
-                      >
-                        {opt.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <DropdownField
+                modalTitle="Filter Date Field"
+                value={localFilters.dateField}
+                options={DATE_FIELD_OPTIONS.map((option) => ({
+                  label: option.label,
+                  value: option.key,
+                  subtitle: option.hint,
+                }))}
+                onSelect={(value) =>
+                  setLocalFilters((prev) => ({
+                    ...prev,
+                    dateField: value as DateFieldOption,
+                  }))
+                }
+              />
             </View>
 
             {/* Section 3: Date Range (From - To) */}

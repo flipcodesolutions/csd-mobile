@@ -13,7 +13,7 @@ interface SendQuotationScreenProps {
 
 export const SendQuotationScreen: React.FC<SendQuotationScreenProps> = ({
   onOpenDrawer,
-  initialTab = 'builder',
+  initialTab = 'archive',
   prefilledLeadId,
   route,
   navigation,
@@ -22,12 +22,9 @@ export const SendQuotationScreen: React.FC<SendQuotationScreenProps> = ({
 
   const effectiveLeadId = route?.params?.leadId || prefilledLeadId;
 
-  // If a lead is passed via route params, always open builder view
   useEffect(() => {
-    if (effectiveLeadId) {
-      setActiveView('builder');
-    }
-  }, [effectiveLeadId]);
+    setActiveView(effectiveLeadId ? 'builder' : initialTab);
+  }, [effectiveLeadId, initialTab]);
 
   return (
     <View style={styles.container}>

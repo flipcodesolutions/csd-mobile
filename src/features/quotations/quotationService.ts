@@ -248,4 +248,166 @@ export const quotationApi = {
 };
 
 export const quotationService = quotationApi;
+/**
+ * Build QuotationFormData for QuotationSheetView from a saved Quotation record.
+ * Parses line-items (`q.items`) as well as flat breakdown fields, with optional lead fallback.
+ */
+export function buildFormDataFromQuotation(q: any, leadFallback?: any): QuotationFormData {
+  const items: any[] = Array.isArray(q?.items) ? q.items : [];
+  const getVal = (nameKeywords: string[]) => {
+    for (const kw of nameKeywords) {
+      const match = items.find((i: any) =>
+        i?.item_name?.toLowerCase().includes(kw.toLowerCase()),
+      );
+      if (match) {
+        const val = match.total ?? match.unit_price ?? match.price;
+        if (val !== undefined && val !== null && String(val) !== '') {
+          return String(val);
+        }
+      }
+    }
+    return '';
+  };
+
+  const firstItem = items[0];
+
+  const clientName =
+    q?.customer_name ||
+    q?.client_name ||
+    q?.lead?.name ||
+    q?.customer?.name ||
+    leadFallback?.name ||
+    '';
+
+  const clientMobile =
+    q?.customer_phone ||
+    q?.client_mobile ||
+    q?.lead?.phone ||
+    leadFallback?.phone ||
+    '';
+
+  const clientEmail =
+    q?.customer_email ||
+    q?.client_email ||
+    q?.lead?.email ||
+    leadFallback?.email ||
+    '';
+
+  const cityJurisdiction =
+    q?.customer_address ||
+    q?.city ||
+    q?.lead?.city ||
+    leadFallback?.city ||
+    '';
+
+  const executiveName =
+    q?.executive_name ||
+    q?.user?.name ||
+    q?.created_by_name ||
+    q?.creator?.name ||
+    leadFallback?.assigned_user_name ||
+    'Admin User';
+
+  const executivePhone =
+    q?.executive_phone ||
+    q?.user?.phone ||
+    q?.user?.mobile ||
+    q?.creator?.phone ||
+    '+91 98000 11111';
+
+  const csdPriceVal = String(
+    [
+      q?.csd_base_price,
+      q?.ex_showroom_price,
+      q?.subtotal,
+      firstItem?.unit_price,
+      firstItem?.price,
+      firstItem?.total,
+    ].find((value) => {
+      const amount = Number(String(value ?? '').replace(/[^0-9.-]/g, ''));
+      return Number.isFinite(amount) && amount > 0;
+    }) ?? 0,
+  );
+
+  const gjRtoVal =
+    getVal(['gujarat', 'gj rto', 'gj_rto', 'rto & registration', 'rto']) ||
+    String(q?.gj_rto || q?.rto_charges || '');
+
+  const bhRtoVal =
+    getVal(['bh series', 'bh rto', 'bh_rto', 'bh']) || String(q?.bh_rto || '');
+
+  const crtmVal = getVal(['crtm']) || String(q?.crtm || '');
+
+  const insuranceVal =
+    getVal(['insurance', 'zero-dep']) ||
+    String(q?.insurance_charges || q?.insurance || '');
+
+  const accessoriesVal =
+    getVal(['accessories', 'accessory']) ||
+    String(q?.accessories_charges || q?.accessories || '');
+
+  const amcVal =
+    getVal(['amc', 'warranty', 'extended']) ||
+    String(q?.amc || q?.warranty || q?.extended_warranty || q?.warranty_tenure || '');
+
+  const msRewardVal =
+    getVal(['ms rewards', 'reword', 'reward', 'm.s']) ||
+    String(q?.ms_rewards || q?.ms_reward || q?.ms_reword || q?.discount_amount || q?.discount || '');
+
+  const serviceChargeVal =
+    getVal(['service charge']) || String(q?.service_charge || '');
+
+  const modelDifferenceVal =
+    getVal(['model difference']) || String(q?.model_difference || '');
+
+  const transportationVal =
+    getVal(['transportation', 'difference', 'cash adjustment', 'diff_amt_cash', 'diff']) ||
+    String(q?.transportation || q?.diff_amt_cash || '');
+
+  return {
+    leadId: q?.lead_id || leadFallback?.id || null,
+    clientName,
+    clientMobile,
+    clientEmail,
+    cityJurisdiction,
+    quotationDate: q?.quotation_date || q?.created_at?.slice(0, 10) || '',
+    brandId: q?.brand_id || null,
+    brandName: q?.brand_name || leadFallback?.brand_name || '',
+    modelId: q?.model_id || null,
+    modelName: q?.model_name || leadFallback?.model_name || '',
+    variantId: q?.variant_id || null,
+    variantName: q?.variant_name || leadFallback?.variant_name || '',
+    sheetCarTitle:
+      q?.brand_name ||
+      leadFallback?.brand_name ||
+      firstItem?.item_name?.split('–')[0]?.trim() ||
+      '',
+    sheetModelTitle:
+      q?.variant_name ||
+      q?.model_name ||
+      leadFallback?.model_variant ||
+      firstItem?.item_name?.split('–')[1]?.trim() ||
+      '',
+    fuelType: q?.fuel_type || 'PETROL',
+    executiveName,
+    executivePhone,
+    breakdown: {
+      csdPrice: csdPriceVal,
+      gjRto: gjRtoVal,
+      bhRto: bhRtoVal,
+      crtm: crtmVal,
+      insurance: insuranceVal,
+      accessories: accessoriesVal,
+      amc: amcVal,
+      msReward: msRewardVal,
+      serviceCharge: serviceChargeVal,
+      modelDifference: modelDifferenceVal,
+      transportation: transportationVal,
+    },
+    grandTotal: Number(
+      q?.final_on_road_price || q?.grand_total || q?.total_amount || q?.total || 0,
+    ),
+  };
+}
+
 export default quotationService;

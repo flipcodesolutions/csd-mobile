@@ -46,6 +46,9 @@ import { InsuranceDetailModal } from './components/InsuranceDetailModal';
 import { InsuranceFilterModal } from './components/InsuranceFilterModal';
 import { RenewPolicyModal } from './components/RenewPolicyModal';
 import { formatIndianCurrency, insuranceService } from './insuranceService';
+import { LeadProfileModal } from '../leads/components/LeadProfileModal';
+import { leadApi } from '../leads/leadService';
+import { CustomerLead } from '../leads/types';
 import { InsurancePagination, InsuranceRecord } from './types';
 
 export const InsuranceRecordsScreen: React.FC = () => {
@@ -77,6 +80,46 @@ export const InsuranceRecordsScreen: React.FC = () => {
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showRenewModal, setShowRenewModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [profileLead, setProfileLead] = useState<CustomerLead | null>(null);
+
+  const handleOpenCustomerProfile = async (item: InsuranceRecord) => {
+    triggerHaptic('selection');
+    const directLeadId =
+      (item as any).lead_id ||
+      (item as any).customer_id ||
+      (item.deal as any)?.lead_id ||
+      null;
+    const phone = item.customer_phone || item.customer_number || '';
+    const fallbackLead: CustomerLead = {
+      id: directLeadId ? Number(directLeadId) : item.id,
+      name: item.customer_name || 'Customer',
+      phone,
+      email: item.customer_email || '',
+      city: item.customer_city || item.customer_address || '',
+      vehicle_segment: '4 Wheeler',
+      model_variant: item.model_variant || item.vehicle_name || '',
+      priority: 'Hot',
+      status_name: 'Booked',
+    };
+    setProfileLead(fallbackLead);
+
+    if (directLeadId) {
+      try {
+        const res = await leadApi.getById(Number(directLeadId));
+        const full = res?.data || res;
+        if (full && full.id) setProfileLead(full);
+      } catch {}
+    } else if (phone || item.customer_name) {
+      try {
+        const res = await leadApi.getAll({
+          search: phone || item.customer_name,
+          per_page: 5,
+        });
+        const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+        if (list.length > 0) setProfileLead(list[0]);
+      } catch {}
+    }
+  };
 
   const toIsoDate = (displayStr?: string): string => {
     if (!displayStr) return '';
@@ -319,43 +362,23 @@ export const InsuranceRecordsScreen: React.FC = () => {
         {/* Customer Info */}
         <View style={styles.customerRow}>
           <View style={{ flex: 1 }}>
-            {(() => {
-              const leadId = (item as any).lead_id || (item as any).customer_id || (item.deal as any)?.lead_id;
-              return leadId ? (
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    triggerHaptic('impactLight');
-                    const parentNav = navigation.getParent();
-                    if (parentNav) parentNav.navigate('LeadDetail', { leadId });
-                    else navigation.navigate('LeadDetail', { leadId });
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.customerName,
-                      {
-                        color: isDark ? '#60A5FA' : '#2563EB',
-                        textDecorationLine: 'underline',
-                      },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {item.customer_name}
-                  </Text>
-                </TouchableOpacity>
-              ) : (
-                <Text
-                  style={[
-                    styles.customerName,
-                    { color: isDark ? '#F1F5F9' : '#0F172A' },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {item.customer_name}
-                </Text>
-              );
-            })()}
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => handleOpenCustomerProfile(item)}
+            >
+              <Text
+                style={[
+                  styles.customerName,
+                  {
+                    color: isDark ? '#60A5FA' : '#2563EB',
+                    textDecorationLine: 'underline',
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {item.customer_name || 'Customer'}
+              </Text>
+            </TouchableOpacity>
             <Text
               style={[
                 styles.customerSub,
@@ -931,6 +954,23 @@ export const InsuranceRecordsScreen: React.FC = () => {
         }}
         onSuccess={() => {
           loadData(1, false, searchTerm, statusFilter, fromDate, toDate);
+        }}
+      />
+
+      {/* Lead 360 Profile Modal (same as Leads screen) */}
+      <LeadProfileModal
+        visible={profileLead !== null}
+        lead={profileLead}
+        onClose={() => setProfileLead(null)}
+        onCall={(phone) => {
+          if (phone) Linking.openURL(`tel:${phone}`).catch(() => {});
+        }}
+        onConvertToDeal={() => setProfileLead(null)}
+        onSendQuotation={(ld) => {
+          setProfileLead(null);
+          if (ld?.id) {
+            navigation.navigate('send-quotation', { leadId: ld.id });
+          }
         }}
       />
     </View>

@@ -16,19 +16,12 @@ import {
 import {
   AlertCircle,
   ArrowRight,
-  BarChart3,
-  Briefcase,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  ClipboardList,
-  Crown,
   Eye,
   EyeOff,
   Lock,
   Mail,
   ShieldCheck,
-  UserCheck,
 } from 'lucide-react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { useTheme } from '../../core/theme/ThemeContext';
@@ -42,14 +35,6 @@ interface Props {
   onLoginSuccess?: (email: string, user?: any) => void;
 }
 
-const DEMO_ROLES = [
-  { label: 'Super Admin', email: 'admin@example.com', Icon: Crown },
-  { label: 'Manager', email: 'neha.sharma@carcrm.com', Icon: Briefcase },
-  { label: 'Sales Exec', email: 'rahul.verma@carcrm.com', Icon: UserCheck },
-  { label: 'Backoffice', email: 'pooja.iyer@carcrm.com', Icon: ClipboardList },
-  { label: 'Accountant', email: 'amit.patel@carcrm.com', Icon: BarChart3 },
-] as const;
-
 export const LoginScreen: React.FC<Props> = ({
   onBackToSplash,
   onLoginSuccess,
@@ -57,14 +42,13 @@ export const LoginScreen: React.FC<Props> = ({
   const { colors, isDark } = useTheme();
 
   // Form State
-  const [email, setEmail] = useState('admin@example.com');
-  const [password, setPassword] = useState('password');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [focusedField, setFocusedField] = useState<'email' | 'password' | null>(
     null,
   );
   const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const [showDemoRoles, setShowDemoRoles] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{
@@ -586,88 +570,6 @@ export const LoginScreen: React.FC<Props> = ({
                   )}
                 </TouchableOpacity>
               </View>
-            </View>
-
-            {/* Collapsible Demo Role Quick Fill */}
-            <View style={styles.demoSection}>
-              <TouchableOpacity
-                style={[
-                  styles.demoToggleBtn,
-                  {
-                    backgroundColor: isDark ? '#101726' : '#F1F5F9',
-                    borderColor: colors.border,
-                  },
-                ]}
-                onPress={() => {
-                  triggerHaptic('selection');
-                  setShowDemoRoles(prev => !prev);
-                }}
-                activeOpacity={0.75}
-              >
-                <Text
-                  style={[
-                    styles.demoToggleText,
-                    { color: colors.textSecondary },
-                  ]}
-                >
-                  Quick Demo Access (5 Roles)
-                </Text>
-                {showDemoRoles ? (
-                  <ChevronUp size={15} color={colors.textSecondary} />
-                ) : (
-                  <ChevronDown size={15} color={colors.textSecondary} />
-                )}
-              </TouchableOpacity>
-
-              {showDemoRoles && (
-                <View style={styles.demoGrid}>
-                  {DEMO_ROLES.map(({ label, email: roleEmail, Icon }) => {
-                    const isActive = email.trim().toLowerCase() === roleEmail;
-                    return (
-                      <TouchableOpacity
-                        key={roleEmail}
-                        style={[
-                          styles.demoChip,
-                          {
-                            backgroundColor: isActive
-                              ? primaryBtnBg
-                              : isDark
-                                ? '#131B2E'
-                                : '#FFFFFF',
-                            borderColor: isActive
-                              ? primaryBtnBg
-                              : colors.border,
-                          },
-                        ]}
-                        onPress={() => {
-                          triggerHaptic('selection');
-                          setEmail(roleEmail);
-                          setPassword('password');
-                          setErrorMessage('');
-                          setFieldErrors({});
-                        }}
-                        activeOpacity={0.75}
-                      >
-                        <Icon
-                          size={13}
-                          color={isActive ? '#FFFFFF' : colors.primary}
-                          strokeWidth={2.2}
-                        />
-                        <Text
-                          style={[
-                            styles.demoChipText,
-                            {
-                              color: isActive ? '#FFFFFF' : colors.textPrimary,
-                            },
-                          ]}
-                        >
-                          {label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              )}
             </View>
 
             {/* Footer */}

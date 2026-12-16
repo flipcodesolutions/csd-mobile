@@ -36,7 +36,7 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react-native';
-import { quotationApi, quotationService } from '../quotations/quotationService';
+import { buildFormDataFromQuotation, quotationApi, quotationService } from '../quotations/quotationService';
 import {
   brandApi,
   leadSourceApi,
@@ -106,7 +106,7 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
           setStoredRole(rawRole);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [userRole]);
 
   const isSuperAdmin = isSuperAdminRole(userRole || storedRole);
@@ -119,6 +119,7 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
   const [showFollowUpModal, setShowFollowUpModal] = useState(false);
   const [showQuotationModal, setShowQuotationModal] = useState(false);
   const [selectedQuotationForPreview, setSelectedQuotationForPreview] = useState<any | null>(null);
+  const [loadingQuotationPreviewId, setLoadingQuotationPreviewId] = useState<number | null>(null);
   const [selectedInvoiceForBill, setSelectedInvoiceForBill] = useState<InvoiceRecord | null>(null);
   const [isDownloadingPdfId, setIsDownloadingPdfId] = useState<number | null>(null);
   const [isDeletingQuotationId, setIsDeletingQuotationId] = useState<number | null>(null);
@@ -143,7 +144,7 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
           const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
           return `${yyyy}-${mm}-${dd} at ${timeStr}`;
         }
-      } catch {}
+      } catch { }
     }
     const dateStr = item.follow_up_date || '';
     const timeStr = item.follow_up_time ? ` at ${item.follow_up_time}` : '';
@@ -247,8 +248,8 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
         historyRes && historyRes.status && Array.isArray(historyRes.data) && historyRes.data.length > 0
           ? historyRes.data
           : Array.isArray(leadRes?.data?.follow_ups) && leadRes.data.follow_ups.length > 0
-          ? leadRes.data.follow_ups
-          : historyRes?.data || [];
+            ? leadRes.data.follow_ups
+            : historyRes?.data || [];
       setFollowUps(followUpList);
 
       const qItems = Array.isArray(quoteRes) ? quoteRes : quoteRes?.data || [];
@@ -481,6 +482,27 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
     );
   };
 
+  const handleViewQuotation = async (q: any) => {
+    try {
+      setLoadingQuotationPreviewId(q.id);
+      const response = await quotationService.getById(q.id);
+      const fullQuote = response?.data || response;
+
+      if (!fullQuote?.id || String(fullQuote.id) !== String(q.id)) {
+        throw new Error('Quotation details were not returned by the server.');
+      }
+
+      setSelectedQuotationForPreview({ ...q, ...fullQuote });
+    } catch (error: any) {
+      showErrorToast(
+        'Quotation Unavailable',
+        extractApiErrorMessage(error, 'Could not load quotation details. Please try again.'),
+      );
+    } finally {
+      setLoadingQuotationPreviewId(null);
+    }
+  };
+
   const handleDownloadPdf = async (quotationId: number, quotationNo?: string) => {
     try {
       setIsDownloadingPdfId(quotationId);
@@ -556,74 +578,7 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
     (followUps.length > 0 && followUps[0]?.next_follow_up_time);
 
   const previewFormData: QuotationFormData | null = selectedQuotationForPreview
-    ? {
-        leadId: lead?.id || null,
-        clientName: lead?.name || selectedQuotationForPreview.customer_name || '',
-        clientMobile: lead?.phone || selectedQuotationForPreview.customer_phone || '',
-        clientEmail: lead?.email || selectedQuotationForPreview.customer_email || '',
-        cityJurisdiction: lead?.city || selectedQuotationForPreview.customer_address || '',
-        quotationDate:
-          selectedQuotationForPreview.quotation_date ||
-          (selectedQuotationForPreview.created_at
-            ? selectedQuotationForPreview.created_at.split('T')[0]
-            : ''),
-        brandId: selectedQuotationForPreview.brand_id || null,
-        brandName: selectedQuotationForPreview.brand_name || lead?.brand_name || '',
-        modelId: selectedQuotationForPreview.model_id || null,
-        modelName: selectedQuotationForPreview.model_name || lead?.model_name || '',
-        variantId: selectedQuotationForPreview.variant_id || null,
-        variantName: selectedQuotationForPreview.variant_name || lead?.variant_name || '',
-        sheetCarTitle: selectedQuotationForPreview.brand_name || lead?.brand_name || '',
-        sheetModelTitle:
-          selectedQuotationForPreview.variant_name ||
-          selectedQuotationForPreview.model_name ||
-          lead?.model_variant ||
-          '',
-        fuelType: selectedQuotationForPreview.fuel_type || 'PETROL',
-        executiveName: selectedQuotationForPreview.executive_name || lead?.assigned_user_name || '',
-        executivePhone: selectedQuotationForPreview.executive_phone || '',
-        breakdown: {
-          csdPrice: String(
-            selectedQuotationForPreview.csd_base_price ||
-              selectedQuotationForPreview.ex_showroom_price ||
-              ''
-          ),
-          gjRto: String(
-            selectedQuotationForPreview.gj_rto ||
-              selectedQuotationForPreview.rto_charges ||
-              ''
-          ),
-          bhRto: String(selectedQuotationForPreview.bh_rto || ''),
-          crtm: String(selectedQuotationForPreview.crtm || ''),
-          insurance: String(selectedQuotationForPreview.insurance_charges || ''),
-          accessories: String(selectedQuotationForPreview.accessories_charges || ''),
-          amc: String(
-            selectedQuotationForPreview.amc ||
-              selectedQuotationForPreview.warranty ||
-              selectedQuotationForPreview.extended_warranty ||
-              ''
-          ),
-          msReward: String(
-            selectedQuotationForPreview.ms_rewards ||
-              selectedQuotationForPreview.discount_amount ||
-              ''
-          ),
-          serviceCharge: String(selectedQuotationForPreview.service_charge || ''),
-          modelDifference: String(selectedQuotationForPreview.model_difference || ''),
-          transportation: String(
-            selectedQuotationForPreview.transportation ||
-              selectedQuotationForPreview.diff_amt_cash ||
-              ''
-          ),
-        },
-        grandTotal: Number(
-          selectedQuotationForPreview.final_on_road_price ||
-            selectedQuotationForPreview.grand_total ||
-            selectedQuotationForPreview.total_amount ||
-            selectedQuotationForPreview.total ||
-            0
-        ),
-      }
+    ? buildFormDataFromQuotation(selectedQuotationForPreview, lead)
     : null;
 
   const insurancePolicies = filterInsurancesForLead(fetchedInsurances, lead);
@@ -822,7 +777,7 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
           </View>
         </View>
 
-        {/* 5. Follow-Up History Section (Replicates Screenshot 1) */}
+        {/* 5. Follow-Up History Section  */}
         <View style={styles.sectionCard}>
           <View style={styles.historyHeader}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -968,10 +923,10 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
                             q.status === 'accepted'
                               ? 'rgba(34, 197, 94, 0.15)'
                               : q.status === 'sent'
-                              ? 'rgba(59, 130, 246, 0.15)'
-                              : q.status === 'print'
-                              ? 'rgba(168, 85, 247, 0.15)'
-                              : 'rgba(245, 158, 11, 0.15)',
+                                ? 'rgba(59, 130, 246, 0.15)'
+                                : q.status === 'print'
+                                  ? 'rgba(168, 85, 247, 0.15)'
+                                  : 'rgba(245, 158, 11, 0.15)',
                         },
                       ]}
                     >
@@ -983,10 +938,10 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
                               q.status === 'accepted'
                                 ? '#16A34A'
                                 : q.status === 'sent'
-                                ? '#2563EB'
-                                : q.status === 'print'
-                                ? '#9333EA'
-                                : '#D97706',
+                                  ? '#2563EB'
+                                  : q.status === 'print'
+                                    ? '#9333EA'
+                                    : '#D97706',
                           },
                         ]}
                       >
@@ -1035,11 +990,18 @@ export const SalesExecutiveLeadDetailScreen: React.FC<Props> = ({
                       {/* View Button */}
                       <TouchableOpacity
                         style={styles.qActionBtnView}
-                        onPress={() => setSelectedQuotationForPreview(q)}
+                        onPress={() => handleViewQuotation(q)}
+                        disabled={loadingQuotationPreviewId === q.id}
                         activeOpacity={0.7}
                       >
-                        <Eye size={13} color="#0284C7" />
-                        <Text style={styles.qActionBtnViewText}>View</Text>
+                        {loadingQuotationPreviewId === q.id ? (
+                          <ActivityIndicator size="small" color="#0284C7" />
+                        ) : (
+                          <>
+                            <Eye size={13} color="#0284C7" />
+                            <Text style={styles.qActionBtnViewText}>View</Text>
+                          </>
+                        )}
                       </TouchableOpacity>
 
                       {/* Delete Button (Super Admin only) */}

@@ -46,9 +46,8 @@ import { isSuperAdminRole } from '../../../core/utils/roleUtils';
 import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
 import { CustomerLead, isLeadBookingDone } from '../types';
 import { leadApi } from '../leadService';
-import { quotationApi, quotationService } from '../../quotations/quotationService';
+import { buildFormDataFromQuotation, quotationApi, quotationService } from '../../quotations/quotationService';
 import { QuotationSheetView } from '../../quotations/components/QuotationSheetView';
-import { QuotationFormData } from '../../quotations/types';
 import followUpService from '../../followups/followUpService';
 import { isValidFollowUpOutcome, normalizeOutcome } from '../../followups/types';
 import { PrintableInvoiceModal } from '../../invoices/components/PrintableInvoiceModal';
@@ -129,6 +128,7 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
   const [isLoadingSubData, setIsLoadingSubData] = useState(false);
   const [downloadingPdfId, setDownloadingPdfId] = useState<number | null>(null);
   const [previewQuote, setPreviewQuote] = useState<any | null>(null);
+  const [loadingPreviewQuoteId, setLoadingPreviewQuoteId] = useState<number | null>(null);
   const [isDeletingFollowUpId, setIsDeletingFollowUpId] = useState<number | null>(null);
   const [isDeletingQuotationId, setIsDeletingQuotationId] = useState<number | null>(null);
   const [selectedInvoiceForBill, setSelectedInvoiceForBill] = useState<InvoiceRecord | null>(null);
@@ -162,6 +162,29 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
     setSelectedInvoiceForBill(
       buildInvoiceRecordFromPayment(inv, resolvedDeal, resolvedLead),
     );
+  };
+
+  const handleViewQuotation = async (q: any) => {
+    try {
+      setLoadingPreviewQuoteId(q.id);
+      const response = await quotationService.getById(q.id);
+      const fullQuote = response?.data || response;
+
+      if (!fullQuote?.id || String(fullQuote.id) !== String(q.id)) {
+        throw new Error('Quotation details were not returned by the server.');
+      }
+
+      setPreviewQuote({ ...q, ...fullQuote });
+    } catch (error: any) {
+      showErrorToast(
+        'Quotation Unavailable',
+        error?.response?.data?.message ||
+          error?.message ||
+          'Could not load quotation details. Please try again.',
+      );
+    } finally {
+      setLoadingPreviewQuoteId(null);
+    }
   };
 
   const handleDeleteFollowUp = (fu: any) => {
@@ -1031,11 +1054,18 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
                             style={[styles.pdfBtn, { backgroundColor: isDark ? '#1E293B' : '#EFF6FF' }]}
                             onPress={() => {
                               triggerHaptic('selection');
-                              setPreviewQuote(q);
+                              handleViewQuotation(q);
                             }}
+                            disabled={loadingPreviewQuoteId === q.id}
                           >
-                            <Eye size={12} color="#2563EB" />
-                            <Text style={[styles.pdfBtnText, { color: '#2563EB' }]}>View</Text>
+                            {loadingPreviewQuoteId === q.id ? (
+                              <ActivityIndicator size="small" color="#2563EB" />
+                            ) : (
+                              <>
+                                <Eye size={12} color="#2563EB" />
+                                <Text style={[styles.pdfBtnText, { color: '#2563EB' }]}>View</Text>
+                              </>
+                            )}
                           </TouchableOpacity>
 
                           {isSuperAdmin && (
@@ -1740,51 +1770,7 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
       {previewQuote && (
         <QuotationSheetView
           visible={previewQuote !== null}
-          data={{
-            leadId: lead?.id || null,
-            clientName: lead?.name || previewQuote.customer_name || '',
-            clientMobile: lead?.phone || previewQuote.customer_phone || '',
-            clientEmail: lead?.email || previewQuote.customer_email || '',
-            cityJurisdiction: lead?.city || previewQuote.customer_address || '',
-            quotationDate:
-              previewQuote.quotation_date ||
-              (previewQuote.created_at ? previewQuote.created_at.split('T')[0] : ''),
-            brandId: previewQuote.brand_id || null,
-            brandName: previewQuote.brand_name || lead?.brand_name || '',
-            modelId: previewQuote.model_id || null,
-            modelName: previewQuote.model_name || lead?.model_name || '',
-            variantId: previewQuote.variant_id || null,
-            variantName: previewQuote.variant_name || lead?.variant_name || '',
-            sheetCarTitle: previewQuote.brand_name || lead?.brand_name || '',
-            sheetModelTitle:
-              previewQuote.variant_name ||
-              previewQuote.model_name ||
-              lead?.model_variant ||
-              '',
-            fuelType: previewQuote.fuel_type || 'PETROL',
-            executiveName: previewQuote.executive_name || lead?.assigned_user_name || '',
-            executivePhone: previewQuote.executive_phone || '',
-            breakdown: {
-              csdPrice: String(previewQuote.csd_base_price || previewQuote.ex_showroom_price || ''),
-              gjRto: String(previewQuote.gj_rto || previewQuote.rto_charges || ''),
-              bhRto: String(previewQuote.bh_rto || ''),
-              crtm: String(previewQuote.crtm || ''),
-              insurance: String(previewQuote.insurance_charges || ''),
-              accessories: String(previewQuote.accessories_charges || ''),
-              amc: String(previewQuote.amc || previewQuote.warranty || previewQuote.extended_warranty || ''),
-              msReward: String(previewQuote.ms_rewards || previewQuote.discount_amount || ''),
-              serviceCharge: String(previewQuote.service_charge || ''),
-              modelDifference: String(previewQuote.model_difference || ''),
-              transportation: String(previewQuote.transportation || previewQuote.diff_amt_cash || ''),
-            },
-            grandTotal: Number(
-              previewQuote.final_on_road_price ||
-                previewQuote.grand_total ||
-                previewQuote.total_amount ||
-                previewQuote.total ||
-                0
-            ),
-          } as QuotationFormData}
+          data={buildFormDataFromQuotation(previewQuote, lead)}
           quotationId={previewQuote.id}
           quotationNo={previewQuote.quotation_number}
           onClose={() => setPreviewQuote(null)}

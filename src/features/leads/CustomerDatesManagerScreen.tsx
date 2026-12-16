@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Linking,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -25,9 +26,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
+import {
+  extractApiErrorMessage,
+  getApiResponseError,
+} from '../../core/utils/followUpOptions';
+import { dealApi } from '../deals/dealService';
 import { leadApi } from './leadService';
 import { CustomerLead } from './types';
 import { CustomerDateCard } from './components/CustomerDateCard';
+import { LeadProfileModal } from './components/LeadProfileModal';
+import { ConvertToDealModal } from './components/ConvertToDealModal';
 import {
   CustomerDatesFilterModal,
   CustomerDatesFilterState,
@@ -37,6 +45,7 @@ import { DatePickerModal } from './components/DatePickerModal';
 interface CustomerDatesManagerScreenProps {
   onOpenDrawer?: () => void;
   navigation?: any;
+  userRole?: string;
 }
 
 interface KpiSummaryCardProps {
@@ -73,11 +82,7 @@ const KpiSummaryCard: React.FC<KpiSummaryCardProps> = ({
         styles.kpiCard,
         {
           backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
-          borderColor: isActive
-            ? '#58632A'
-            : isDark
-              ? '#1E293B'
-              : '#E2E8F0',
+          borderColor: isActive ? '#58632A' : isDark ? '#1E293B' : '#E2E8F0',
         },
         isActive && styles.kpiCardActive,
       ]}
@@ -116,10 +121,9 @@ const KpiSummaryCard: React.FC<KpiSummaryCardProps> = ({
   );
 };
 
-export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProps> = ({
-  onOpenDrawer,
-  navigation,
-}) => {
+export const CustomerDatesManagerScreen: React.FC<
+  CustomerDatesManagerScreenProps
+> = ({ onOpenDrawer, navigation, userRole }) => {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -133,9 +137,14 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
 
   // 2. Draft Dates Store (Local inline edits before/after save)
   const [draftDates, setDraftDates] = useState<
-    Record<number, { birth_date: string | null; anniversary_date: string | null }>
+    Record<
+      number,
+      { birth_date: string | null; anniversary_date: string | null }
+    >
   >({});
-  const [savingLeadIds, setSavingLeadIds] = useState<Record<number, boolean>>({});
+  const [savingLeadIds, setSavingLeadIds] = useState<Record<number, boolean>>(
+    {},
+  );
 
   // 3. Search & Filter Modal States
   const [search, setSearch] = useState('');
@@ -146,6 +155,10 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
     fromDate: null,
     toDate: null,
   });
+  const [profileLead, setProfileLead] = useState<CustomerLead | null>(null);
+  const [profileModalVisible, setProfileModalVisible] = useState(false);
+  const [dealLead, setDealLead] = useState<CustomerLead | null>(null);
+  const [dealModalVisible, setDealModalVisible] = useState(false);
 
   // 4. Date Picker Modal State
   const [datePickerConfig, setDatePickerConfig] = useState<{
@@ -168,7 +181,10 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
     fetchLeads(1, false);
   }, []);
 
-  const fetchLeads = async (pageNumber: number = 1, isLoadMore: boolean = false) => {
+  const fetchLeads = async (
+    pageNumber: number = 1,
+    isLoadMore: boolean = false,
+  ) => {
     try {
       if (isLoadMore) {
         setIsLoadingMore(true);
@@ -197,10 +213,10 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
       if (pageNumber === 1) {
         setLeads(list);
       } else {
-        setLeads((prev) => {
+        setLeads(prev => {
           const safePrev = Array.isArray(prev) ? prev : [];
-          const existingIds = new Set(safePrev.map((l) => l.id));
-          const newItems = list.filter((l) => !existingIds.has(l.id));
+          const existingIds = new Set(safePrev.map(l => l.id));
+          const newItems = list.filter(l => !existingIds.has(l.id));
           return [...safePrev, ...newItems];
         });
       }
@@ -245,14 +261,16 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
     let missingBoth = 0;
     let hasBoth = 0;
 
-    safeLeads.forEach((l) => {
+    safeLeads.forEach(l => {
       if (!l || !l.id) return;
-      const currentBirth = draftDates[l.id]?.birth_date !== undefined
-        ? draftDates[l.id].birth_date
-        : l.birth_date || l.birthday;
-      const currentAnniv = draftDates[l.id]?.anniversary_date !== undefined
-        ? draftDates[l.id].anniversary_date
-        : l.anniversary_date;
+      const currentBirth =
+        draftDates[l.id]?.birth_date !== undefined
+          ? draftDates[l.id].birth_date
+          : l.birth_date || l.birthday;
+      const currentAnniv =
+        draftDates[l.id]?.anniversary_date !== undefined
+          ? draftDates[l.id].anniversary_date
+          : l.anniversary_date;
 
       const hasDob = Boolean(currentBirth);
       const hasAnn = Boolean(currentAnniv);
@@ -271,28 +289,40 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
   // -------------------------------------------------------------
   const filteredLeads = useMemo(() => {
     const safeLeads = Array.isArray(leads) ? leads : [];
-    return safeLeads.filter((item) => {
+    return safeLeads.filter(item => {
       if (!item) return false;
       // 1. Text Search Filter
       const q = search.trim().toLowerCase();
       if (q) {
         const nameMatch = (item.name || '').toLowerCase().includes(q);
         const phoneMatch = (item.phone || '').toLowerCase().includes(q);
-        const cityMatch = (item.city || item.home_town || '').toLowerCase().includes(q);
+        const cityMatch = (item.city || item.home_town || '')
+          .toLowerCase()
+          .includes(q);
         const postingMatch = (item.posting || '').toLowerCase().includes(q);
-        const vehicleMatch = (item.model_variant || item.brand_name || '').toLowerCase().includes(q);
-        if (!nameMatch && !phoneMatch && !cityMatch && !postingMatch && !vehicleMatch) {
+        const vehicleMatch = (item.model_variant || item.brand_name || '')
+          .toLowerCase()
+          .includes(q);
+        if (
+          !nameMatch &&
+          !phoneMatch &&
+          !cityMatch &&
+          !postingMatch &&
+          !vehicleMatch
+        ) {
           return false;
         }
       }
 
       // Effective dates (accounting for in-memory unsaved edits)
-      const currentBirth = draftDates[item.id]?.birth_date !== undefined
-        ? draftDates[item.id].birth_date
-        : item.birth_date || item.birthday;
-      const currentAnniv = draftDates[item.id]?.anniversary_date !== undefined
-        ? draftDates[item.id].anniversary_date
-        : item.anniversary_date;
+      const currentBirth =
+        draftDates[item.id]?.birth_date !== undefined
+          ? draftDates[item.id].birth_date
+          : item.birth_date || item.birthday;
+      const currentAnniv =
+        draftDates[item.id]?.anniversary_date !== undefined
+          ? draftDates[item.id].anniversary_date
+          : item.anniversary_date;
 
       const hasDob = Boolean(currentBirth);
       const hasAnn = Boolean(currentAnniv);
@@ -348,75 +378,88 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
   // -------------------------------------------------------------
   // Date Picker Openers
   // -------------------------------------------------------------
-  const openBirthDatePicker = useCallback((lead: CustomerLead) => {
-    const currentVal = draftDates[lead.id]?.birth_date !== undefined
-      ? draftDates[lead.id].birth_date
-      : (lead.birth_date || lead.birthday || '').split('T')[0];
+  const openBirthDatePicker = useCallback(
+    (lead: CustomerLead) => {
+      const currentVal =
+        draftDates[lead.id]?.birth_date !== undefined
+          ? draftDates[lead.id].birth_date
+          : (lead.birth_date || lead.birthday || '').split('T')[0];
 
-    setDatePickerConfig({
-      visible: true,
-      title: `Set Birth Date (DOB) - ${lead.name}`,
-      initialDate: currentVal || undefined,
-      allowFuture: false, // Birth dates cannot be in the future
-      allowPast: true,
-      onSelectDate: (dateStr: string) => {
-        setDraftDates((prev) => ({
-          ...prev,
-          [lead.id]: {
-            birth_date: dateStr,
-            anniversary_date: prev[lead.id]?.anniversary_date !== undefined
-              ? prev[lead.id].anniversary_date
-              : (lead.anniversary_date || '').split('T')[0] || null,
-          },
-        }));
-      },
-    });
-  }, [draftDates]);
+      setDatePickerConfig({
+        visible: true,
+        title: `Set Birth Date (DOB) - ${lead.name}`,
+        initialDate: currentVal || undefined,
+        allowFuture: false, // Birth dates cannot be in the future
+        allowPast: true,
+        onSelectDate: (dateStr: string) => {
+          setDraftDates(prev => ({
+            ...prev,
+            [lead.id]: {
+              birth_date: dateStr,
+              anniversary_date:
+                prev[lead.id]?.anniversary_date !== undefined
+                  ? prev[lead.id].anniversary_date
+                  : (lead.anniversary_date || '').split('T')[0] || null,
+            },
+          }));
+        },
+      });
+    },
+    [draftDates],
+  );
 
-  const openAnniversaryDatePicker = useCallback((lead: CustomerLead) => {
-    const currentVal = draftDates[lead.id]?.anniversary_date !== undefined
-      ? draftDates[lead.id].anniversary_date
-      : (lead.anniversary_date || '').split('T')[0];
+  const openAnniversaryDatePicker = useCallback(
+    (lead: CustomerLead) => {
+      const currentVal =
+        draftDates[lead.id]?.anniversary_date !== undefined
+          ? draftDates[lead.id].anniversary_date
+          : (lead.anniversary_date || '').split('T')[0];
 
-    setDatePickerConfig({
-      visible: true,
-      title: `Set Anniversary Date - ${lead.name}`,
-      initialDate: currentVal || undefined,
-      allowFuture: true,
-      allowPast: true,
-      onSelectDate: (dateStr: string) => {
-        setDraftDates((prev) => ({
-          ...prev,
-          [lead.id]: {
-            birth_date: prev[lead.id]?.birth_date !== undefined
-              ? prev[lead.id].birth_date
-              : (lead.birth_date || lead.birthday || '').split('T')[0] || null,
-            anniversary_date: dateStr,
-          },
-        }));
-      },
-    });
-  }, [draftDates]);
+      setDatePickerConfig({
+        visible: true,
+        title: `Set Anniversary Date - ${lead.name}`,
+        initialDate: currentVal || undefined,
+        allowFuture: true,
+        allowPast: true,
+        onSelectDate: (dateStr: string) => {
+          setDraftDates(prev => ({
+            ...prev,
+            [lead.id]: {
+              birth_date:
+                prev[lead.id]?.birth_date !== undefined
+                  ? prev[lead.id].birth_date
+                  : (lead.birth_date || lead.birthday || '').split('T')[0] ||
+                    null,
+              anniversary_date: dateStr,
+            },
+          }));
+        },
+      });
+    },
+    [draftDates],
+  );
 
   const handleClearBirthDate = useCallback((lead: CustomerLead) => {
-    setDraftDates((prev) => ({
+    setDraftDates(prev => ({
       ...prev,
       [lead.id]: {
         birth_date: null,
-        anniversary_date: prev[lead.id]?.anniversary_date !== undefined
-          ? prev[lead.id].anniversary_date
-          : (lead.anniversary_date || '').split('T')[0] || null,
+        anniversary_date:
+          prev[lead.id]?.anniversary_date !== undefined
+            ? prev[lead.id].anniversary_date
+            : (lead.anniversary_date || '').split('T')[0] || null,
       },
     }));
   }, []);
 
   const handleClearAnniversaryDate = useCallback((lead: CustomerLead) => {
-    setDraftDates((prev) => ({
+    setDraftDates(prev => ({
       ...prev,
       [lead.id]: {
-        birth_date: prev[lead.id]?.birth_date !== undefined
-          ? prev[lead.id].birth_date
-          : (lead.birth_date || lead.birthday || '').split('T')[0] || null,
+        birth_date:
+          prev[lead.id]?.birth_date !== undefined
+            ? prev[lead.id].birth_date
+            : (lead.birth_date || lead.birthday || '').split('T')[0] || null,
         anniversary_date: null,
       },
     }));
@@ -425,56 +468,102 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
   // -------------------------------------------------------------
   // Save Dates Handler (PATCH /api/leads/{id}/dates)
   // -------------------------------------------------------------
-  const handleSaveDates = useCallback(async (lead: CustomerLead) => {
-    const draft = draftDates[lead.id];
-    const birthDateToSave = draft?.birth_date !== undefined
-      ? draft.birth_date
-      : (lead.birth_date || lead.birthday || '').split('T')[0] || null;
-    const annivDateToSave = draft?.anniversary_date !== undefined
-      ? draft.anniversary_date
-      : (lead.anniversary_date || '').split('T')[0] || null;
+  const handleSaveDates = useCallback(
+    async (lead: CustomerLead) => {
+      const draft = draftDates[lead.id];
+      const birthDateToSave =
+        draft?.birth_date !== undefined
+          ? draft.birth_date
+          : (lead.birth_date || lead.birthday || '').split('T')[0] || null;
+      const annivDateToSave =
+        draft?.anniversary_date !== undefined
+          ? draft.anniversary_date
+          : (lead.anniversary_date || '').split('T')[0] || null;
 
-    try {
-      setSavingLeadIds((prev) => ({ ...prev, [lead.id]: true }));
+      try {
+        setSavingLeadIds(prev => ({ ...prev, [lead.id]: true }));
 
-      await leadApi.updateDates(lead.id, {
-        birth_date: birthDateToSave,
-        anniversary_date: annivDateToSave,
-      });
+        await leadApi.updateDates(lead.id, {
+          birth_date: birthDateToSave,
+          anniversary_date: annivDateToSave,
+        });
 
-      // Update lead in state
-      setLeads((prev) =>
-        prev.map((l) =>
-          l.id === lead.id
-            ? {
-                ...l,
-                birth_date: birthDateToSave || undefined,
-                birthday: birthDateToSave || undefined,
-                anniversary_date: annivDateToSave || undefined,
-              }
-            : l
-        )
+        // Update lead in state
+        setLeads(prev =>
+          prev.map(l =>
+            l.id === lead.id
+              ? {
+                  ...l,
+                  birth_date: birthDateToSave || undefined,
+                  birthday: birthDateToSave || undefined,
+                  anniversary_date: annivDateToSave || undefined,
+                }
+              : l,
+          ),
+        );
+
+        // Clear draft for this lead
+        setDraftDates(prev => {
+          const next = { ...prev };
+          delete next[lead.id];
+          return next;
+        });
+
+        showSuccessToast(
+          'Lead dates updated successfully.',
+          `Dates saved for ${lead.name || 'customer'}`,
+        );
+      } catch (err: any) {
+        console.log('Error saving dates:', err);
+        const errMsg =
+          err?.response?.data?.message || 'Could not update lead dates.';
+        showErrorToast('Save Failed', errMsg);
+      } finally {
+        setSavingLeadIds(prev => ({ ...prev, [lead.id]: false }));
+      }
+    },
+    [draftDates],
+  );
+
+  const handleCallLead = (phone: string) => {
+    const cleanedPhone = (phone || '').replace(/[^\d+]/g, '');
+    if (!cleanedPhone) {
+      showErrorToast(
+        'Call Unavailable',
+        'This customer does not have a phone number.',
       );
-
-      // Clear draft for this lead
-      setDraftDates((prev) => {
-        const next = { ...prev };
-        delete next[lead.id];
-        return next;
-      });
-
-      showSuccessToast(
-        'Lead dates updated successfully.',
-        `Dates saved for ${lead.name || 'customer'}`
-      );
-    } catch (err: any) {
-      console.log('Error saving dates:', err);
-      const errMsg = err?.response?.data?.message || 'Could not update lead dates.';
-      showErrorToast('Save Failed', errMsg);
-    } finally {
-      setSavingLeadIds((prev) => ({ ...prev, [lead.id]: false }));
+      return;
     }
-  }, [draftDates]);
+
+    Linking.openURL(`tel:${cleanedPhone}`).catch(() => {
+      showErrorToast('Call Failed', 'Could not open the phone app.');
+    });
+  };
+
+  const handleConvertToDeal = async (dealData: any) => {
+    try {
+      const response = await dealApi.create(dealData);
+      const responseError = getApiResponseError(
+        response,
+        'Failed to convert lead to booking.',
+      );
+      if (responseError) {
+        showErrorToast('Conversion Failed', responseError);
+        return;
+      }
+
+      setDealModalVisible(false);
+      showSuccessToast(
+        'Booking Created',
+        response?.message || 'Lead converted to booking successfully.',
+      );
+    } catch (error: any) {
+      showErrorToast(
+        'Conversion Failed',
+        extractApiErrorMessage(error, 'Failed to convert lead to booking.'),
+      );
+    }
+  };
 
   // Active filters count for filter button badge
   const activeFiltersCount =
@@ -498,12 +587,14 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
   const renderItem = useCallback(
     ({ item, index }: { item: CustomerLead; index: number }) => {
       const draft = draftDates[item.id];
-      const draftBirth = draft?.birth_date !== undefined
-        ? draft.birth_date
-        : (item.birth_date || item.birthday || '').split('T')[0] || null;
-      const draftAnniv = draft?.anniversary_date !== undefined
-        ? draft.anniversary_date
-        : (item.anniversary_date || '').split('T')[0] || null;
+      const draftBirth =
+        draft?.birth_date !== undefined
+          ? draft.birth_date
+          : (item.birth_date || item.birthday || '').split('T')[0] || null;
+      const draftAnniv =
+        draft?.anniversary_date !== undefined
+          ? draft.anniversary_date
+          : (item.anniversary_date || '').split('T')[0] || null;
 
       return (
         <CustomerDateCard
@@ -517,11 +608,10 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
           onClearBirthDate={handleClearBirthDate}
           onClearAnniversaryDate={handleClearAnniversaryDate}
           onSaveDates={handleSaveDates}
-          onCustomerPress={(ld) => {
+          onCustomerPress={ld => {
             if (!ld?.id) return;
-            const parentNav = navigation?.getParent?.();
-            if (parentNav) parentNav.navigate('LeadDetail', { leadId: ld.id });
-            else navigation?.navigate('LeadDetail', { leadId: ld.id });
+            setProfileLead(ld);
+            setProfileModalVisible(true);
           }}
         />
       );
@@ -534,7 +624,7 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
       handleClearBirthDate,
       handleClearAnniversaryDate,
       handleSaveDates,
-    ]
+    ],
   );
 
   // -------------------------------------------------------------
@@ -560,7 +650,9 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
               iconColor="#58632A"
               iconBg={isDark ? '#232D14' : '#EEF2E6'}
               isActive={filterState.filterType === 'all'}
-              onPress={() => setFilterState((prev) => ({ ...prev, filterType: 'all' }))}
+              onPress={() =>
+                setFilterState(prev => ({ ...prev, filterType: 'all' }))
+              }
             />
 
             {/* Card 2: MISSING BIRTH DATE */}
@@ -572,7 +664,9 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
               iconColor="#E11D48"
               iconBg={isDark ? '#3E101D' : '#FFE4E6'}
               isActive={filterState.filterType === 'missing_dob'}
-              onPress={() => setFilterState((prev) => ({ ...prev, filterType: 'missing_dob' }))}
+              onPress={() =>
+                setFilterState(prev => ({ ...prev, filterType: 'missing_dob' }))
+              }
             />
 
             {/* Card 3: MISSING ANNIVERSARY */}
@@ -584,7 +678,12 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
               iconColor="#2563EB"
               iconBg={isDark ? '#10223D' : '#DBEAFE'}
               isActive={filterState.filterType === 'missing_anniversary'}
-              onPress={() => setFilterState((prev) => ({ ...prev, filterType: 'missing_anniversary' }))}
+              onPress={() =>
+                setFilterState(prev => ({
+                  ...prev,
+                  filterType: 'missing_anniversary',
+                }))
+              }
             />
 
             {/* Card 4: MISSING BOTH DATES */}
@@ -596,7 +695,12 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
               iconColor="#DC2626"
               iconBg={isDark ? '#3E1212' : '#FEE2E2'}
               isActive={filterState.filterType === 'missing_both'}
-              onPress={() => setFilterState((prev) => ({ ...prev, filterType: 'missing_both' }))}
+              onPress={() =>
+                setFilterState(prev => ({
+                  ...prev,
+                  filterType: 'missing_both',
+                }))
+              }
             />
           </ScrollView>
         </View>
@@ -615,7 +719,7 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
             <Search size={16} color={colors.textSecondary} strokeWidth={2.2} />
             <TextInput
               style={[styles.searchInput, { color: colors.textPrimary }]}
-              placeholder="Search name, phone, city..."
+              placeholder="Search name ...."
               placeholderTextColor={colors.textSecondary}
               value={search}
               onChangeText={setSearch}
@@ -642,8 +746,18 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
             style={[
               styles.filterTriggerBtn,
               {
-                backgroundColor: activeFiltersCount > 0 ? '#58632A' : isDark ? '#131B2E' : '#FFFFFF',
-                borderColor: activeFiltersCount > 0 ? '#58632A' : isDark ? '#1E293B' : '#E2E8F0',
+                backgroundColor:
+                  activeFiltersCount > 0
+                    ? '#58632A'
+                    : isDark
+                    ? '#131B2E'
+                    : '#FFFFFF',
+                borderColor:
+                  activeFiltersCount > 0
+                    ? '#58632A'
+                    : isDark
+                    ? '#1E293B'
+                    : '#E2E8F0',
               },
             ]}
           >
@@ -654,7 +768,9 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
             />
             {activeFiltersCount > 0 && (
               <View style={styles.activeFilterBadgeCircle}>
-                <Text style={styles.activeFilterBadgeText}>{activeFiltersCount}</Text>
+                <Text style={styles.activeFilterBadgeText}>
+                  {activeFiltersCount}
+                </Text>
               </View>
             )}
           </TouchableOpacity>
@@ -678,20 +794,26 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
         {/* Active Filter Chips Bar (if filters active) */}
         {activeFiltersCount > 0 && (
           <View style={styles.activeFiltersBar}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.activeChipsScroll}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.activeChipsScroll}
+            >
               {filterState.filterType !== 'all' && (
                 <View style={styles.activeFilterChip}>
                   <Text style={styles.activeFilterChipText}>
                     {filterState.filterType === 'missing_dob'
                       ? 'Missing DOB'
                       : filterState.filterType === 'missing_anniversary'
-                        ? 'Missing Anniversary'
-                        : filterState.filterType === 'missing_both'
-                          ? 'Missing Both Dates'
-                          : 'Has Both Dates'}
+                      ? 'Missing Anniversary'
+                      : filterState.filterType === 'missing_both'
+                      ? 'Missing Both Dates'
+                      : 'Has Both Dates'}
                   </Text>
                   <TouchableOpacity
-                    onPress={() => setFilterState((p) => ({ ...p, filterType: 'all' }))}
+                    onPress={() =>
+                      setFilterState(p => ({ ...p, filterType: 'all' }))
+                    }
                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                   >
                     <X size={12} color="#58632A" strokeWidth={2.5} />
@@ -705,7 +827,9 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
                     From: {filterState.fromDate}
                   </Text>
                   <TouchableOpacity
-                    onPress={() => setFilterState((p) => ({ ...p, fromDate: null }))}
+                    onPress={() =>
+                      setFilterState(p => ({ ...p, fromDate: null }))
+                    }
                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                   >
                     <X size={12} color="#58632A" strokeWidth={2.5} />
@@ -719,7 +843,9 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
                     To: {filterState.toDate}
                   </Text>
                   <TouchableOpacity
-                    onPress={() => setFilterState((p) => ({ ...p, toDate: null }))}
+                    onPress={() =>
+                      setFilterState(p => ({ ...p, toDate: null }))
+                    }
                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                   >
                     <X size={12} color="#58632A" strokeWidth={2.5} />
@@ -727,7 +853,10 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
                 </View>
               )}
 
-              <TouchableOpacity onPress={resetAllFilters} style={styles.clearAllFiltersBtn}>
+              <TouchableOpacity
+                onPress={resetAllFilters}
+                style={styles.clearAllFiltersBtn}
+              >
                 <Text style={styles.clearAllFiltersText}>Clear all</Text>
               </TouchableOpacity>
             </ScrollView>
@@ -759,14 +888,18 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
       {/* ----------------------------------------------------------- */}
       <FlatList
         data={filteredLeads}
-        keyExtractor={(item, index) => (item?.id ? item.id.toString() : index.toString())}
+        keyExtractor={(item, index) =>
+          item?.id ? item.id.toString() : index.toString()
+        }
         renderItem={renderItem}
         ListHeaderComponent={renderListHeader}
         ListEmptyComponent={
           isLoading ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color="#58632A" />
-              <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
+              <Text
+                style={[styles.loadingText, { color: colors.textSecondary }]}
+              >
                 Loading customer celebration dates...
               </Text>
             </View>
@@ -783,7 +916,9 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
               <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
                 No Customer Leads Found
               </Text>
-              <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
+              <Text
+                style={[styles.emptySubtitle, { color: colors.textSecondary }]}
+              >
                 No records match the active search or date filters.
               </Text>
               {(activeFiltersCount > 0 || search.length > 0) && (
@@ -792,7 +927,9 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
                   style={[styles.resetEmptyBtn, { backgroundColor: '#58632A' }]}
                 >
                   <RotateCcw size={14} color="#FFFFFF" strokeWidth={2.2} />
-                  <Text style={styles.resetEmptyBtnText}>Reset All Filters</Text>
+                  <Text style={styles.resetEmptyBtnText}>
+                    Reset All Filters
+                  </Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -812,7 +949,9 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
           isLoadingMore ? (
             <View style={styles.loadMoreFooter}>
               <ActivityIndicator size="small" color="#58632A" />
-              <Text style={[styles.loadMoreText, { color: colors.textSecondary }]}>
+              <Text
+                style={[styles.loadMoreText, { color: colors.textSecondary }]}
+              >
                 Loading more leads...
               </Text>
             </View>
@@ -843,7 +982,7 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
           hasBoth: kpiCounts.hasBoth,
           filteredCount: filteredLeads.length,
         }}
-        onApply={(newFilters) => setFilterState(newFilters)}
+        onApply={newFilters => setFilterState(newFilters)}
         onOpenDatePicker={(field, initialVal, onSelect) => {
           setDatePickerConfig({
             visible: true,
@@ -865,11 +1004,37 @@ export const CustomerDatesManagerScreen: React.FC<CustomerDatesManagerScreenProp
         initialDate={datePickerConfig.initialDate}
         allowFuture={datePickerConfig.allowFuture}
         allowPast={datePickerConfig.allowPast}
-        onClose={() => setDatePickerConfig((prev) => ({ ...prev, visible: false }))}
-        onSelectDate={(dateStr) => {
+        onClose={() =>
+          setDatePickerConfig(prev => ({ ...prev, visible: false }))
+        }
+        onSelectDate={dateStr => {
           datePickerConfig.onSelectDate(dateStr);
-          setDatePickerConfig((prev) => ({ ...prev, visible: false }));
+          setDatePickerConfig(prev => ({ ...prev, visible: false }));
         }}
+      />
+
+      <LeadProfileModal
+        visible={profileModalVisible}
+        lead={profileLead}
+        onClose={() => setProfileModalVisible(false)}
+        onCall={handleCallLead}
+        onConvertToDeal={lead => {
+          setProfileModalVisible(false);
+          setDealLead(lead);
+          setDealModalVisible(true);
+        }}
+        onSendQuotation={lead => {
+          setProfileModalVisible(false);
+          navigation?.navigate('send-quotation', { leadId: lead.id });
+        }}
+        userRole={userRole}
+      />
+
+      <ConvertToDealModal
+        visible={dealModalVisible}
+        lead={dealLead}
+        onClose={() => setDealModalVisible(false)}
+        onSubmit={handleConvertToDeal}
       />
     </View>
   );

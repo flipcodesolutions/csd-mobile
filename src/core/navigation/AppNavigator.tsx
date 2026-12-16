@@ -35,9 +35,7 @@ import { KmLogsScreen, KmLogDetailScreen } from '../../features/kmLogs';
 import { ActivityLogsScreen } from '../../features/activityLogs/ActivityLogsScreen';
 import { ProfileScreen } from '../../features/auth/ProfileScreen';
 import { PlaceholderScreen } from '../../shared/PlaceholderScreen';
-import {
-  BarChart2,
-} from 'lucide-react-native';
+import { BarChart2 } from 'lucide-react-native';
 
 import { useTheme } from '../theme/ThemeContext';
 import { CustomDrawerContent, normalizeAppRole } from './CustomDrawerContent';
@@ -233,6 +231,7 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
           <CustomerDatesManagerScreen
             navigation={navigation}
             onOpenDrawer={() => (navigation as any).openDrawer()}
+            userRole={userRole}
           />
         )}
       </Drawer.Screen>
@@ -260,10 +259,7 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
 
       <Drawer.Screen name="km-logs">
         {({ navigation }) => (
-          <KmLogsScreen
-            navigation={navigation}
-            userRole={userRole}
-          />
+          <KmLogsScreen navigation={navigation} userRole={userRole} />
         )}
       </Drawer.Screen>
 
@@ -451,10 +447,7 @@ export function AppNavigator({
         </Stack.Screen>
         <Stack.Screen name="KmLogDetail" options={{ headerShown: false }}>
           {({ route, navigation }) => (
-            <KmLogDetailScreen
-              route={route as any}
-              navigation={navigation}
-            />
+            <KmLogDetailScreen route={route as any} navigation={navigation} />
           )}
         </Stack.Screen>
       </Stack.Navigator>

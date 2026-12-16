@@ -566,29 +566,45 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
         { backgroundColor: isDark ? '#0F172A' : '#F8FAFC' },
       ]}
     >
-      {/* Top Bar Header (Task 3: Trash Icon only, New Quote moved to FAB) */}
+      {/* Search Bar & Date Filter Container */}
       <View
         style={[
-          styles.headerRow,
+          styles.filtersContainer,
           {
             backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
             borderBottomColor: isDark ? '#334155' : '#E2E8F0',
           },
         ]}
       >
-        <View style={styles.headerLeft}>
-          <Text
+        <View style={styles.searchRow}>
+          <View
             style={[
-              styles.screenHeading,
-              { color: isDark ? '#FFFFFF' : '#0F172A' },
+              styles.searchBar,
+              {
+                backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
+                borderColor: isDark ? '#334155' : '#CBD5E1',
+              },
             ]}
           >
-            Saved Quotations Archive
-          </Text>
-        </View>
+            <Search size={16} color="#94A3B8" />
+            <TextInput
+              style={[
+                styles.searchInput,
+                { color: isDark ? '#FFFFFF' : '#0F172A' },
+              ]}
+              placeholder="Search customer, phone, quote number..."
+              placeholderTextColor="#94A3B8"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              onSubmitEditing={() => fetchQuotations(1)}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <X size={16} color="#94A3B8" />
+              </TouchableOpacity>
+            )}
+          </View>
 
-        <View style={styles.headerRight}>
-          {/* Trash Icon Button Only */}
           <TouchableOpacity
             style={[
               styles.trashIconButton,
@@ -609,46 +625,6 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
           >
             <Trash2 size={18} color={isTrashView ? '#FFFFFF' : '#EF4444'} />
           </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Search Bar & Date Filter Container */}
-      <View
-        style={[
-          styles.filtersContainer,
-          {
-            backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-            borderBottomColor: isDark ? '#334155' : '#E2E8F0',
-          },
-        ]}
-      >
-        {/* Search Input */}
-        <View
-          style={[
-            styles.searchBar,
-            {
-              backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
-              borderColor: isDark ? '#334155' : '#CBD5E1',
-            },
-          ]}
-        >
-          <Search size={16} color="#94A3B8" />
-          <TextInput
-            style={[
-              styles.searchInput,
-              { color: isDark ? '#FFFFFF' : '#0F172A' },
-            ]}
-            placeholder="Search customer, phone, quote number..."
-            placeholderTextColor="#94A3B8"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            onSubmitEditing={() => fetchQuotations(1)}
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <X size={16} color="#94A3B8" />
-            </TouchableOpacity>
-          )}
         </View>
 
         {/* Task 3: Date Range Filter Bar (Matching FollowUpScreen) */}
@@ -941,35 +917,18 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  headerLeft: {
-    flex: 1,
-  },
-  screenHeading: {
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  screenSub: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  headerRight: {
+  searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   trashIconButton: {
-    padding: 8,
+    width: 44,
+    height: 44,
     borderRadius: 8,
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   trashIconButtonActive: {
     backgroundColor: '#EF4444',
@@ -981,6 +940,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   searchBar: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
