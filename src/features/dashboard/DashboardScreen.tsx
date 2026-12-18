@@ -1,17 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../core/theme/colors';
-import { triggerHaptic } from '../../core/utils/haptics';
-import { FabSpeedDial } from '../../shared';
 import { ScreenName } from '../../core/navigation/Drawer';
 import { api } from '../../core/api/client';
 import { leadApi } from '../leads/leadService';
@@ -37,14 +32,6 @@ interface DashboardProps {
   onNavigate: (screen: ScreenName, params?: any) => void;
   userRole?: string;
 }
-
-const ROLES: { id: AppRole; label: string }[] = [
-  { id: 'Super Admin', label: '👑 Super Admin' },
-  { id: 'Sales Manager', label: '👔 Manager' },
-  { id: 'Sales Executive', label: '💼 Sales Exec' },
-  { id: 'Backoffice', label: '📋 Backoffice' },
-  { id: 'Accountant', label: '📊 Accountant' },
-];
 
 export const DashboardScreen: React.FC<DashboardProps> = ({
   onNavigate,
@@ -76,11 +63,13 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
   });
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   // Fetch live counts from backend API
   const fetchDashboardStats = async (isPullRefresh = false) => {
     if (isPullRefresh) {
       setIsRefreshing(true);
+      setRefreshTrigger(prev => prev + 1);
     } else {
       setIsLoading(true);
     }
@@ -169,7 +158,7 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
         style={styles.container}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: Math.max(insets.bottom + 90, 110) },
+          { paddingBottom: Math.max(insets.bottom + 24, 32) },
         ]}
         refreshControl={
           <RefreshControl
@@ -179,44 +168,11 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
           />
         }
       >
-        {/* Role Switcher Toolbar */}
-        <View style={styles.roleBar}>
-          <Text style={styles.roleBarTitle}>ROLE DASHBOARD VIEW:</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.rolePillScroll}
-          >
-            {ROLES.map(r => {
-              const isActive = selectedRole === r.id;
-              return (
-                <TouchableOpacity
-                  key={r.id}
-                  style={[styles.rolePill, isActive && styles.rolePillActive]}
-                  onPress={() => setSelectedRole(r.id)}
-                  activeOpacity={0.7}
-                >
-                  <Text
-                    style={[
-                      styles.rolePillText,
-                      isActive && styles.rolePillTextActive,
-                    ]}
-                  >
-                    {r.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-
         {/* Dynamic Role Dashboard Body */}
         {selectedRole === 'Sales Manager' && (
           <SalesManagerDashboardView
             onNavigate={onNavigate}
-            todayBookings={stats.todayBookings}
-            monthBookings={stats.monthBookings}
-            isLoading={isLoading}
+            refreshTrigger={refreshTrigger}
           />
         )}
 
@@ -243,24 +199,6 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
           <AccountantDashboardView onNavigate={onNavigate} />
         )}
       </ScrollView>
-
-      {/* Material 3 Expressive FAB Menu */}
-      <FabSpeedDial
-        primaryAction={{
-          label: 'Customer Leads',
-          onPress: () => {
-            triggerHaptic('impactLight');
-            onNavigate('leads');
-          },
-        }}
-        secondaryAction={{
-          label: 'Follow-Up Queue',
-          onPress: () => {
-            triggerHaptic('impactLight');
-            onNavigate('follow-ups');
-          },
-        }}
-      />
     </View>
   );
 };

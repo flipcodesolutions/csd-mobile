@@ -1,324 +1,1211 @@
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { colors } from '../../../core/theme/colors';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {
+  AlertTriangle,
+  Calendar,
+  Car,
+  Check,
+  CheckCircle2,
+  FileSpreadsheet,
+  MapPin,
+  PhoneForwarded,
+  Trophy,
+  Truck,
+  Users,
+  X,
+} from 'lucide-react-native';
+import { api } from '../../../core/api/client';
 import { ScreenName } from '../../../core/navigation/Drawer';
+import {
+  extractApiErrorMessage,
+  formatAccessoriesDisplay,
+  getApiResponseError,
+  hasAccessoriesValue,
+} from '../../../core/utils/followUpOptions';
+import { triggerHaptic } from '../../../core/utils/haptics';
+import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
 import { BookingKpiCards } from '../components/BookingKpiCards';
 
 interface Props {
   onNavigate: (screen: ScreenName, params?: any) => void;
-  todayBookings?: number;
-  monthBookings?: number;
-  isLoading?: boolean;
+  refreshTrigger?: number;
 }
+
+interface ManagerPendingApproval {
+  id: number | string;
+  deal_number?: string;
+  customer_name: string;
+  customer_phone?: string;
+  vehicle_name: string;
+  requested_by_name: string;
+  created_at?: string;
+  cash_discount: number;
+  accessories_discount: string | number;
+  other_discount: number;
+  discount_amount: number;
+  proposed_price?: number | null;
+  reason?: string;
+}
+
+interface RecentLeadItem {
+  id: number | string;
+  name: string;
+  phone?: string;
+  city?: string;
+  state?: string;
+  status_name?: string;
+  model_variant?: string;
+  model_name?: string;
+  brand_name?: string;
+  assigned_user_name?: string;
+  assigned_to_display?: string;
+  created_at?: string;
+}
+
+interface UpcomingDeliveryItem {
+  id?: number | string;
+  customer_name: string;
+  vehicle?: string;
+  detail?: string;
+  delivery_time?: string;
+  status_label?: string;
+  badge_bg?: string;
+  badge_color?: string;
+}
+
+const THEME = {
+  primaryNavy: '#0D1527',
+  border: '#E2E8F0',
+  textPrimary: '#0F172A',
+  textSecondary: '#475569',
+  textMuted: '#64748B',
+  success: '#16A34A',
+  successBg: '#DCFCE7',
+  warning: '#D97706',
+  warningBg: '#FEF3C7',
+  danger: '#DC2626',
+  dangerBg: '#FEE2E2',
+  info: '#2563EB',
+  infoBg: '#E0E7FF',
+};
 
 export const SalesManagerDashboardView: React.FC<Props> = ({
   onNavigate,
-  todayBookings = 0,
-  monthBookings = 0,
-  isLoading = false,
+  refreshTrigger = 0,
 }) => {
+  const [stats, setStats] = useState<any>(null);
+  const [isLoadingStats, setIsLoadingStats] = useState(true);
+  const [pendingApprovals, setPendingApprovals] = useState<ManagerPendingApproval[]>([]);
+  const [isLoadingApprovals, setIsLoadingApprovals] = useState(true);
+  const [recentLeads, setRecentLeads] = useState<RecentLeadItem[]>([]);
+  const [isLoadingLeads, setIsLoadingLeads] = useState(true);
+  const [actionLoadingId, setActionLoadingId] = useState<number | string | null>(null);
+
+  const fetchAll = useCallback(async () => {
+    setIsLoadingStats(true);
+    setIsLoadingApprovals(true);
+    setIsLoadingLeads(true);
+
+    const [statsRes, approvalsRes, leadsRes] = await Promise.allSettled([
+      api.get('/dashboard/stats'),
+      api.get('/discount-approvals/pending'),
+      api.get('/leads', { params: { per_page: 4 } }),
+    ]);
+
+    if (statsRes.status === 'fulfilled' && statsRes.value?.data) {
+      const payload = statsRes.value.data?.data || statsRes.value.data;
+      setStats(payload || null);
+    }
+    setIsLoadingStats(false);
+
+    if (approvalsRes.status === 'fulfilled' && approvalsRes.value?.data) {
+      const raw = approvalsRes.value.data?.data || approvalsRes.value.data;
+      if (Array.isArray(raw)) {
+        setPendingApprovals(
+          raw.map((item: any) => ({
+            id: item.id,
+            deal_number: item.deal_number || item.deal?.deal_number,
+            customer_name:
+              item.customer_name || item.name || item.lead?.customer_name || 'Customer',
+            customer_phone: item.customer_phone || item.lead?.phone,
+            vehicle_name:
+              item.vehicle_name ||
+              item.vehicle ||
+              item.vehicle_model ||
+              item.lead?.vehicle_model ||
+              'Vehicle',
+            requested_by_name:
+              item.requested_by_name ||
+              item.requested_by ||
+              item.user?.name ||
+              'Sales Executive',
+            created_at: item.created_at,
+            cash_discount: Number(item.cash_discount || 0),
+            accessories_discount: item.accessories_discount ?? 0,
+            other_discount: Number(item.other_discount || 0),
+            discount_amount: Number(
+              item.requested_discount ?? item.discount_amount ?? item.demanded_discount ?? 0,
+            ),
+            proposed_price:
+              item.proposed_price != null ? Number(item.proposed_price) : null,
+            reason: item.reason || item.notes || '',
+          })),
+        );
+      } else {
+        setPendingApprovals([]);
+      }
+    }
+    setIsLoadingApprovals(false);
+
+    if (leadsRes.status === 'fulfilled' && leadsRes.value?.data) {
+      const rawLeads = leadsRes.value.data?.data ?? leadsRes.value.data;
+      const list = Array.isArray(rawLeads) ? rawLeads : [];
+      setRecentLeads(list.slice(0, 4));
+    }
+    setIsLoadingLeads(false);
+  }, []);
+
+  useEffect(() => {
+    fetchAll();
+  }, [fetchAll, refreshTrigger]);
+
+  // Handle Approve (Level-1 Manager Approve -> Forwards to Super Admin) / Reject
+  const handleApprovalAction = async (
+    item: ManagerPendingApproval,
+    action: 'approve' | 'reject',
+  ) => {
+    triggerHaptic(action === 'approve' ? 'impactMedium' : 'notificationWarning');
+    setActionLoadingId(item.id);
+    setPendingApprovals(prev => prev.filter(a => a.id !== item.id));
+
+    try {
+      const res = await api.post(`/discount-approvals/${item.id}/action`, { action });
+      const apiErr = getApiResponseError(res?.data, 'Failed to process approval.');
+      if (apiErr) {
+        setPendingApprovals(prev => [item, ...prev]);
+        showErrorToast('Action Failed', apiErr);
+        return;
+      }
+      const msg =
+        res?.data?.message ||
+        (action === 'approve'
+          ? `Discount approved for ${item.customer_name || 'Customer'} and forwarded to Admin!`
+          : `Rejected discount request for ${item.customer_name || 'Customer'}.`);
+      showSuccessToast(
+        action === 'approve' ? 'Forwarded to Admin' : 'Discount Rejected',
+        msg,
+      );
+      fetchAll();
+    } catch (err: any) {
+      setPendingApprovals(prev => [item, ...prev]);
+      showErrorToast(
+        'Action Failed',
+        extractApiErrorMessage(err, 'Failed to update discount approval.'),
+      );
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  const kpis = stats?.kpis || {};
+  const pipeline = stats?.pipeline || {};
+  const upcomingDeliveries: UpcomingDeliveryItem[] = stats?.upcoming_deliveries || [];
+
+  const pipelineStages = [
+    {
+      id: 'interested',
+      label: 'Interested',
+      count: Number(pipeline.interested ?? 0),
+      bg: '#0D1554',
+      textColor: '#FFFFFF',
+    },
+    {
+      id: 'delivered',
+      label: 'Delivered',
+      count: Number(pipeline.quotation_requested ?? pipeline.delivered ?? 0),
+      bg: '#F3F4F6',
+      textColor: '#1E293B',
+    },
+    {
+      id: 'negotiation',
+      label: 'Negotiation',
+      count: Number(pipeline.negotiation ?? 0),
+      bg: '#F3F4F6',
+      textColor: '#1E293B',
+    },
+    {
+      id: 'not_reachable',
+      label: 'Not Reachable',
+      count: Number(pipeline.not_reachable ?? 0),
+      bg: '#FEF3C7',
+      textColor: '#D97706',
+    },
+    {
+      id: 'lost',
+      label: 'Lost Lead',
+      count: Number(pipeline.lost ?? 0),
+      bg: '#FEE2E2',
+      textColor: '#DC2626',
+    },
+    {
+      id: 'deal_won',
+      label: 'Booking Done',
+      count: Number(pipeline.deal_won ?? 0),
+      bg: '#DCFCE7',
+      textColor: '#16A34A',
+    },
+  ];
+
   return (
     <View style={styles.container}>
-      {/* 1. Manager Banner */}
-      <View style={styles.bannerCard}>
-        <View style={styles.bannerHeaderRow}>
-          <Text style={styles.bannerBadge}>👔 SALES MANAGER DESK</Text>
-          <Text style={styles.targetBadge}>🎯 84.5% Target Met</Text>
+      {/* 1. PERFORMANCE OVERVIEW */}
+      <Text style={styles.sectionHeaderLabel}>PERFORMANCE OVERVIEW</Text>
+
+      <View style={styles.kpiGridWrap}>
+        {/* Row 1: TOTAL LEADS & NEW LEADS */}
+        <View style={styles.kpiRow}>
+          <TouchableOpacity
+            style={styles.kpiCardCol}
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('leads', { status: 'all', _ts: Date.now() });
+            }}
+            activeOpacity={0.85}
+          >
+            <View style={styles.kpiCardTopRow}>
+              <Text style={styles.kpiLabel} numberOfLines={1}>
+                TOTAL LEADS
+              </Text>
+              <View style={[styles.kpiBadge, { backgroundColor: THEME.successBg }]}>
+                <Text style={[styles.kpiBadgeText, { color: THEME.success }]}>
+                  {kpis.lead_growth || '↑ 0%'}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.kpiValue}>
+              {isLoadingStats ? '...' : (kpis.total_leads ?? 0)}
+            </Text>
+            <View style={styles.kpiBottomRow}>
+              <View style={[styles.kpiDot, { backgroundColor: THEME.info }]} />
+              <Text style={styles.kpiSubtext} numberOfLines={1}>
+                All Inquiries
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.kpiCardCol}
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('leads', { status: 'New', _ts: Date.now() });
+            }}
+            activeOpacity={0.85}
+          >
+            <View style={styles.kpiCardTopRow}>
+              <Text style={styles.kpiLabel} numberOfLines={1}>
+                NEW LEADS
+              </Text>
+              <View style={[styles.kpiBadge, { backgroundColor: THEME.infoBg }]}>
+                <Text style={[styles.kpiBadgeText, { color: THEME.info }]}>New</Text>
+              </View>
+            </View>
+            <Text style={[styles.kpiValue, { color: THEME.info }]}>
+              {isLoadingStats ? '...' : (kpis.new_leads ?? 0)}
+            </Text>
+            <View style={styles.kpiBottomRow}>
+              <View style={[styles.kpiDot, { backgroundColor: THEME.info }]} />
+              <Text style={styles.kpiSubtext} numberOfLines={1}>
+                Fresh Inquiries
+              </Text>
+            </View>
+          </TouchableOpacity>
         </View>
-        <Text style={styles.bannerTitle}>Team Leadership & Quota</Text>
-        <Text style={styles.bannerSubtitle}>
-          54 Units Closed this Month • ₹18.6 Cr Pipeline Value
-        </Text>
+
+        {/* Row 2: TOTAL FOLLOW-UP & BOOKING DONE */}
+        <View style={styles.kpiRow}>
+          <TouchableOpacity
+            style={styles.kpiCardCol}
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('leads', { status: 'Follow-up', _ts: Date.now() });
+            }}
+            activeOpacity={0.85}
+          >
+            <View style={styles.kpiCardTopRow}>
+              <Text style={styles.kpiLabel} numberOfLines={1}>
+                TOTAL FOLLOW-UP
+              </Text>
+              <View style={[styles.kpiBadge, { backgroundColor: THEME.warningBg }]}>
+                <Text style={[styles.kpiBadgeText, { color: THEME.warning }]}>
+                  Active
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.kpiValue}>
+              {isLoadingStats ? '...' : (kpis.total_follow_up ?? kpis.in_follow_up ?? 0)}
+            </Text>
+            <View style={styles.kpiBottomRow}>
+              <View style={[styles.kpiDot, { backgroundColor: THEME.warning }]} />
+              <Text style={styles.kpiSubtext} numberOfLines={1}>
+                Call Pipeline
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.kpiCardCol}
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('leads', { status: 'Booking Done', _ts: Date.now() });
+            }}
+            activeOpacity={0.85}
+          >
+            <View style={styles.kpiCardTopRow}>
+              <Text style={styles.kpiLabel} numberOfLines={1}>
+                BOOKING DONE
+              </Text>
+              <View style={[styles.kpiBadge, { backgroundColor: THEME.successBg }]}>
+                <Text style={[styles.kpiBadgeText, { color: THEME.success }]}>
+                  Done
+                </Text>
+              </View>
+            </View>
+            <Text style={[styles.kpiValue, { color: THEME.success }]}>
+              {isLoadingStats ? '...' : (kpis.total_deal_booking ?? kpis.confirmed ?? 0)}
+            </Text>
+            <View style={styles.kpiBottomRow}>
+              <View style={[styles.kpiDot, { backgroundColor: THEME.success }]} />
+              <Text style={styles.kpiSubtext} numberOfLines={1}>
+                Booked
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Row 3: TOTAL DROP & TOTAL LOST */}
+        <View style={styles.kpiRow}>
+          <TouchableOpacity
+            style={styles.kpiCardCol}
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('leads', { status: 'Drop', _ts: Date.now() });
+            }}
+            activeOpacity={0.85}
+          >
+            <View style={styles.kpiCardTopRow}>
+              <Text style={styles.kpiLabel} numberOfLines={1}>
+                TOTAL DROP
+              </Text>
+              <View style={[styles.kpiBadge, { backgroundColor: '#FFF7ED' }]}>
+                <Text style={[styles.kpiBadgeText, { color: '#C2410C' }]}>Drop</Text>
+              </View>
+            </View>
+            <Text style={[styles.kpiValue, { color: '#C2410C' }]}>
+              {isLoadingStats ? '...' : (kpis.total_drop ?? 0)}
+            </Text>
+            <View style={styles.kpiBottomRow}>
+              <View style={[styles.kpiDot, { backgroundColor: '#C2410C' }]} />
+              <Text style={styles.kpiSubtext} numberOfLines={1}>
+                Dropped
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.kpiCardCol}
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('leads', { status: 'Lost', _ts: Date.now() });
+            }}
+            activeOpacity={0.85}
+          >
+            <View style={styles.kpiCardTopRow}>
+              <Text style={styles.kpiLabel} numberOfLines={1}>
+                TOTAL LOST
+              </Text>
+              <View style={[styles.kpiBadge, { backgroundColor: THEME.dangerBg }]}>
+                <Text style={[styles.kpiBadgeText, { color: THEME.danger }]}>Lost</Text>
+              </View>
+            </View>
+            <Text style={[styles.kpiValue, { color: THEME.danger }]}>
+              {isLoadingStats ? '...' : (kpis.total_lost ?? 0)}
+            </Text>
+            <View style={styles.kpiBottomRow}>
+              <View style={[styles.kpiDot, { backgroundColor: THEME.danger }]} />
+              <Text style={styles.kpiSubtext} numberOfLines={1}>
+                Closed
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Row 4: TODAY'S BOOKINGS & THIS MONTH BOOKINGS */}
+        <BookingKpiCards
+          onNavigate={onNavigate}
+          todayBookings={Number(kpis.today_bookings ?? 0)}
+          monthBookings={Number(kpis.month_bookings ?? 0)}
+          isLoading={isLoadingStats}
+        />
       </View>
 
-      {/* 2. Team KPI Grid */}
-      <Text style={styles.sectionTitle}>TEAM PERFORMANCE METRICS</Text>
-      <View style={styles.kpiGrid}>
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiIcon}>💼</Text>
-          <Text style={styles.kpiVal}>264</Text>
-          <Text style={styles.kpiLbl}>Active Inquiries</Text>
-          <Text style={styles.kpiTrend}>Team Total</Text>
+      {/* 2. ACTION REQUIRED (Pending Discount Approvals) */}
+      <View style={styles.sectionCard}>
+        <View style={styles.cardHeaderRow}>
+          <View style={styles.cardHeaderTitleGroup}>
+            <AlertTriangle size={16} color={THEME.danger} strokeWidth={2.2} />
+            <Text style={[styles.cardHeaderTitle, { color: THEME.danger }]}>
+              ACTION REQUIRED ({pendingApprovals.length})
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('leads', { status: 'all', _ts: Date.now() });
+            }}
+          >
+            <Text style={styles.viewAllText}>View Leads</Text>
+          </TouchableOpacity>
         </View>
 
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiIcon}>🎯</Text>
-          <Text style={[styles.kpiVal, { color: colors.green }]}>54 / 64</Text>
-          <Text style={styles.kpiLbl}>Units Booked</Text>
-          <Text style={styles.kpiTrend}>84.5% of Quota</Text>
-        </View>
+        {isLoadingApprovals ? (
+          <View style={styles.emptyContainer}>
+            <ActivityIndicator size="small" color={THEME.primaryNavy} />
+          </View>
+        ) : pendingApprovals.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <CheckCircle2 size={30} color={THEME.success} strokeWidth={2} />
+            <Text style={styles.emptySubtitle}>
+              All customer discount and negotiation requests resolved!
+            </Text>
+          </View>
+        ) : (
+          pendingApprovals.map((item, idx) => {
+            const isProcessing = actionLoadingId === item.id;
+            const hasBreakdown =
+              item.cash_discount > 0 ||
+              hasAccessoriesValue(item.accessories_discount) ||
+              item.other_discount > 0;
 
-        <TouchableOpacity
-          style={styles.kpiCard}
-          onPress={() => onNavigate('leads')}
-          activeOpacity={0.7}
+            return (
+              <View
+                key={item.id}
+                style={[
+                  styles.approvalItem,
+                  idx < pendingApprovals.length - 1 && styles.approvalItemBorder,
+                ]}
+              >
+                <View style={styles.approvalTopRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.approvalCustomer}>{item.customer_name}</Text>
+                    <Text style={styles.approvalVehicle}>
+                      {item.vehicle_name}
+                      {item.customer_phone ? ` (${item.customer_phone})` : ''}
+                    </Text>
+                  </View>
+                  <View style={styles.discountBadge}>
+                    <Text style={styles.discountBadgeText}>
+                      {item.deal_number ? `DEAL ${item.deal_number}` : 'DISCOUNT REQ'}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.metaRow}>
+                  <Text style={styles.metaText}>Rep: {item.requested_by_name}</Text>
+                  <Text style={styles.metaText}>
+                    {item.created_at
+                      ? new Date(item.created_at).toLocaleDateString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                        })
+                      : 'Today'}
+                  </Text>
+                </View>
+
+                <View style={styles.breakdownBox}>
+                  {hasBreakdown && (
+                    <View style={styles.breakdownRow}>
+                      <View style={styles.breakdownCol}>
+                        <Text style={styles.breakdownLbl}>Cash Disc.</Text>
+                        <Text style={styles.breakdownVal}>
+                          ₹{item.cash_discount.toLocaleString('en-IN')}
+                        </Text>
+                      </View>
+                      <View style={[styles.breakdownCol, styles.breakdownColMid]}>
+                        <Text style={styles.breakdownLbl}>Accessories</Text>
+                        <Text style={styles.breakdownVal}>
+                          {formatAccessoriesDisplay(item.accessories_discount)}
+                        </Text>
+                      </View>
+                      <View style={styles.breakdownCol}>
+                        <Text style={styles.breakdownLbl}>Other Disc.</Text>
+                        <Text style={styles.breakdownVal}>
+                          ₹{item.other_discount.toLocaleString('en-IN')}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+                  <View style={styles.totalRow}>
+                    <View>
+                      <Text style={styles.breakdownLbl}>Total Discount</Text>
+                      <Text style={styles.totalDiscVal}>
+                        ₹{item.discount_amount.toLocaleString('en-IN')}
+                      </Text>
+                    </View>
+                    {item.proposed_price != null && (
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={styles.breakdownLbl}>Net Deal Price</Text>
+                        <Text style={styles.netPriceVal}>
+                          ₹{item.proposed_price.toLocaleString('en-IN')}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+
+                {item.reason ? (
+                  <View style={styles.reasonBox}>
+                    <Text style={styles.reasonText}>
+                      <Text style={{ fontWeight: '700' }}>Reason: </Text>
+                      {item.reason}
+                    </Text>
+                  </View>
+                ) : null}
+
+                <View style={styles.approvalBtnRow}>
+                  <TouchableOpacity
+                    style={[styles.approvalBtn, styles.rejectBtn]}
+                    onPress={() => handleApprovalAction(item, 'reject')}
+                    disabled={isProcessing}
+                    activeOpacity={0.8}
+                  >
+                    <X size={14} color={THEME.danger} strokeWidth={2.2} />
+                    <Text style={styles.rejectBtnText}>Reject</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.approvalBtn, styles.approveBtn]}
+                    onPress={() => handleApprovalAction(item, 'approve')}
+                    disabled={isProcessing}
+                    activeOpacity={0.8}
+                  >
+                    {isProcessing ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Check size={14} color="#FFFFFF" strokeWidth={2.5} />
+                        <Text style={styles.approveBtnText}>
+                          Approve &amp; Send to Admin
+                        </Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })
+        )}
+      </View>
+
+      {/* 3. SALES PIPELINE (6 Circle Metrics) */}
+      <View style={styles.sectionCard}>
+        <View style={styles.cardHeaderRow}>
+          <Text style={styles.cardHeaderTitle}>SALES PIPELINE</Text>
+          <TouchableOpacity
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('follow-ups');
+            }}
+          >
+            <Text style={styles.viewAllText}>View All</Text>
+          </TouchableOpacity>
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.pipelineScroll}
         >
-          <Text style={styles.kpiIcon}>⚠️</Text>
-          <Text style={[styles.kpiVal, { color: colors.orange }]}>14</Text>
-          <Text style={styles.kpiLbl}>Unassigned Leads</Text>
-          <Text style={styles.kpiTrend}>Allocate to Reps</Text>
+          {pipelineStages.map(stage => (
+            <TouchableOpacity
+              key={stage.id}
+              style={styles.stageItem}
+              onPress={() => {
+                triggerHaptic('impactLight');
+                onNavigate('follow-ups');
+              }}
+              activeOpacity={0.75}
+            >
+              <View style={[styles.stageCircle, { backgroundColor: stage.bg }]}>
+                <Text style={[styles.stageNumber, { color: stage.textColor }]}>
+                  {isLoadingStats ? '...' : stage.count}
+                </Text>
+              </View>
+              <Text style={styles.stageLabel} numberOfLines={2}>
+                {stage.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+
+      {/* 4. ACTIVE REQUIREMENTS (Latest 4 Leads) */}
+      <View style={styles.sectionCard}>
+        <View style={styles.cardHeaderRow}>
+          <Text style={styles.cardHeaderTitle}>ACTIVE REQUIREMENTS</Text>
+          <TouchableOpacity
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('leads', { status: 'all', _ts: Date.now() });
+            }}
+          >
+            <Text style={styles.viewAllText}>View All</Text>
+          </TouchableOpacity>
+        </View>
+
+        {isLoadingLeads ? (
+          <View style={styles.emptyContainer}>
+            <ActivityIndicator size="small" color={THEME.primaryNavy} />
+          </View>
+        ) : recentLeads.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptySubtitle}>No active leads found.</Text>
+          </View>
+        ) : (
+          recentLeads.map((lead, idx) => (
+            <TouchableOpacity
+              key={lead.id}
+              style={[
+                styles.leadItem,
+                idx < recentLeads.length - 1 && styles.approvalItemBorder,
+              ]}
+              onPress={() => {
+                triggerHaptic('impactLight');
+                onNavigate('leads', { status: 'all', _ts: Date.now() });
+              }}
+              activeOpacity={0.75}
+            >
+              <View style={styles.leadTopRow}>
+                <Text style={styles.leadReqId}>REQ-{lead.id}</Text>
+                <View style={styles.leadStatusBadge}>
+                  <Text style={styles.leadStatusText}>
+                    {lead.status_name ? lead.status_name.toUpperCase() : 'NEW LEAD'}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.leadName}>{lead.name}</Text>
+              <View style={styles.leadMetaRow}>
+                <Car size={13} color={THEME.textSecondary} />
+                <Text style={styles.leadMetaText} numberOfLines={1}>
+                  {lead.model_variant ||
+                    lead.model_name ||
+                    lead.brand_name ||
+                    'General Inquiry'}
+                </Text>
+              </View>
+              <View style={styles.leadMetaRow}>
+                <MapPin size={13} color={THEME.textSecondary} />
+                <Text style={styles.leadMetaText} numberOfLines={1}>
+                  {lead.city || lead.state || 'Location Pending'}
+                  {lead.phone ? ` • ${lead.phone}` : ''}
+                </Text>
+              </View>
+              <View style={styles.leadFooterRow}>
+                <Text style={styles.metaText}>
+                  Rep:{' '}
+                  {lead.assigned_user_name ||
+                    lead.assigned_to_display ||
+                    'Sales Representative'}
+                </Text>
+                <Text style={styles.metaText}>
+                  {lead.created_at
+                    ? new Date(lead.created_at).toLocaleDateString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      })
+                    : 'Recent'}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          ))
+        )}
+      </View>
+
+      {/* 5. UPCOMING DELIVERIES */}
+      <View style={styles.sectionCard}>
+        <View style={styles.cardHeaderRow}>
+          <View style={styles.cardHeaderTitleGroup}>
+            <Truck size={16} color={THEME.primaryNavy} strokeWidth={2.2} />
+            <Text style={styles.cardHeaderTitle}>UPCOMING DELIVERIES</Text>
+          </View>
+        </View>
+
+        {isLoadingStats ? (
+          <View style={styles.emptyContainer}>
+            <ActivityIndicator size="small" color={THEME.primaryNavy} />
+          </View>
+        ) : upcomingDeliveries.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptySubtitle}>
+              No upcoming deliveries scheduled.
+            </Text>
+          </View>
+        ) : (
+          upcomingDeliveries.map((item, idx) => (
+            <View
+              key={item.id ?? idx}
+              style={[
+                styles.deliveryItem,
+                idx < upcomingDeliveries.length - 1 && styles.approvalItemBorder,
+              ]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.approvalCustomer}>{item.customer_name}</Text>
+                <View style={styles.leadMetaRow}>
+                  <Car size={13} color={THEME.textSecondary} />
+                  <Text style={styles.leadMetaText}>
+                    {item.vehicle || item.detail || 'Vehicle'}
+                  </Text>
+                </View>
+                <View style={styles.leadMetaRow}>
+                  <Calendar size={13} color={THEME.textMuted} />
+                  <Text style={styles.metaText}>
+                    {item.delivery_time || item.detail || 'Scheduled Delivery'}
+                  </Text>
+                </View>
+              </View>
+              <View
+                style={[
+                  styles.kpiBadge,
+                  { backgroundColor: item.badge_bg || '#ECFDF5' },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.kpiBadgeText,
+                    { color: item.badge_color || THEME.success },
+                  ]}
+                >
+                  {item.status_label || 'READY'}
+                </Text>
+              </View>
+            </View>
+          ))
+        )}
+      </View>
+
+      {/* 6. QUICK ACTIONS (Leads, Follow-Up, Quotation, Deals) */}
+      <Text style={styles.sectionHeaderLabel}>QUICK ACTIONS</Text>
+      <View style={styles.quickGrid}>
+        <TouchableOpacity
+          style={styles.quickBtn}
+          onPress={() => {
+            triggerHaptic('impactLight');
+            onNavigate('leads');
+          }}
+          activeOpacity={0.8}
+        >
+          <Users size={20} color={THEME.primaryNavy} />
+          <Text style={styles.quickBtnText}>Leads Pipeline</Text>
         </TouchableOpacity>
 
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiIcon}>🏷️</Text>
-          <Text style={[styles.kpiVal, { color: '#3b82f6' }]}>3</Text>
-          <Text style={styles.kpiLbl}>Discount Reqs</Text>
-          <Text style={styles.kpiTrend}>Manager Clearance</Text>
-        </View>
+        <TouchableOpacity
+          style={styles.quickBtn}
+          onPress={() => {
+            triggerHaptic('impactLight');
+            onNavigate('follow-ups');
+          }}
+          activeOpacity={0.8}
+        >
+          <PhoneForwarded size={20} color={THEME.primaryNavy} />
+          <Text style={styles.quickBtnText}>Follow-Ups</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.quickBtn}
+          onPress={() => {
+            triggerHaptic('impactLight');
+            onNavigate('send-quotation');
+          }}
+          activeOpacity={0.8}
+        >
+          <FileSpreadsheet size={20} color={THEME.primaryNavy} />
+          <Text style={styles.quickBtnText}>Quotations</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.quickBtn}
+          onPress={() => {
+            triggerHaptic('impactLight');
+            onNavigate('deals');
+          }}
+          activeOpacity={0.8}
+        >
+          <Trophy size={20} color={THEME.primaryNavy} />
+          <Text style={styles.quickBtnText}>Deals &amp; Bookings</Text>
+        </TouchableOpacity>
       </View>
-
-      <BookingKpiCards
-        onNavigate={onNavigate}
-        todayBookings={todayBookings}
-        monthBookings={monthBookings}
-        isLoading={isLoading}
-      />
-
-      {/* 3. Sales Reps Leaderboard */}
-      <Text style={styles.sectionTitle}>EXECUTIVE LEADERBOARD</Text>
-      <View style={styles.leaderboardList}>
-        {/* Rep 1 */}
-        <View style={styles.repCard}>
-          <View style={styles.repHeaderRow}>
-            <View style={styles.repInfoRow}>
-              <View style={[styles.repAvatar, { backgroundColor: '#3b82f6' }]}>
-                <Text style={styles.repAvatarText}>V</Text>
-              </View>
-              <View>
-                <Text style={styles.repName}>Vikram Singh</Text>
-                <Text style={styles.repSub}>42 Leads • 38.2% Conv</Text>
-              </View>
-            </View>
-            <View style={styles.repScoreBox}>
-              <Text style={styles.repDeals}>24 / 25 Units</Text>
-              <Text style={styles.repPct}>96% Quota</Text>
-            </View>
-          </View>
-          <View style={styles.progressBarTrack}>
-            <View style={[styles.progressBarFill, { width: '96%', backgroundColor: colors.green }]} />
-          </View>
-        </View>
-
-        {/* Rep 2 */}
-        <View style={styles.repCard}>
-          <View style={styles.repHeaderRow}>
-            <View style={styles.repInfoRow}>
-              <View style={[styles.repAvatar, { backgroundColor: '#10b981' }]}>
-                <Text style={styles.repAvatarText}>R</Text>
-              </View>
-              <View>
-                <Text style={styles.repName}>Rahul Verma</Text>
-                <Text style={styles.repSub}>36 Leads • 32.5% Conv</Text>
-              </View>
-            </View>
-            <View style={styles.repScoreBox}>
-              <Text style={styles.repDeals}>19 / 22 Units</Text>
-              <Text style={styles.repPct}>86% Quota</Text>
-            </View>
-          </View>
-          <View style={styles.progressBarTrack}>
-            <View style={[styles.progressBarFill, { width: '86%', backgroundColor: '#3b82f6' }]} />
-          </View>
-        </View>
-
-        {/* Rep 3 */}
-        <View style={styles.repCard}>
-          <View style={styles.repHeaderRow}>
-            <View style={styles.repInfoRow}>
-              <View style={[styles.repAvatar, { backgroundColor: '#f59e0b' }]}>
-                <Text style={styles.repAvatarText}>D</Text>
-              </View>
-              <View>
-                <Text style={styles.repName}>David Miller</Text>
-                <Text style={styles.repSub}>28 Leads • 29.8% Conv</Text>
-              </View>
-            </View>
-            <View style={styles.repScoreBox}>
-              <Text style={styles.repDeals}>15 / 18 Units</Text>
-              <Text style={styles.repPct}>83% Quota</Text>
-            </View>
-          </View>
-          <View style={styles.progressBarTrack}>
-            <View style={[styles.progressBarFill, { width: '83%', backgroundColor: colors.orange }]} />
-          </View>
-        </View>
-      </View>
-
-      {/* 4. Quick Action Lead Pipeline */}
-      <TouchableOpacity
-        style={styles.actionBtn}
-        onPress={() => onNavigate('leads')}
-        activeOpacity={0.8}
-      >
-        <Text style={styles.actionBtnIcon}>🎯</Text>
-        <Text style={styles.actionBtnText}>Manage Team Leads & Reassign</Text>
-      </TouchableOpacity>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    gap: 16,
+    gap: 14,
   },
-  bannerCard: {
-    backgroundColor: colors.card,
-    borderRadius: 14,
+  sectionHeaderLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: THEME.textMuted,
+    letterSpacing: 0.8,
+  },
+  kpiGridWrap: {
+    gap: 10,
+  },
+  kpiRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  kpiCardCol: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
     borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 6,
+    borderColor: THEME.border,
+    shadowColor: '#0D1527',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  bannerHeaderRow: {
+  kpiCardTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+    gap: 4,
+  },
+  kpiLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: THEME.textMuted,
+    letterSpacing: 0.4,
+    flexShrink: 1,
+  },
+  kpiBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  kpiBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  kpiValue: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: THEME.textPrimary,
+    marginBottom: 6,
+  },
+  kpiBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  kpiDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  kpiSubtext: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: THEME.textMuted,
+    flexShrink: 1,
+  },
+  sectionCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    gap: 10,
+  },
+  cardHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  bannerBadge: {
-    fontSize: 10,
-    fontWeight: 'bold',
-    color: colors.orange,
+  cardHeaderTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  cardHeaderTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: THEME.textPrimary,
     letterSpacing: 0.5,
   },
-  targetBadge: {
-    fontSize: 10,
-    fontWeight: 'bold',
-    color: colors.green,
-  },
-  bannerTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: colors.textPrimary,
-  },
-  bannerSubtitle: {
+  viewAllText: {
     fontSize: 12,
-    color: colors.textMuted,
+    fontWeight: '600',
+    color: THEME.info,
   },
-  sectionTitle: {
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 18,
+    gap: 6,
+  },
+  emptySubtitle: {
+    fontSize: 12.5,
+    color: THEME.textMuted,
+    textAlign: 'center',
+  },
+  approvalItem: {
+    paddingVertical: 8,
+    gap: 8,
+  },
+  approvalItemBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.border,
+    paddingBottom: 12,
+  },
+  approvalTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  approvalCustomer: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: THEME.textPrimary,
+  },
+  approvalVehicle: {
+    fontSize: 12,
+    color: THEME.textSecondary,
+    marginTop: 2,
+  },
+  discountBadge: {
+    backgroundColor: THEME.warningBg,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  discountBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: THEME.warning,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  metaText: {
+    fontSize: 11.5,
+    color: THEME.textMuted,
+  },
+  breakdownBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    padding: 10,
+    gap: 8,
+  },
+  breakdownRow: {
+    flexDirection: 'row',
+  },
+  breakdownCol: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  breakdownColMid: {
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: THEME.border,
+  },
+  breakdownLbl: {
+    fontSize: 10,
+    color: THEME.textMuted,
+    fontWeight: '600',
+  },
+  breakdownVal: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.textPrimary,
+    marginTop: 2,
+  },
+  totalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: THEME.border,
+    paddingTop: 8,
+  },
+  totalDiscVal: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: THEME.danger,
+  },
+  netPriceVal: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: THEME.success,
+  },
+  reasonBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 8,
+    padding: 8,
+  },
+  reasonText: {
+    fontSize: 11.5,
+    color: THEME.textSecondary,
+  },
+  approvalBtnRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  approvalBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  rejectBtn: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  rejectBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: THEME.danger,
+  },
+  approveBtn: {
+    flex: 1.5,
+    backgroundColor: THEME.primaryNavy,
+  },
+  approveBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  pipelineScroll: {
+    gap: 14,
+    paddingVertical: 4,
+  },
+  stageItem: {
+    alignItems: 'center',
+    width: 68,
+    gap: 6,
+  },
+  stageCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stageNumber: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  stageLabel: {
     fontSize: 11,
-    fontWeight: 'bold',
-    color: colors.textMuted,
-    letterSpacing: 1,
-    marginLeft: 2,
+    fontWeight: '600',
+    color: THEME.textSecondary,
+    textAlign: 'center',
   },
-  kpiGrid: {
+  leadItem: {
+    paddingVertical: 8,
+    gap: 4,
+  },
+  leadTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  leadReqId: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: THEME.textMuted,
+  },
+  leadStatusBadge: {
+    backgroundColor: THEME.infoBg,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  leadStatusText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: THEME.info,
+  },
+  leadName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: THEME.textPrimary,
+  },
+  leadMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  leadMetaText: {
+    fontSize: 12,
+    color: THEME.textSecondary,
+    flex: 1,
+  },
+  leadFooterRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 4,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  deliveryItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    gap: 8,
+  },
+  quickGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,
   },
-  kpiCard: {
-    flex: 1,
-    minWidth: '46%',
-    backgroundColor: colors.card,
+  quickBtn: {
+    width: '48%',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: 14,
-    gap: 3,
-  },
-  kpiIcon: {
-    fontSize: 20,
-    marginBottom: 2,
-  },
-  kpiVal: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: colors.textPrimary,
-  },
-  kpiLbl: {
-    fontSize: 12,
-    color: colors.textMuted,
-    fontWeight: '500',
-  },
-  kpiTrend: {
-    fontSize: 10,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  leaderboardList: {
-    gap: 10,
-  },
-  repCard: {
-    backgroundColor: colors.card,
-    borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
-    gap: 10,
-  },
-  repHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  repInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  repAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    borderColor: THEME.border,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
   },
-  repAvatarText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  repName: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: colors.textPrimary,
-  },
-  repSub: {
-    fontSize: 10,
-    color: colors.textMuted,
-  },
-  repScoreBox: {
-    alignItems: 'flex-end',
-  },
-  repDeals: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: colors.orange,
-  },
-  repPct: {
-    fontSize: 10,
-    color: colors.green,
-    fontWeight: '600',
-  },
-  progressBarTrack: {
-    height: 6,
-    backgroundColor: colors.inputBg,
-    borderRadius: 3,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  actionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-    borderWidth: 1,
-    borderColor: colors.primaryHover,
-    borderRadius: 10,
-    paddingVertical: 12,
-    gap: 8,
-  },
-  actionBtnIcon: {
-    fontSize: 16,
-  },
-  actionBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: 'bold',
+  quickBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: THEME.textPrimary,
   },
 });

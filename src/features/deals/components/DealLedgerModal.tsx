@@ -88,7 +88,10 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
       triggerHaptic();
       setDownloading(true);
       setDownloadStatus(null);
-      const safeNo = (deal.deal_number || `Deal-${deal.id}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const safeNo = (deal.deal_number || `Deal-${deal.id}`).replace(
+        /[^a-zA-Z0-9_-]/g,
+        '_',
+      );
       const fileName = `Deal-Voucher-${safeNo}.pdf`;
       await dealService.downloadReceiptPdf(
         deal.id,
@@ -120,21 +123,30 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
       ? deal.balance_due
       : deal.balance_amount !== undefined
       ? deal.balance_amount
-      : Math.max(0, netAmount - totalReceived)
+      : Math.max(0, netAmount - totalReceived),
   );
 
   const hasInsurance =
-    deal.has_insurance === true || deal.has_insurance === 'Yes' || !!deal.insurance;
+    deal.has_insurance === true ||
+    deal.has_insurance === 'Yes' ||
+    !!deal.insurance;
 
   const vehicleTitle =
     deal.model_variant ||
-    `${deal.brand_name || ''} ${deal.model_name || ''} ${deal.variant_name || ''}`.trim() ||
+    `${deal.brand_name || ''} ${deal.model_name || ''} ${
+      deal.variant_name || ''
+    }`.trim() ||
     'Standard Vehicle';
 
   const amountInWords = numberToWordsIndian(netAmount);
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent={true}
+      onRequestClose={onClose}
+    >
       <View style={styles.backdrop}>
         <View
           style={[
@@ -147,14 +159,28 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
           ]}
         >
           {/* Header */}
-          <View style={[styles.header, { borderBottomColor: isDark ? '#334155' : '#E2E8F0' }]}>
+          <View
+            style={[
+              styles.header,
+              { borderBottomColor: isDark ? '#334155' : '#E2E8F0' },
+            ]}
+          >
             <View style={styles.headerLeft}>
               <Receipt size={18} color="#0284C7" />
-              <Text style={[styles.headerTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+              <Text
+                style={[
+                  styles.headerTitle,
+                  { color: isDark ? '#FFFFFF' : '#0F172A' },
+                ]}
+              >
                 Deal Order Voucher & Ledger
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.closeBtn}
+              activeOpacity={0.7}
+            >
               <X size={20} color="#64748B" />
             </TouchableOpacity>
           </View>
@@ -183,14 +209,17 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
                   flex: 1,
                   fontSize: 12,
                   fontWeight: '600',
-                  color: downloadStatus.type === 'error' ? '#991B1B' : '#065F46',
+                  color:
+                    downloadStatus.type === 'error' ? '#991B1B' : '#065F46',
                 }}
               >
                 {downloadStatus.message}
               </Text>
               {downloadStatus.type === 'success' && downloadStatus.fileName && (
                 <TouchableOpacity
-                  onPress={() => openDownloadedFile(downloadStatus.fileName!).catch(() => {})}
+                  onPress={() =>
+                    openDownloadedFile(downloadStatus.fileName!).catch(() => {})
+                  }
                   style={{
                     backgroundColor: '#059669',
                     paddingHorizontal: 10,
@@ -198,7 +227,13 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
                     borderRadius: 6,
                   }}
                 >
-                  <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
+                  <Text
+                    style={{
+                      color: '#FFFFFF',
+                      fontSize: 11,
+                      fontWeight: '700',
+                    }}
+                  >
                     Open PDF
                   </Text>
                 </TouchableOpacity>
@@ -206,13 +241,18 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
               <TouchableOpacity onPress={() => setDownloadStatus(null)}>
                 <X
                   size={15}
-                  color={downloadStatus.type === 'error' ? '#991B1B' : '#065F46'}
+                  color={
+                    downloadStatus.type === 'error' ? '#991B1B' : '#065F46'
+                  }
                 />
               </TouchableOpacity>
             </View>
           )}
 
-          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
             {/* Top Customer & Vehicle Specification Box (Matching Screenshot 3) */}
             <View
               style={[
@@ -227,7 +267,10 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
               <View style={styles.summaryCol}>
                 <Text style={styles.summaryColLabel}>CUSTOMER</Text>
                 <Text
-                  style={[styles.customerTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                  style={[
+                    styles.customerTitle,
+                    { color: isDark ? '#FFFFFF' : '#0F172A' },
+                  ]}
                   numberOfLines={1}
                 >
                   {deal.customer_name}
@@ -240,12 +283,15 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
 
               {/* Vehicle Specification Column */}
               <View style={styles.summaryCol}>
-                <Text style={styles.summaryColLabel}>VEHICLE SPECIFICATION</Text>
+                <Text style={styles.summaryColLabel}>
+                  VEHICLE SPECIFICATION
+                </Text>
                 <Text style={[styles.vehicleNameText, { color: '#0284C7' }]}>
                   {vehicleTitle}
                 </Text>
                 <Text style={styles.vehicleSub}>
-                  Color: {deal.color || 'Standard'} • VIN: {deal.vin_chassis_number || 'Pending'}
+                  Color: {deal.color || 'Standard'} • VIN:{' '}
+                  {deal.vin_chassis_number || 'Pending'}
                 </Text>
                 <View style={styles.tagWrap}>
                   <View
@@ -257,7 +303,9 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
                     <Text
                       style={[
                         styles.insPillText,
-                        hasInsurance ? styles.insPillTextYes : styles.insPillTextNo,
+                        hasInsurance
+                          ? styles.insPillTextYes
+                          : styles.insPillTextNo,
                       ]}
                     >
                       {hasInsurance ? 'Insurance: Yes' : 'Insurance: No'}
@@ -269,7 +317,12 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
               {/* Deal Value Column */}
               <View style={styles.summaryCol}>
                 <Text style={styles.summaryColLabel}>DEAL VALUE</Text>
-                <Text style={[styles.dealValLarge, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                <Text
+                  style={[
+                    styles.dealValLarge,
+                    { color: isDark ? '#FFFFFF' : '#0F172A' },
+                  ]}
+                >
                   {formatInr(netAmount)}
                 </Text>
                 <Text style={styles.dealValWords}>{amountInWords}</Text>
@@ -288,7 +341,12 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
                 ]}
               >
                 <Text style={styles.overviewLabel}>Total Net Amount</Text>
-                <Text style={[styles.overviewVal, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                <Text
+                  style={[
+                    styles.overviewVal,
+                    { color: isDark ? '#FFFFFF' : '#0F172A' },
+                  ]}
+                >
                   {formatInr(netAmount)}
                 </Text>
               </View>
@@ -302,7 +360,9 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
                   },
                 ]}
               >
-                <Text style={[styles.overviewLabel, { color: '#15803D' }]}>Total Received</Text>
+                <Text style={[styles.overviewLabel, { color: '#15803D' }]}>
+                  Total Received
+                </Text>
                 <Text style={[styles.overviewVal, { color: '#15803D' }]}>
                   {formatInr(totalReceived)}
                 </Text>
@@ -317,7 +377,9 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
                   },
                 ]}
               >
-                <Text style={[styles.overviewLabel, { color: '#B91C1C' }]}>Balance Due</Text>
+                <Text style={[styles.overviewLabel, { color: '#B91C1C' }]}>
+                  Balance Due
+                </Text>
                 <Text style={[styles.overviewVal, { color: '#B91C1C' }]}>
                   {formatInr(balanceDue)}
                 </Text>
@@ -329,7 +391,12 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
               <View style={styles.ledgerHeaderRow}>
                 <View style={styles.ledgerTitleLeft}>
                   <Receipt size={14} color="#64748B" />
-                  <Text style={[styles.ledgerTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                  <Text
+                    style={[
+                      styles.ledgerTitle,
+                      { color: isDark ? '#FFFFFF' : '#0F172A' },
+                    ]}
+                  >
                     Payment Receipts Ledger
                   </Text>
                 </View>
@@ -341,7 +408,9 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
               {loadingPayments ? (
                 <View style={styles.loaderBox}>
                   <ActivityIndicator size="small" color="#58632A" />
-                  <Text style={styles.loaderText}>Loading receipts ledger...</Text>
+                  <Text style={styles.loaderText}>
+                    Loading receipts ledger...
+                  </Text>
                 </View>
               ) : payments.length === 0 ? (
                 <View
@@ -353,7 +422,9 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
                     },
                   ]}
                 >
-                  <Text style={styles.emptyText}>No payment receipts recorded yet.</Text>
+                  <Text style={styles.emptyText}>
+                    No payment receipts recorded yet.
+                  </Text>
                 </View>
               ) : (
                 <View style={styles.receiptsList}>
@@ -371,14 +442,23 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
                       {/* Top Receipt Row */}
                       <View style={styles.receiptTopRow}>
                         <View style={styles.receiptNoWrap}>
-                          <Text style={[styles.receiptNoText, { color: isDark ? '#60A5FA' : '#1D4ED8' }]}>
+                          <Text
+                            style={[
+                              styles.receiptNoText,
+                              { color: isDark ? '#60A5FA' : '#1D4ED8' },
+                            ]}
+                          >
                             {rec.receipt_number || `REC-${rec.id || index + 1}`}
                           </Text>
-                          <Text style={styles.receiptDateText}>{rec.payment_date || '-'}</Text>
+                          <Text style={styles.receiptDateText}>
+                            {rec.payment_date || '-'}
+                          </Text>
                         </View>
 
                         <View style={styles.amountStatusWrap}>
-                          <Text style={[styles.receiptAmount, { color: '#059669' }]}>
+                          <Text
+                            style={[styles.receiptAmount, { color: '#059669' }]}
+                          >
                             {formatInr(rec.amount)}
                           </Text>
                           <View style={styles.clearedBadge}>
@@ -417,7 +497,9 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
                           <View
                             style={[
                               styles.miniTag,
-                              { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' },
+                              {
+                                backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                              },
                             ]}
                           >
                             <Text style={styles.miniTagText}>
@@ -430,7 +512,9 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
                           <View
                             style={[
                               styles.miniTag,
-                              { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' },
+                              {
+                                backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                              },
                             ]}
                           >
                             <Text style={styles.miniTagText}>
@@ -447,8 +531,17 @@ export const DealLedgerModal: React.FC<DealLedgerModalProps> = ({
           </ScrollView>
 
           {/* Footer Actions - Task 4: Replace Print with Download PDF */}
-          <View style={[styles.footerActions, { borderTopColor: isDark ? '#334155' : '#E2E8F0' }]}>
-            <TouchableOpacity style={styles.closeActionBtn} onPress={onClose} activeOpacity={0.7}>
+          <View
+            style={[
+              styles.footerActions,
+              { borderTopColor: isDark ? '#334155' : '#E2E8F0' },
+            ]}
+          >
+            <TouchableOpacity
+              style={styles.closeActionBtn}
+              onPress={onClose}
+              activeOpacity={0.7}
+            >
               <Text style={styles.closeActionBtnText}>Close</Text>
             </TouchableOpacity>
 
