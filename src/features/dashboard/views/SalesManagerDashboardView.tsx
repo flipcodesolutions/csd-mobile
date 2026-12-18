@@ -2,12 +2,21 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { colors } from '../../../core/theme/colors';
 import { ScreenName } from '../../../core/navigation/Drawer';
+import { BookingKpiCards } from '../components/BookingKpiCards';
 
 interface Props {
-  onNavigate: (screen: ScreenName) => void;
+  onNavigate: (screen: ScreenName, params?: any) => void;
+  todayBookings?: number;
+  monthBookings?: number;
+  isLoading?: boolean;
 }
 
-export const SalesManagerDashboardView: React.FC<Props> = ({ onNavigate }) => {
+export const SalesManagerDashboardView: React.FC<Props> = ({
+  onNavigate,
+  todayBookings = 0,
+  monthBookings = 0,
+  isLoading = false,
+}) => {
   return (
     <View style={styles.container}>
       {/* 1. Manager Banner */}
@@ -57,6 +66,13 @@ export const SalesManagerDashboardView: React.FC<Props> = ({ onNavigate }) => {
           <Text style={styles.kpiTrend}>Manager Clearance</Text>
         </View>
       </View>
+
+      <BookingKpiCards
+        onNavigate={onNavigate}
+        todayBookings={todayBookings}
+        monthBookings={monthBookings}
+        isLoading={isLoading}
+      />
 
       {/* 3. Sales Reps Leaderboard */}
       <Text style={styles.sectionTitle}>EXECUTIVE LEADERBOARD</Text>

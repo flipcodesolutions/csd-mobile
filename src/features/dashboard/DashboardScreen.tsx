@@ -13,6 +13,7 @@ import { colors } from '../../core/theme/colors';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { FabSpeedDial } from '../../shared';
 import { ScreenName } from '../../core/navigation/Drawer';
+import { api } from '../../core/api/client';
 import { leadApi } from '../leads/leadService';
 import {
   brandApi,
@@ -70,6 +71,8 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
     users: 0,
     sources: 0,
     statuses: 0,
+    todayBookings: 0,
+    monthBookings: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -91,6 +94,7 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
         usersRes,
         sourcesRes,
         statusesRes,
+        dashStatsRes,
       ] = await Promise.all([
         leadApi.getAll().catch(() => null),
         brandApi.getAll().catch(() => null),
@@ -99,6 +103,7 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
         userApi.getAll().catch(() => null),
         leadSourceApi.getAll().catch(() => null),
         leadStatusApi.getAll().catch(() => null),
+        api.get('/dashboard/stats').catch(() => null),
       ]);
 
       const getList = (res: any) =>
@@ -120,6 +125,8 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
       const hotCount = leadsList.filter(
         (l: any) => l.priority === 'Hot',
       ).length;
+      const dashPayload = dashStatsRes?.data?.data || dashStatsRes?.data;
+      const dashKpis = dashPayload?.kpis || dashPayload || {};
 
       setStats({
         leads: leadsList.length,
@@ -130,6 +137,8 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
         users: usersList.length,
         sources: sourcesList.length,
         statuses: statusesList.length,
+        todayBookings: Number(dashKpis.today_bookings ?? 0),
+        monthBookings: Number(dashKpis.month_bookings ?? 0),
       });
     } catch (e) {
       console.log('Error fetching dashboard stats from API:', e);
@@ -203,16 +212,31 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
 
         {/* Dynamic Role Dashboard Body */}
         {selectedRole === 'Sales Manager' && (
-          <SalesManagerDashboardView onNavigate={onNavigate} />
+          <SalesManagerDashboardView
+            onNavigate={onNavigate}
+            todayBookings={stats.todayBookings}
+            monthBookings={stats.monthBookings}
+            isLoading={isLoading}
+          />
         )}
 
         {selectedRole === 'Sales Executive' && (
-          <SalesExecutiveDashboardView onNavigate={onNavigate} />
+          <SalesExecutiveDashboardView
+            onNavigate={onNavigate}
+            todayBookings={stats.todayBookings}
+            monthBookings={stats.monthBookings}
+            isLoading={isLoading}
+          />
         )}
 
         {(selectedRole === 'Backoffice' ||
           normalizeAppRole(selectedRole) === 'Backoffice') && (
-          <ReceptionistDashboardView onNavigate={onNavigate} />
+          <ReceptionistDashboardView
+            onNavigate={onNavigate}
+            todayBookings={stats.todayBookings}
+            monthBookings={stats.monthBookings}
+            isLoading={isLoading}
+          />
         )}
 
         {selectedRole === 'Accountant' && (

@@ -34,6 +34,8 @@ export interface UserMaster {
   phone: string;
   role: string;
   status: 'Active' | 'Inactive' | string;
+  sales_manager_id?: number | string | null;
+  sales_manager_name?: string | null;
 }
 
 const parseUsersList = (res: any): UserMaster[] => {
@@ -68,6 +70,8 @@ export const UserMasterScreen: React.FC = () => {
   const [formPhone, setFormPhone] = useState('');
   const [formPassword, setFormPassword] = useState('');
   const [formRole, setFormRole] = useState('');
+  const [formSalesManagerId, setFormSalesManagerId] = useState('');
+  const [salesManagers, setSalesManagers] = useState<UserMaster[]>([]);
   const [formActive, setFormActive] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{
@@ -75,6 +79,7 @@ export const UserMasterScreen: React.FC = () => {
     email?: string;
     phone?: string;
     role?: string;
+    sales_manager_id?: string;
   }>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -134,9 +139,23 @@ export const UserMasterScreen: React.FC = () => {
     [recordView],
   );
 
+  const fetchSalesManagers = useCallback(async () => {
+    try {
+      const res = await userApi.getAll({
+        role: 'Sales Manager',
+        status: 'Active',
+        all: true,
+      });
+      setSalesManagers(parseUsersList(res));
+    } catch (e) {
+      console.log('Failed to fetch sales managers:', e);
+    }
+  }, []);
+
   useEffect(() => {
     fetchUsers(false, recordView);
-  }, [fetchUsers, recordView]);
+    fetchSalesManagers();
+  }, [fetchUsers, fetchSalesManagers, recordView]);
 
   // 2. Open modal for Adding
   const handleOpenAdd = () => {
@@ -146,6 +165,7 @@ export const UserMasterScreen: React.FC = () => {
     setFormPhone('');
     setFormPassword('Password@123');
     setFormRole('');
+    setFormSalesManagerId('');
     setFormActive(true);
     setFieldErrors({});
     setSubmitError(null);
@@ -160,6 +180,7 @@ export const UserMasterScreen: React.FC = () => {
     setFormPhone(String(item.phone || '').replace(/\D/g, '').slice(-10));
     setFormPassword('');
     setFormRole(formatRoleDisplayName(item.role));
+    setFormSalesManagerId(item.sales_manager_id ? String(item.sales_manager_id) : '');
     setFormActive(item.status === 'Active');
     setFieldErrors({});
     setSubmitError(null);
@@ -168,7 +189,13 @@ export const UserMasterScreen: React.FC = () => {
 
   // 4. Save (Create or Update) via Backend API
   const handleSave = async () => {
-    const errors: { name?: string; email?: string; phone?: string; role?: string } = {};
+    const errors: {
+      name?: string;
+      email?: string;
+      phone?: string;
+      role?: string;
+      sales_manager_id?: string;
+    } = {};
     if (!formName.trim()) errors.name = 'Please fill in this field.';
     if (!formEmail.trim()) errors.email = 'Please fill in this field.';
     const phoneDigits = formPhone.replace(/\D/g, '');
@@ -178,6 +205,9 @@ export const UserMasterScreen: React.FC = () => {
       errors.phone = 'Please enter a valid 10-digit phone number.';
     }
     if (!formRole.trim()) errors.role = 'Please select a role.';
+    if (formRole === 'Sales Executive' && !formSalesManagerId) {
+      errors.sales_manager_id = 'Please select a Sales Manager for this Sales Executive.';
+    }
     setFieldErrors(errors);
     setSubmitError(null);
     if (Object.keys(errors).length > 0) {
@@ -249,6 +279,12 @@ export const UserMasterScreen: React.FC = () => {
       status: (formActive ? 'Active' : 'Inactive') as 'Active' | 'Inactive',
     };
 
+    if (formRole === 'Sales Executive' && formSalesManagerId) {
+      payload.sales_manager_id = Number(formSalesManagerId);
+    } else if (editingItem) {
+      payload.sales_manager_id = null;
+    }
+
     if (!editingItem && formPassword.trim()) {
       payload.password = formPassword.trim();
     }
@@ -264,6 +300,7 @@ export const UserMasterScreen: React.FC = () => {
             res?.message || `Staff user "${formName.trim()}" updated.`,
           );
           fetchUsers();
+          fetchSalesManagers();
           setModalVisible(false);
         } else {
           setSubmitError(apiErr);
@@ -280,6 +317,7 @@ export const UserMasterScreen: React.FC = () => {
               `Staff user "${formName.trim()}" created successfully.`,
           );
           fetchUsers();
+          fetchSalesManagers();
           setModalVisible(false);
         } else {
           setSubmitError(apiErr);
@@ -781,6 +819,12 @@ export const UserMasterScreen: React.FC = () => {
                   }))}
                   onSelect={r => {
                     setFormRole(r);
+                    if (r !== 'Sales Executive') {
+                      setFormSalesManagerId('');
+                      if (fieldErrors.sales_manager_id) {
+                        setFieldErrors(p => ({ ...p, sales_manager_id: undefined }));
+                      }
+                    }
                     if (fieldErrors.role) {
                       setFieldErrors(p => ({ ...p, role: undefined }));
                     }
@@ -788,6 +832,41 @@ export const UserMasterScreen: React.FC = () => {
                 />
                 <FieldValidationTip message={fieldErrors.role} />
               </View>
+
+              {formRole === 'Sales Executive' && (
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>
+                    Assign Sales Manager <Text style={{ color: '#DC2626' }}>*</Text>
+                  </Text>
+                  <DropdownField
+                    label="Assign Sales Manager"
+                    placeholder="-- Select Sales Manager --"
+                    value={formSalesManagerId}
+                    options={salesManagers
+                      .filter(mgr => !editingItem || String(mgr.id) !== String(editingItem.id))
+                      .map(mgr => ({
+                        label: `${mgr.name} (${mgr.email})`,
+                        value: String(mgr.id),
+                      }))}
+                    onSelect={val => {
+                      setFormSalesManagerId(val);
+                      if (fieldErrors.sales_manager_id) {
+                        setFieldErrors(p => ({ ...p, sales_manager_id: undefined }));
+                      }
+                    }}
+                  />
+                  <FieldValidationTip message={fieldErrors.sales_manager_id} />
+                  {salesManagers.length === 0 ? (
+                    <Text style={{ color: '#DC2626', fontSize: 11.5, marginTop: 4 }}>
+                      No active Sales Manager found. Please create a Sales Manager first.
+                    </Text>
+                  ) : (
+                    <Text style={{ color: '#64748B', fontSize: 11.5, marginTop: 4 }}>
+                      Sales Executive data and discount approvals will route to this Sales Manager.
+                    </Text>
+                  )}
+                </View>
+              )}
 
               <View style={styles.switchRow}>
                 <Text style={styles.label}>Active Status</Text>

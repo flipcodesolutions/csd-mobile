@@ -37,6 +37,7 @@ import { DatePickerModal } from '../../leads/components/DatePickerModal';
 interface UpdateDealStageModalProps {
   visible: boolean;
   deal: Deal | null;
+  isAdminUser?: boolean;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -55,6 +56,7 @@ export const DELIVERY_STAGES = [
 export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
   visible,
   deal,
+  isAdminUser = false,
   onClose,
   onSuccess,
 }) => {
@@ -123,7 +125,7 @@ export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
         ? 'approved'
         : 'none')
   ).toLowerCase();
-  const canEditDiscount = approvalStatus === 'pending';
+  const canEditDiscount = isAdminUser || approvalStatus === 'pending';
 
   const toInt = (v: string) => {
     const n = parseInt(String(v || '0').replace(/,/g, ''), 10);

@@ -12,7 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Calendar,
@@ -28,9 +28,15 @@ import {
   X,
 } from 'lucide-react-native';
 import { useTheme } from '../../core/theme/ThemeContext';
+import { appStorage } from '../../core/storage/storage';
+import { normalizeAppRole } from '../../core/utils/roleUtils';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
-import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
+import {
+  extractApiErrorMessage,
+  getApiResponseError,
+  hasAccessoriesValue,
+} from '../../core/utils/followUpOptions';
 import { Deal, DealStats } from './types';
 import { dealService } from './dealService';
 import { DealCard } from './components/DealCard';
@@ -51,15 +57,39 @@ export const DealsScreen: React.FC = () => {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const [isAdminUser, setIsAdminUser] = useState(false);
 
   // Filter & Search States
   const [searchQuery, setSearchQuery] = useState('');
   const [activeStage, setActiveStage] = useState('all');
   const [activePayment, setActivePayment] = useState('all');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
+  const [fromDate, setFromDate] = useState(
+    () => route?.params?.start_date || route?.params?.from_date || '',
+  );
+  const [toDate, setToDate] = useState(
+    () => route?.params?.end_date || route?.params?.to_date || '',
+  );
   const [isTrashView, setIsTrashView] = useState(false);
   const [filterModalVisible, setFilterModalVisible] = useState(false);
+
+  useEffect(() => {
+    appStorage.getUserProfile().then((profile) => {
+      if (profile?.role) {
+        setIsAdminUser(normalizeAppRole(profile.role) === 'Super Admin');
+      }
+    });
+  }, []);
+
+  // Hydrate date range when navigated from Dashboard Booking KPI cards
+  useEffect(() => {
+    const p = route?.params;
+    if (!p) return;
+    const paramStart = p.start_date || p.from_date;
+    const paramEnd = p.end_date || p.to_date;
+    if (paramStart !== undefined) setFromDate(paramStart || '');
+    if (paramEnd !== undefined) setToDate(paramEnd || '');
+  }, [route?.params]);
 
   // Data States
   const [deals, setDeals] = useState<Deal[]>([]);
@@ -300,9 +330,18 @@ export const DealsScreen: React.FC = () => {
         showErrorToast('Update Failed', apiErr);
         throw new Error(apiErr);
       }
+      const updatedDiscStatus = String(
+        res?.data?.discount_approval_status || '',
+      ).toLowerCase();
+      const totalDisc = Number(payload.discount_amount || 0);
+      const hasAcc = hasAccessoriesValue(payload.accessories_discount);
       showSuccessToast(
         'Discount Updated',
-        res?.message || `Discount breakdown updated for ${deal.deal_number || `DEAL-${deal.id}`}.`
+        totalDisc > 0 || hasAcc
+          ? updatedDiscStatus === 'approved' || isAdminUser
+            ? 'Discount updated and directly approved!'
+            : 'Discount updated and sent for approval!'
+          : 'Discount cleared to ₹0.',
       );
       fetchStats();
       fetchDeals(1, true);
@@ -570,6 +609,7 @@ export const DealsScreen: React.FC = () => {
           <DealCard
             deal={item}
             isTrashView={isTrashView}
+            isAdminUser={isAdminUser}
             onCustomerPress={handleCustomerPress}
             onUpdateStage={(d) => setSelectedDealForStage(d)}
             onViewLedger={(d) => setSelectedDealForLedger(d)}
@@ -662,6 +702,7 @@ export const DealsScreen: React.FC = () => {
       <UpdateDealStageModal
         visible={selectedDealForStage !== null}
         deal={selectedDealForStage}
+        isAdminUser={isAdminUser}
         onClose={() => setSelectedDealForStage(null)}
         onSuccess={() => {
           fetchDeals(1, true);

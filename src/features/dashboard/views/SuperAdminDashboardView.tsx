@@ -31,6 +31,7 @@ import {
 } from '../../../core/utils/followUpOptions';
 import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
 import { ScreenName } from '../../../core/navigation/Drawer';
+import { BookingKpiCards } from '../components/BookingKpiCards';
 
 // Design System Tokens (matching Web Admin panel)
 const THEME = {
@@ -63,10 +64,11 @@ export interface DashboardStats {
   newLeads: number;
   totalLeadsGrowth: string;
   totalFollowUp: number;
-  totalQuotation: number;
   totalDealAndBooking: number;
   totalDrop: number;
   totalLost: number;
+  todayBookings: number;
+  monthBookings: number;
 }
 
 export interface PipelineStage {
@@ -92,6 +94,10 @@ export interface PendingApproval {
   proposed_price?: number;
   reason: string;
   requested_by: string;
+  approval_stage?: string;
+  manager_action_by_name?: string | null;
+  manager_action_at?: string | null;
+  requested_by_name?: string | null;
   created_at?: string;
 }
 
@@ -135,10 +141,11 @@ const DEFAULT_STATS: DashboardStats = {
   newLeads: 0,
   totalLeadsGrowth: '↑ 100%',
   totalFollowUp: 0,
-  totalQuotation: 0,
   totalDealAndBooking: 0,
   totalDrop: 0,
   totalLost: 0,
+  todayBookings: 0,
+  monthBookings: 0,
 };
 
 const DEFAULT_PIPELINE: PipelineStage[] = [
@@ -264,7 +271,6 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
           newLeads: Number(kpis.new_leads ?? 0),
           totalLeadsGrowth: kpis.lead_growth || kpis.leads_growth || '↑ 100%',
           totalFollowUp: Number(kpis.total_follow_up ?? kpis.total_follow_ups ?? 0),
-          totalQuotation: Number(kpis.total_quotation ?? kpis.total_quotations ?? 0),
           totalDealAndBooking: Number(
             kpis.total_deal_booking ??
             kpis.total_booking_done ??
@@ -274,6 +280,8 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
           ),
           totalDrop: Number(kpis.total_drop ?? 0),
           totalLost: Number(kpis.total_lost ?? 0),
+          todayBookings: Number(kpis.today_bookings ?? 0),
+          monthBookings: Number(kpis.month_bookings ?? 0),
         });
 
         // Pipeline Stages (dynamic from backend /dashboard/stats)
@@ -439,6 +447,10 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
                 'Sales Executive',
               proposed_price:
                 item.proposed_price != null ? Number(item.proposed_price) : undefined,
+              approval_stage: item.approval_stage || 'admin_pending',
+              manager_action_by_name: item.manager_action_by_name || null,
+              manager_action_at: item.manager_action_at || null,
+              requested_by_name: item.requested_by_name || null,
             })),
           );
         }
@@ -658,7 +670,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
           </TouchableOpacity>
         </View>
 
-        {/* Row 2: TOTAL FOLLOW UP & TOTAL QUOTATION */}
+        {/* Row 2: TOTAL FOLLOW UP & BOOKING DONE */}
         <View style={styles.kpiRow}>
           {/* 3. TOTAL FOLLOW UP */}
           <TouchableOpacity
@@ -694,42 +706,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
             </View>
           </TouchableOpacity>
 
-          {/* 4. TOTAL QUOTATION */}
-          <TouchableOpacity
-            style={styles.kpiCardCol}
-            onPress={() => {
-              triggerHaptic('impactLight');
-              onNavigate('leads', { status: 'Quotation Sent', _ts: Date.now() });
-            }}
-            activeOpacity={0.85}
-          >
-            <View style={styles.kpiCardTopRow}>
-              <Text style={styles.kpiLabel} numberOfLines={1}>
-                QUOTATION
-              </Text>
-              <View
-                style={[styles.kpiBadge, { backgroundColor: THEME.infoBg }]}
-              >
-                <Text style={[styles.kpiBadgeText, { color: THEME.info }]}>
-                  Sent
-                </Text>
-              </View>
-            </View>
-            <Text style={styles.kpiValue}>
-              {isLoading ? '...' : statsData.totalQuotation}
-            </Text>
-            <View style={styles.kpiBottomRow}>
-              <View style={[styles.kpiDot, { backgroundColor: THEME.info }]} />
-              <Text style={styles.kpiSubtext} numberOfLines={1}>
-                Proposals
-              </Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        {/* Row 3: BOOKING DONE & TOTAL DROP */}
-        <View style={styles.kpiRow}>
-          {/* 5. BOOKING DONE */}
+          {/* 4. BOOKING DONE */}
           <TouchableOpacity
             style={styles.kpiCardCol}
             onPress={() => {
@@ -762,8 +739,11 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
               </Text>
             </View>
           </TouchableOpacity>
+        </View>
 
-          {/* 6. TOTAL DROP */}
+        {/* Row 3: TOTAL DROP & TOTAL LOST */}
+        <View style={styles.kpiRow}>
+          {/* 5. TOTAL DROP */}
           <TouchableOpacity
             style={styles.kpiCardCol}
             onPress={() => {
@@ -796,11 +776,8 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
               </Text>
             </View>
           </TouchableOpacity>
-        </View>
 
-        {/* Row 4: TOTAL LOST */}
-        <View style={styles.kpiRow}>
-          {/* 7. TOTAL LOST */}
+          {/* 6. TOTAL LOST */}
           <TouchableOpacity
             style={styles.kpiCardCol}
             onPress={() => {
@@ -832,6 +809,14 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
             </View>
           </TouchableOpacity>
         </View>
+
+        {/* Row 4: TODAY'S BOOKINGS & THIS MONTH BOOKINGS */}
+        <BookingKpiCards
+          onNavigate={onNavigate}
+          todayBookings={statsData.todayBookings}
+          monthBookings={statsData.monthBookings}
+          isLoading={isLoading}
+        />
       </View>
 
       {/* 4. Follow-Up Pipeline Stages (6 Circle Metrics) */}
@@ -923,6 +908,28 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
                     <Text style={styles.approvalVehicle}>
                       {item.vehicle_model}
                     </Text>
+                    {item.manager_action_by_name ? (
+                      <View
+                        style={{
+                          alignSelf: 'flex-start',
+                          marginTop: 4,
+                          backgroundColor: '#DCFCE7',
+                          paddingHorizontal: 8,
+                          paddingVertical: 2,
+                          borderRadius: 999,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 10,
+                            fontWeight: '700',
+                            color: '#15803D',
+                          }}
+                        >
+                          ✓ Manager Approved: {item.manager_action_by_name}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                   <View style={styles.discountBadge}>
                     <Text style={styles.discountBadgeText}>
@@ -1027,7 +1034,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
                     ) : (
                       <>
                         <Check size={14} color="#FFFFFF" strokeWidth={2.5} />
-                        <Text style={styles.approveBtnText}>Approve</Text>
+                        <Text style={styles.approveBtnText}>Final Approve</Text>
                       </>
                     )}
                   </TouchableOpacity>

@@ -33,6 +33,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../../core/theme/ThemeContext';
+import { AppRole, normalizeAppRole } from '../../../core/utils/roleUtils';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import {
   extractApiErrorMessage,
@@ -136,6 +137,16 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
   const sectionYRef = useRef<{ pricing?: number; vehicle?: number; payment?: number }>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [actorRole, setActorRole] = useState<AppRole>('Super Admin');
+
+  useEffect(() => {
+    if (!visible) return;
+    appStorage.getUserProfile().then((profile) => {
+      if (profile?.role) {
+        setActorRole(normalizeAppRole(profile.role));
+      }
+    });
+  }, [visible]);
 
   const clearFieldError = (...keys: string[]) => {
     setFieldErrors((prev) => {
@@ -880,33 +891,89 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                 </View>
                 <FieldValidationTip message={fieldErrors.discount} />
 
-                {(discountNum > 0 || hasAccDiscount) && (
-                  <View
-                    style={{
-                      marginTop: 8,
-                      padding: 10,
-                      borderRadius: 10,
-                      borderWidth: 1,
-                      backgroundColor: isDark ? 'rgba(245, 158, 11, 0.12)' : '#FFFBEB',
-                      borderColor: isDark ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
-                    }}
-                  >
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#FCD34D' : '#92400E' }}>
-                        Total Discount: {formatIndianCurrency(String(discountNum))}
+                {(discountNum > 0 || hasAccDiscount) && (() => {
+                  const isSuperAdminActor = actorRole === 'Super Admin';
+                  const isExecActor = actorRole === 'Sales Executive';
+                  return (
+                    <View
+                      style={{
+                        marginTop: 8,
+                        padding: 10,
+                        borderRadius: 10,
+                        borderWidth: 1,
+                        backgroundColor: isSuperAdminActor
+                          ? isDark
+                            ? 'rgba(16, 185, 129, 0.12)'
+                            : '#ECFDF5'
+                          : isDark
+                          ? 'rgba(245, 158, 11, 0.12)'
+                          : '#FFFBEB',
+                        borderColor: isSuperAdminActor
+                          ? isDark
+                            ? 'rgba(16, 185, 129, 0.35)'
+                            : '#A7F3D0'
+                          : isDark
+                          ? 'rgba(245, 158, 11, 0.35)'
+                          : '#FDE68A',
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            fontWeight: '700',
+                            color: isSuperAdminActor
+                              ? isDark
+                                ? '#6EE7B7'
+                                : '#065F46'
+                              : isDark
+                              ? '#FCD34D'
+                              : '#92400E',
+                          }}
+                        >
+                          Total Discount: {formatIndianCurrency(String(discountNum))}
+                        </Text>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#6EE7B7' : '#047857' }}>
+                          Net Payable: {formatIndianCurrency(String(netPayable))}
+                        </Text>
+                      </View>
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          marginTop: 3,
+                          color: isSuperAdminActor
+                            ? isDark
+                              ? '#A7F3D0'
+                              : '#047857'
+                            : isDark
+                            ? '#FDE68A'
+                            : '#B45309',
+                        }}
+                      >
+                        Cash ₹{cashNum.toLocaleString('en-IN')} • Accessories {formatAccessoriesDisplay(accRaw)} • Other ₹{otherNum.toLocaleString('en-IN')}
                       </Text>
-                      <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#6EE7B7' : '#047857' }}>
-                        Net Payable: {formatIndianCurrency(String(netPayable))}
+                      <Text
+                        style={{
+                          fontSize: 10.5,
+                          marginTop: 4,
+                          color: isSuperAdminActor
+                            ? isDark
+                              ? '#6EE7B7'
+                              : '#065F46'
+                            : isDark
+                            ? '#FBBF24'
+                            : '#92400E',
+                        }}
+                      >
+                        {isSuperAdminActor
+                          ? '✓ Direct Admin Approval: Deal will become Booking Done immediately without sending any approval request.'
+                          : isExecActor
+                          ? '⏳ Discount request will go to your Sales Manager first, then Admin Dashboard for final approval. Deal becomes Booking Done after approval.'
+                          : '⏳ Discount request will be sent directly to Admin Dashboard for approval. Deal becomes Booking Done after approval.'}
                       </Text>
                     </View>
-                    <Text style={{ fontSize: 11, marginTop: 3, color: isDark ? '#FDE68A' : '#B45309' }}>
-                      Cash ₹{cashNum.toLocaleString('en-IN')} • Accessories {formatAccessoriesDisplay(accRaw)} • Other ₹{otherNum.toLocaleString('en-IN')}
-                    </Text>
-                    <Text style={{ fontSize: 10.5, marginTop: 4, color: isDark ? '#FBBF24' : '#92400E' }}>
-                      ⏳ Discount request will be sent to Admin & Sales Manager Dashboard. Deal will become Booking Done only after approval.
-                    </Text>
-                  </View>
-                )}
+                  );
+                })()}
               </View>
             </View>
 

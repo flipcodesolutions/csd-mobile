@@ -2,12 +2,21 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { colors } from '../../../core/theme/colors';
 import { ScreenName } from '../../../core/navigation/Drawer';
+import { BookingKpiCards } from '../components/BookingKpiCards';
 
 interface Props {
-  onNavigate: (screen: ScreenName) => void;
+  onNavigate: (screen: ScreenName, params?: any) => void;
+  todayBookings?: number;
+  monthBookings?: number;
+  isLoading?: boolean;
 }
 
-export const ReceptionistDashboardView: React.FC<Props> = ({ onNavigate }) => {
+export const ReceptionistDashboardView: React.FC<Props> = ({
+  onNavigate,
+  todayBookings = 0,
+  monthBookings = 0,
+  isLoading = false,
+}) => {
   return (
     <View style={styles.container}>
       {/* 1. Backoffice Desk Banner */}
@@ -53,6 +62,13 @@ export const ReceptionistDashboardView: React.FC<Props> = ({ onNavigate }) => {
           <Text style={styles.kpiTrend}>Target &lt; 5 mins</Text>
         </View>
       </View>
+
+      <BookingKpiCards
+        onNavigate={onNavigate}
+        todayBookings={todayBookings}
+        monthBookings={monthBookings}
+        isLoading={isLoading}
+      />
 
       {/* 3. Live Visitor Token Queue */}
       <Text style={styles.sectionTitle}>LIVE VISITOR QUEUE</Text>

@@ -35,6 +35,7 @@ import { isDealInsured } from '../../insurance/insuranceService';
 interface DealCardProps {
   deal: Deal;
   isTrashView?: boolean;
+  isAdminUser?: boolean;
   onCustomerPress: (deal: Deal) => void;
   onUpdateStage: (deal: Deal) => void;
   onViewLedger: (deal: Deal) => void;
@@ -56,6 +57,7 @@ interface DealCardProps {
 export const DealCard: React.FC<DealCardProps> = ({
   deal,
   isTrashView = false,
+  isAdminUser = false,
   onCustomerPress,
   onUpdateStage,
   onViewLedger,
@@ -421,7 +423,7 @@ export const DealCard: React.FC<DealCardProps> = ({
               )}
             </View>
 
-            {isDiscountPending && !isTrashView && !isCancelled && onSaveDiscount && (
+            {(isAdminUser || isDiscountPending) && !isTrashView && !isCancelled && onSaveDiscount && (
               <TouchableOpacity
                 onPress={() => {
                   triggerHaptic('selection');
@@ -446,7 +448,7 @@ export const DealCard: React.FC<DealCardProps> = ({
             )}
           </View>
 
-          {editingDiscount && isDiscountPending && onSaveDiscount && (
+          {editingDiscount && (isAdminUser || isDiscountPending) && onSaveDiscount && (
             <View
               style={{
                 marginTop: 8,

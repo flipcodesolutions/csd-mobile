@@ -220,6 +220,7 @@ export const CustomDrawerContent: React.FC<
                 label: 'Send Quotation',
                 icon: FileSpreadsheet,
               },
+              { id: 'deals', label: 'Deals & Bookings', icon: Trophy },
               {
                 id: 'generate-invoice',
                 label: 'Generate Invoice',
@@ -234,11 +235,6 @@ export const CustomDrawerContent: React.FC<
                 id: 'insurance-records',
                 label: 'Insurance Records',
                 icon: Shield,
-              },
-              {
-                id: 'expense-details',
-                label: 'Expense Details',
-                icon: CreditCard,
               },
             ],
           },
@@ -268,6 +264,7 @@ export const CustomDrawerContent: React.FC<
                 label: 'Send Quotation',
                 icon: FileSpreadsheet,
               },
+              { id: 'deals', label: 'Deals & Bookings', icon: Trophy },
               {
                 id: 'generate-invoice',
                 label: 'Generate Invoice',
