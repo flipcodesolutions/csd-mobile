@@ -42,9 +42,7 @@ function MainApp() {
   // App Navigation States
   const [isSplashDone, setIsSplashDone] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [currentUserEmail, setCurrentUserEmail] = useState(
-    'rahul.verma@carcrm.com',
-  );
+  const [currentUserEmail, setCurrentUserEmail] = useState('');
   const [currentUserRole, setCurrentUserRole] = useState('Sales Executive');
 
   // Auto-restore session & register global 401 Unauthorized listener

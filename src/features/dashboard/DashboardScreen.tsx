@@ -99,10 +99,10 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
         res && res.status && Array.isArray(res.data)
           ? res.data
           : Array.isArray(res?.data)
-          ? res.data
-          : Array.isArray(res)
-          ? res
-          : [];
+            ? res.data
+            : Array.isArray(res)
+              ? res
+              : [];
 
       const leadsList = getList(leadsRes);
       const brandsList = getList(brandsRes);
@@ -185,16 +185,17 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
 
         {(selectedRole === 'Backoffice' ||
           normalizeAppRole(selectedRole) === 'Backoffice') && (
-          <ReceptionistDashboardView
-            onNavigate={onNavigate}
-            todayBookings={stats.todayBookings}
-            monthBookings={stats.monthBookings}
-            isLoading={isLoading}
-          />
-        )}
+            <ReceptionistDashboardView
+              onNavigate={onNavigate}
+              refreshTrigger={refreshTrigger}
+            />
+          )}
 
         {selectedRole === 'Accountant' && (
-          <AccountantDashboardView onNavigate={onNavigate} />
+          <AccountantDashboardView
+            onNavigate={onNavigate}
+            refreshTrigger={refreshTrigger}
+          />
         )}
       </ScrollView>
     </View>
