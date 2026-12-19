@@ -179,9 +179,7 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
         {selectedRole === 'Sales Executive' && (
           <SalesExecutiveDashboardView
             onNavigate={onNavigate}
-            todayBookings={stats.todayBookings}
-            monthBookings={stats.monthBookings}
-            isLoading={isLoading}
+            refreshTrigger={refreshTrigger}
           />
         )}
 

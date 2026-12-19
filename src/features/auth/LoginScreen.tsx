@@ -235,11 +235,13 @@ export const LoginScreen: React.FC<Props> = ({
             contentContainerStyle={[
               styles.scrollContent,
               {
-                paddingTop: insets.top + Math.max(40, Math.round(screenHeight * 0.07)),
+                paddingTop:
+                  insets.top + Math.max(40, Math.round(screenHeight * 0.07)),
                 paddingBottom:
                   keyboardHeight > 0
                     ? keyboardHeight + 36
-                    : insets.bottom + Math.max(28, Math.round(screenHeight * 0.14)),
+                    : insets.bottom +
+                      Math.max(28, Math.round(screenHeight * 0.14)),
               },
             ]}
             keyboardShouldPersistTaps="handled"
@@ -332,8 +334,8 @@ export const LoginScreen: React.FC<Props> = ({
                       borderColor: fieldErrors.email
                         ? '#EA580C'
                         : focusedField === 'email'
-                          ? primaryBtnBg
-                          : '#CBD5E1',
+                        ? primaryBtnBg
+                        : '#CBD5E1',
                     },
                   ]}
                 >
@@ -343,8 +345,8 @@ export const LoginScreen: React.FC<Props> = ({
                       fieldErrors.email
                         ? '#EA580C'
                         : focusedField === 'email'
-                          ? primaryBtnBg
-                          : '#475569'
+                        ? primaryBtnBg
+                        : '#475569'
                     }
                     strokeWidth={2}
                   />
@@ -390,8 +392,8 @@ export const LoginScreen: React.FC<Props> = ({
                       borderColor: fieldErrors.password
                         ? '#EA580C'
                         : focusedField === 'password'
-                          ? primaryBtnBg
-                          : '#CBD5E1',
+                        ? primaryBtnBg
+                        : '#CBD5E1',
                     },
                   ]}
                 >
@@ -401,8 +403,8 @@ export const LoginScreen: React.FC<Props> = ({
                       fieldErrors.password
                         ? '#EA580C'
                         : focusedField === 'password'
-                          ? primaryBtnBg
-                          : '#475569'
+                        ? primaryBtnBg
+                        : '#475569'
                     }
                     strokeWidth={2}
                   />
@@ -500,11 +502,11 @@ export const LoginScreen: React.FC<Props> = ({
                     disabled={isLoading}
                     hitSlop={{ top: 6, bottom: 6, left: 10, right: 10 }}
                   >
-                    <Text
+                    {/* <Text
                       style={[styles.splashLinkText, { color: primaryBtnBg }]}
                     >
                       Replay Intro
-                    </Text>
+                    </Text> */}
                   </TouchableOpacity>
                 </View>
               )}
@@ -513,19 +515,19 @@ export const LoginScreen: React.FC<Props> = ({
         </View>
       </KeyboardAvoidingView>
 
-    <ForgotPasswordModal
-      visible={showForgotModal}
-      initialEmail={email}
-      onClose={() => setShowForgotModal(false)}
-      onPasswordResetSuccess={resetEmail => {
-        setEmail(resetEmail);
-        setPassword('');
-        setErrorMessage('');
-        setSuccessMessage(
-          'Password updated! You can now sign in with your new password.',
-        );
-      }}
-    />
+      <ForgotPasswordModal
+        visible={showForgotModal}
+        initialEmail={email}
+        onClose={() => setShowForgotModal(false)}
+        onPasswordResetSuccess={resetEmail => {
+          setEmail(resetEmail);
+          setPassword('');
+          setErrorMessage('');
+          setSuccessMessage(
+            'Password updated! You can now sign in with your new password.',
+          );
+        }}
+      />
     </ImageBackground>
   );
 };

@@ -14,6 +14,7 @@ import { SplashScreen } from './src/SplashScreen';
 import { authApi } from './src/features/auth/authService';
 import { setOnUnauthorizedHandler } from './src/core/api/client';
 import { csdToastConfig } from './src/core/ui/toastConfig';
+import { ForceUpdateModal } from './src/core/ui/ForceUpdateModal';
 import { NoConnectionOverlay } from './src/core/network/NoConnectionOverlay';
 
 // App root
@@ -26,6 +27,7 @@ function App() {
             <MainApp />
             <Toast config={csdToastConfig} />
             <NoConnectionOverlay />
+            <ForceUpdateModal />
           </BottomSheetModalProvider>
         </ThemeProvider>
       </SafeAreaProvider>

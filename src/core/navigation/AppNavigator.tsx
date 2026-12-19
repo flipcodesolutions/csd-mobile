@@ -124,11 +124,7 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
   // Task 1: When admin (or Super Admin) logs in, default screen MUST be 'dashboard'
   const isSuperAdminOrAdmin = normalizedRole === 'Super Admin';
 
-  const initialRoute: keyof DrawerParamList = isSuperAdminOrAdmin
-    ? 'dashboard'
-    : normalizedRole === 'Sales Executive'
-    ? 'my-leads'
-    : 'dashboard';
+  const initialRoute: keyof DrawerParamList = 'dashboard';
 
   const getScreenTitle = (routeName: string) => {
     if (routeName === 'dashboard') {
