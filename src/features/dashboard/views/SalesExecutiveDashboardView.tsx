@@ -31,6 +31,7 @@ import {
   getApiResponseError,
 } from '../../../core/utils/followUpOptions';
 import { triggerHaptic } from '../../../core/utils/haptics';
+import { openWhatsAppChat } from '../../../core/utils/whatsapp';
 import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
 import { BookingKpiCards } from '../components/BookingKpiCards';
 
@@ -129,14 +130,10 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
       return;
     }
     triggerHaptic('impactLight');
-    const text = encodeURIComponent(
-      `Hello ${lead.name}, thank you for inquiring about ${
-        lead.model || 'your desired vehicle'
-      }. I am your dedicated relationship manager at Defence Autolink.`,
-    );
-    Linking.openURL(`https://wa.me/${phone}?text=${text}`).catch(() => {
-      showErrorToast('WhatsApp Error', 'Could not open WhatsApp on this device.');
-    });
+    const text = `Hello ${lead.name}, thank you for inquiring about ${
+      lead.model || 'your desired vehicle'
+    }. I am your dedicated relationship manager at Defence Autolink.`;
+    openWhatsAppChat(phone, text);
   };
 
   const handleOpenCallModal = (lead: any) => {

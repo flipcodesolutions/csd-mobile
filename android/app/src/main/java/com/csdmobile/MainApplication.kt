@@ -19,6 +19,7 @@ class MainApplication : Application(), ReactApplication {
           add(CallRecordingMediaPackage())
           add(NetworkMonitorPackage())
           add(DownloadNotificationPackage())
+          add(WhatsAppHelperPackage())
         },
     )
   }

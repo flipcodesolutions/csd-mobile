@@ -1,0 +1,65 @@
+package com.csdmobile
+
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReactContextBaseJavaModule
+import com.facebook.react.bridge.ReactMethod
+
+class WhatsAppHelperModule(private val reactContext: ReactApplicationContext) :
+  ReactContextBaseJavaModule(reactContext) {
+
+  override fun getName(): String = "WhatsAppHelper"
+
+  private fun isPackageInstalled(pm: PackageManager, packageName: String): Boolean {
+    return try {
+      pm.getPackageInfo(packageName, 0)
+      true
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  @ReactMethod
+  fun getInstalledApps(promise: Promise) {
+    try {
+      val pm = reactContext.packageManager
+      val result = Arguments.createArray()
+
+      val candidates = listOf(
+        "com.whatsapp" to "WhatsApp",
+        "com.whatsapp.w4b" to "WhatsApp Business",
+      )
+
+      for ((pkg, label) in candidates) {
+        if (isPackageInstalled(pm, pkg)) {
+          val map = Arguments.createMap()
+          map.putString("packageName", pkg)
+          map.putString("label", label)
+          result.pushMap(map)
+        }
+      }
+
+      promise.resolve(result)
+    } catch (e: Exception) {
+      promise.reject("WHATSAPP_CHECK_ERROR", e.message, e)
+    }
+  }
+
+  @ReactMethod
+  fun openChat(packageName: String, url: String, promise: Promise) {
+    try {
+      val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        setPackage(packageName)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      reactContext.startActivity(intent)
+      promise.resolve(true)
+    } catch (e: Exception) {
+      promise.reject("WHATSAPP_OPEN_ERROR", e.message, e)
+    }
+  }
+}

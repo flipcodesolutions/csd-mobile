@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
+import { openWhatsAppChat } from '../../../core/utils/whatsapp';
 import { CustomerLead } from '../types';
 
 interface LeadActionsModalProps {
@@ -74,23 +75,7 @@ export const LeadActionsModal: React.FC<LeadActionsModalProps> = ({
     if (onWhatsApp) {
       onWhatsApp(lead.phone);
     } else {
-      const cleanPhone = (lead.phone || '').replace(/\D/g, '');
-      const phoneWithCountry =
-        cleanPhone.startsWith('91') && cleanPhone.length === 12
-          ? cleanPhone
-          : `91${cleanPhone}`;
-      const url = `whatsapp://send?phone=${phoneWithCountry}`;
-      Linking.canOpenURL(url)
-        .then((supported) => {
-          if (supported) {
-            Linking.openURL(url);
-          } else {
-            Linking.openURL(`https://wa.me/${phoneWithCountry}`);
-          }
-        })
-        .catch(() => {
-          Linking.openURL(`https://wa.me/${phoneWithCountry}`);
-        });
+      openWhatsAppChat(lead.phone);
     }
   };
 

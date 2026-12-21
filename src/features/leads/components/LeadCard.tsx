@@ -24,6 +24,7 @@ import {
   User,
 } from 'lucide-react-native';
 import { triggerHaptic } from '../../../core/utils/haptics';
+import { openWhatsAppChat } from '../../../core/utils/whatsapp';
 import { CustomerLead } from '../types';
 
 const THEME = {
@@ -161,22 +162,9 @@ export const LeadCard: React.FC<LeadCardProps> = React.memo(({
   // WhatsApp Handler
   const handleWhatsApp = () => {
     triggerHaptic('impactLight');
-    const cleanPhone = (item.phone || '').replace(/\D/g, '');
-    const phoneWithCountry = cleanPhone.startsWith('91') && cleanPhone.length === 12
-      ? cleanPhone
-      : `91${cleanPhone}`;
-    const url = `whatsapp://send?phone=${phoneWithCountry}`;
-    Linking.canOpenURL(url)
-      .then((supported) => {
-        if (supported) {
-          Linking.openURL(url);
-        } else {
-          Linking.openURL(`https://wa.me/${phoneWithCountry}`);
-        }
-      })
-      .catch(() => {
-        Linking.openURL(`https://wa.me/${phoneWithCountry}`);
-      });
+    if (item.phone) {
+      openWhatsAppChat(item.phone);
+    }
   };
 
   // Follow-up Handler
