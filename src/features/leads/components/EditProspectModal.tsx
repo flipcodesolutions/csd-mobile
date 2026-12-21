@@ -16,6 +16,8 @@ import {
 import { Calendar, Lock } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
+import { appStorage } from '../../../core/storage/storage';
+import { normalizeAppRole } from '../../../core/utils/roleUtils';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { extractApiErrorMessage } from '../../../core/utils/followUpOptions';
 import { showErrorToast } from '../../../core/utils/toast';
@@ -114,6 +116,21 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
   const [sourceId, setSourceId] = useState<number | null>(null);
   const [statusName, setStatusName] = useState<string>('New');
   const [assignedTo, setAssignedTo] = useState<number | null>(null);
+  const [isSalesExecutive, setIsSalesExecutive] = useState(false);
+  const [loggedInUser, setLoggedInUser] = useState<any>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    appStorage.getUserProfile().then((profile) => {
+      if (!profile) return;
+      setLoggedInUser(profile);
+      const isExec = normalizeAppRole(profile.role) === 'Sales Executive';
+      setIsSalesExecutive(isExec);
+      if (!lead && isExec && profile.id) {
+        setAssignedTo(Number(profile.id));
+      }
+    });
+  }, [visible, lead]);
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [duplicateLeadInfo, setDuplicateLeadInfo] = useState<DuplicateLeadInfo | null>(null);
@@ -281,7 +298,9 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
       setBudget(''); // Default Blank
       setSourceId(sources[0]?.id || null);
       setStatusName('New');
-      setAssignedTo(null);
+      setAssignedTo(
+        isSalesExecutive && loggedInUser?.id ? Number(loggedInUser.id) : null
+      );
       setNotes('');
     }
     setDuplicateLeadInfo(null);
@@ -1176,16 +1195,32 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                   label="ASSIGNED EXECUTIVE"
                   required
                   searchable
+                  disabled={isSalesExecutive}
                   searchPlaceholder="Search executive..."
                   placeholder="Select Executive..."
                   hasError={!!fieldErrors.assignedTo}
                   value={assignedTo !== null ? String(assignedTo) : ''}
-                  options={users.map((u) => ({
-                    label: u.name,
-                    value: String(u.id),
-                    subtitle: u.role_name || (u as any).role || undefined,
-                  }))}
+                  options={(() => {
+                    const base = users.map((u) => ({
+                      label: u.name,
+                      value: String(u.id),
+                      subtitle: u.role_name || (u as any).role || undefined,
+                    }));
+                    if (
+                      isSalesExecutive &&
+                      loggedInUser?.id &&
+                      !base.some((o) => o.value === String(loggedInUser.id))
+                    ) {
+                      base.unshift({
+                        label: loggedInUser.name || 'Sales Executive',
+                        value: String(loggedInUser.id),
+                        subtitle: 'Sales Executive',
+                      });
+                    }
+                    return base;
+                  })()}
                   onSelect={(val) => {
+                    if (isSalesExecutive) return;
                     setAssignedTo(val ? Number(val) : null);
                     if (fieldErrors.assignedTo) {
                       setFieldErrors((prev) => ({ ...prev, assignedTo: '' }));

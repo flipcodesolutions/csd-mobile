@@ -28,6 +28,8 @@ import {
   X,
 } from 'lucide-react-native';
 import { triggerHaptic } from '../../core/utils/haptics';
+import { appStorage } from '../../core/storage/storage';
+import { normalizeAppRole } from '../../core/utils/roleUtils';
 import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 import { FieldValidationTip } from '../../shared';
@@ -123,6 +125,25 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
   const [statusName, setStatusName] = useState('New');
   const [selectedExecutive, setSelectedExecutive] = useState<UserItem | null>(null);
   const hasSelectedExecutiveRef = useRef(false);
+  const [isSalesExecutive, setIsSalesExecutive] = useState(false);
+  const [currentUser, setCurrentUser] = useState<any>(null);
+
+  useEffect(() => {
+    appStorage.getUserProfile().then((profile) => {
+      if (!profile) return;
+      setCurrentUser(profile);
+      const isExec = normalizeAppRole(profile.role) === 'Sales Executive';
+      setIsSalesExecutive(isExec);
+      if (isExec && profile.id) {
+        hasSelectedExecutiveRef.current = true;
+        setSelectedExecutive({
+          id: Number(profile.id),
+          name: profile.name || 'Sales Executive',
+          role: 'Sales Executive',
+        });
+      }
+    });
+  }, []);
 
   const [sources, setSources] = useState<SourceItem[]>(route?.params?.sources || []);
   const [statuses, setStatuses] = useState<StatusItem[]>(route?.params?.statuses || []);
@@ -432,8 +453,14 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
         budget: budget ? Number(budget.replace(/\D/g, '')) : undefined,
         source_id: selectedSource?.id || undefined,
         status_name: statusName,
-        assigned_to: selectedExecutive?.id || undefined,
-        assigned_user_name: selectedExecutive?.name || undefined,
+        assigned_to:
+          isSalesExecutive && currentUser?.id
+            ? Number(currentUser.id)
+            : selectedExecutive?.id || undefined,
+        assigned_user_name:
+          isSalesExecutive && currentUser?.name
+            ? currentUser.name
+            : selectedExecutive?.name || undefined,
       } as Record<string, any>,
     };
   };
@@ -1104,9 +1131,12 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
             <TouchableOpacity
               style={[
                 styles.dropdownSelector,
+                isSalesExecutive ? { backgroundColor: '#F1F5F9' } : null,
                 errors.assignedTo ? { borderColor: '#EA580C' } : null,
               ]}
-              onPress={() =>
+              disabled={isSalesExecutive}
+              onPress={() => {
+                if (isSalesExecutive) return;
                 openPicker(
                   'Assign Sales Executive',
                   users.map((u) => ({
@@ -1125,14 +1155,18 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                       setErrors((prev) => ({ ...prev, assignedTo: '' }));
                     }
                   }
-                )
-              }
-              activeOpacity={0.7}
+                );
+              }}
+              activeOpacity={isSalesExecutive ? 1 : 0.7}
             >
               <Text style={selectedExecutive ? styles.dropdownSelectedText : styles.dropdownPlaceholderText}>
                 {selectedExecutive ? `${selectedExecutive.name} (${selectedExecutive.role || 'Executive'})` : 'Assign Sales Executive...'}
               </Text>
-              <ChevronDown size={18} color={THEME.textSecondary} />
+              {isSalesExecutive ? (
+                <Lock size={16} color={THEME.textSecondary} />
+              ) : (
+                <ChevronDown size={18} color={THEME.textSecondary} />
+              )}
             </TouchableOpacity>
             <FieldValidationTip message={errors.assignedTo} />
           </View>

@@ -8,9 +8,11 @@ import {
   setNetworkReachabilityUrl,
 } from '../network/networkMonitor';
 
-// Base API & Asset URLs
-export const DEFAULT_API_URL = 'https://api.defenceautolink.com/api';
-export const DEFAULT_IMAGE_BASE_URL = 'https://api.defenceautolink.com';
+// Base API & Asset URLs (single source of truth)
+// export const DEFAULT_API_URL = 'https://api.defenceautolink.com/api';
+export const DEFAULT_API_URL = 'https://backend.defenceautolink.com/api';
+
+export const DEFAULT_IMAGE_BASE_URL = DEFAULT_API_URL.replace(/\/api\/?$/, '');
 
 /**
  * Resolves full URL for uploaded assets (e.g. /uploads/brands/1791453814_download1.png).

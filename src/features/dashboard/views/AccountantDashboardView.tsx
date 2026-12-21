@@ -9,10 +9,12 @@ import {
 import {
   CalendarCheck,
   CheckCircle2,
+  CreditCard,
   FileText,
   IndianRupee,
   Receipt,
   TrendingUp,
+  User,
   Wallet,
 } from 'lucide-react-native';
 import { api } from '../../../core/api/client';
@@ -414,27 +416,148 @@ export const AccountantDashboardView: React.FC<Props> = ({
             <View
               key={deal.id ?? idx}
               style={[
-                styles.txRow,
+                styles.dealCard,
                 idx < pendingCustomers.length - 1 && styles.itemBorder,
               ]}
             >
-              <View style={{ flex: 1 }}>
-                <Text style={styles.itemTitle}>
-                  {deal.customer_name || deal.name || 'Customer'}
-                </Text>
-                <Text style={styles.metaText} numberOfLines={1}>
-                  {deal.vehicle || deal.model_variant || deal.deal_number || 'Deal'}
-                </Text>
+              <View style={styles.dealTopRow}>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.dealBadgeRow}>
+                    {deal.deal_number ? (
+                      <View style={styles.dealNumBadge}>
+                        <Text style={styles.dealNumText}>{deal.deal_number}</Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.brandBadge}>
+                      <Text style={styles.brandBadgeText}>
+                        {deal.brand_name || 'Vehicle Deal'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.dealCustomer}>
+                    {deal.customer_name || deal.name || 'Customer'}
+                  </Text>
+                  <Text style={styles.metaText} numberOfLines={1}>
+                    {deal.model_variant || deal.vehicle || 'Vehicle'}
+                    {deal.customer_phone ? ` • ${deal.customer_phone}` : ''}
+                  </Text>
+                </View>
+                <View style={styles.duePill}>
+                  <Text style={styles.duePillText}>
+                    DUE: {formatINR(deal.balance_due ?? deal.pending_amount ?? 0)}
+                  </Text>
+                </View>
               </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={[styles.txAmount, { color: THEME.danger }]}>
-                  {formatINR(deal.balance_due ?? deal.pending_amount ?? 0)}
-                </Text>
-                <Text style={styles.metaText}>Balance Due</Text>
+
+              <View style={styles.dealStatsBox}>
+                <View style={styles.dealStatCol}>
+                  <Text style={styles.dealStatLbl}>SALE VALUE</Text>
+                  <Text style={styles.dealStatVal}>
+                    {formatINR(deal.net_amount ?? 0)}
+                  </Text>
+                </View>
+                <View style={[styles.dealStatCol, styles.dealStatMid]}>
+                  <Text style={styles.dealStatLbl}>PAID</Text>
+                  <Text style={[styles.dealStatVal, { color: THEME.success }]}>
+                    {formatINR(deal.total_paid ?? 0)}
+                  </Text>
+                </View>
+                <View style={styles.dealStatCol}>
+                  <Text style={styles.dealStatLbl}>BALANCE DUE</Text>
+                  <Text style={[styles.dealStatVal, { color: THEME.danger }]}>
+                    {formatINR(deal.balance_due ?? deal.pending_amount ?? 0)}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.dealFooterRow}>
+                <TouchableOpacity
+                  style={styles.ledgerBtn}
+                  onPress={() => {
+                    triggerHaptic('impactLight');
+                    onNavigate('generate-invoice');
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Receipt size={13} color={THEME.info} />
+                  <Text style={styles.ledgerBtnText}>Open Invoice Ledger</Text>
+                </TouchableOpacity>
               </View>
             </View>
           ))
         )}
+      </View>
+
+      {/* 6. Accounts Quick Actions (2x2 Grid) */}
+      <Text style={styles.sectionHeaderLabel}>ACCOUNTS QUICK ACTIONS</Text>
+      <View style={styles.quickGrid}>
+        <TouchableOpacity
+          style={styles.quickCard}
+          onPress={() => {
+            triggerHaptic('impactLight');
+            onNavigate('generate-invoice');
+          }}
+          activeOpacity={0.8}
+        >
+          <View style={[styles.quickCircle, { backgroundColor: THEME.infoBg }]}>
+            <Receipt size={18} color={THEME.info} />
+          </View>
+          <Text style={styles.quickTitle}>Generate Invoice</Text>
+          <Text style={styles.quickSub} numberOfLines={1}>
+            Create tokens &amp; bills
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.quickCard}
+          onPress={() => {
+            triggerHaptic('impactLight');
+            onNavigate('expense-master');
+          }}
+          activeOpacity={0.8}
+        >
+          <View style={[styles.quickCircle, { backgroundColor: THEME.successBg }]}>
+            <Wallet size={18} color={THEME.success} />
+          </View>
+          <Text style={styles.quickTitle}>Expense Master</Text>
+          <Text style={styles.quickSub} numberOfLines={1}>
+            Expense categories
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.quickCard}
+          onPress={() => {
+            triggerHaptic('impactLight');
+            onNavigate('expense-details');
+          }}
+          activeOpacity={0.8}
+        >
+          <View style={[styles.quickCircle, { backgroundColor: THEME.warningBg }]}>
+            <CreditCard size={18} color={THEME.warning} />
+          </View>
+          <Text style={styles.quickTitle}>Expense Details</Text>
+          <Text style={styles.quickSub} numberOfLines={1}>
+            Track disbursements
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.quickCard}
+          onPress={() => {
+            triggerHaptic('impactLight');
+            onNavigate('profile');
+          }}
+          activeOpacity={0.8}
+        >
+          <View style={[styles.quickCircle, { backgroundColor: '#F1F5F9' }]}>
+            <User size={18} color={THEME.primaryNavy} />
+          </View>
+          <Text style={styles.quickTitle}>My Profile</Text>
+          <Text style={styles.quickSub} numberOfLines={1}>
+            Manage account profile
+          </Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -626,5 +749,146 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: THEME.textMuted,
     marginTop: 2,
+  },
+  dealCard: {
+    paddingVertical: 8,
+    gap: 8,
+  },
+  dealTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  dealBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  dealNumBadge: {
+    backgroundColor: THEME.infoBg,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  dealNumText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: THEME.info,
+  },
+  brandBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  brandBadgeText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: THEME.textSecondary,
+  },
+  dealCustomer: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: THEME.textPrimary,
+  },
+  duePill: {
+    backgroundColor: THEME.dangerBg,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  duePillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: THEME.danger,
+  },
+  dealStatsBox: {
+    flexDirection: 'row',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    padding: 10,
+  },
+  dealStatCol: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  dealStatMid: {
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: THEME.border,
+  },
+  dealStatLbl: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: THEME.textMuted,
+  },
+  dealStatVal: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: THEME.textPrimary,
+    marginTop: 2,
+  },
+  dealFooterRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+  },
+  ledgerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  ledgerBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: THEME.info,
+  },
+  sectionHeaderLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: THEME.textMuted,
+    letterSpacing: 0.8,
+  },
+  quickGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  quickCard: {
+    width: '48%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: THEME.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  quickCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  quickTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: THEME.textPrimary,
+  },
+  quickSub: {
+    fontSize: 11,
+    color: THEME.textMuted,
   },
 });
