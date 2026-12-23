@@ -1,11 +1,19 @@
 import { api, getApiBaseUrl, getAuthToken } from '../../core/api/client';
-import { downloadAndSaveFile } from '../../core/utils/fileDownloader';
+import {
+  downloadAndSaveFile,
+  saveLocalFileAndNotify,
+} from '../../core/utils/fileDownloader';
 import ReactNativeBlobUtil from 'react-native-blob-util';
-import { Platform } from 'react-native';
+import { Image, Platform } from 'react-native';
+import {
+  DA_MARK_DATA_URI,
+  DA_WATERMARK_DATA_URI,
+  DA_WORDMARK_DATA_URI,
+} from './quotationLogos';
 import {
   EmailQuotationPayload,
   Quotation,
-  QuotationFilterParams,
+  QuotationFilterParams,  
   QuotationFormData,
 } from './types';
 
@@ -81,11 +89,56 @@ export const quotationApi = {
     }
   },
 
-  downloadPdf: async (id: number, quotationNo?: string): Promise<string> => {
+  downloadPdf: async (
+    id: number,
+    quotationNo?: string,
+    formData?: QuotationFormData,
+  ): Promise<string> => {
+    const fileName = `${quotationNo || `Quotation-${id}`}.pdf`;
+    const baseName = fileName.replace(/\.pdf$/i, '');
+
+    try {
+      let targetData = formData;
+      if (!targetData) {
+        const res = await quotationApi.getById(id);
+        const q = res?.data || res;
+        if (q && (q.id || q.quotation_number)) {
+          targetData = buildFormDataFromQuotation(q);
+        }
+      }
+
+      if (targetData) {
+        const { generatePDF } = require('react-native-html-to-pdf');
+        const html = quotationApi.generateHtmlSheet(targetData);
+        const pdfResult = await generatePDF({
+          html,
+          fileName: baseName,
+          directory: 'Documents',
+          width: 595,
+          height: 842,
+          paddingTop: 18,
+          paddingBottom: 18,
+          paddingLeft: 28,
+          paddingRight: 28,
+          bgColor: '#FFFFFF',
+          shouldPrintBackgrounds: true,
+        });
+        if (pdfResult?.filePath) {
+          return await saveLocalFileAndNotify(
+            pdfResult.filePath,
+            fileName,
+            'application/pdf',
+            'Quotation PDF downloaded. Tap to open.',
+          );
+        }
+      }
+    } catch (localErr) {
+      console.log('Local PDF generation fallback to server PDF:', localErr);
+    }
+
     const token = getAuthToken();
     const baseUrl = getApiBaseUrl();
     const downloadUrl = `${baseUrl}/quotations/${id}/pdf`;
-    const fileName = `${quotationNo || `Quotation-${id}`}.pdf`;
 
     return downloadAndSaveFile({
       url: downloadUrl,
@@ -109,12 +162,27 @@ export const quotationApi = {
       return isNaN(num) ? 0 : num;
     };
 
+    const formatPlainNum = (val: number | string) => {
+      const num = typeof val === 'number' ? val : parseAmount(val);
+      return num.toLocaleString('en-IN');
+    };
+
     const formatInr = (val: number | string) => {
       const num = typeof val === 'number' ? val : parseAmount(val);
       return '₹ ' + num.toLocaleString('en-IN') + '/-';
     };
 
     const b = data.breakdown;
+    const daMarkUri = DA_MARK_DATA_URI;
+    const daWordmarkUri = DA_WORDMARK_DATA_URI;
+    const daWatermarkUri = DA_MARK_DATA_URI;
+
+    const formatDisplayDate = (raw?: string) => {
+      const s = String(raw || '').trim();
+      const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (isoMatch) return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+      return s || new Date().toLocaleDateString('en-GB');
+    };
 
     return `
       <!DOCTYPE html>
@@ -123,122 +191,197 @@ export const quotationApi = {
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <style>
-          * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
-          body { background: #fff; color: #1e293b; padding: 24px; font-size: 13px; line-height: 1.4; }
-          .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
-          .logo-box { display: flex; align-items: center; gap: 10px; }
-          .logo-badge { background: #1e3a8a; color: #fff; font-weight: bold; font-size: 18px; padding: 8px 12px; border-radius: 4px; }
-          .logo-text { font-size: 16px; font-weight: 800; color: #1e3a8a; letter-spacing: 0.5px; }
-          .company-info { text-align: right; max-width: 360px; font-size: 11px; color: #475569; }
-          .company-name { font-size: 18px; font-weight: 800; color: #b91c1c; margin-bottom: 4px; }
-          .meta-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 12px; font-weight: 600; }
-          .quote-tag { border: 1.5px solid #b91c1c; color: #b91c1c; padding: 3px 14px; font-weight: 700; font-size: 11px; letter-spacing: 1px; border-radius: 2px; }
-          .table-box { width: 100%; border: 1.5px solid #334155; border-collapse: collapse; margin-bottom: 16px; }
-          .table-box td, .table-box th { border: 1px solid #64748b; padding: 7px 12px; font-size: 12px; }
-          .col-label { font-weight: 700; color: #0f172a; width: 45%; text-transform: uppercase; }
-          .col-value { font-weight: 600; text-align: left; }
-          .highlight-row { background: #f8fafc; font-weight: 800; font-size: 14px; color: #b91c1c; }
-          .footer-section { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 16px; font-size: 11px; }
+          @page { size: A4 portrait; margin: 10mm 12mm; }
+          * { box-sizing: border-box; margin: 0; padding: 0; font-family: "DejaVu Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+          body { background: #fff; color: #1e293b; padding: 14px 22px; font-size: 11.5px; line-height: 1.4; }
+          .sheet-wrap { position: relative; }
+          .table-wrap { position: relative; margin-bottom: 16px; border: 1.5px solid #1e293b; border-radius: 8px; overflow: hidden; }
+          .watermark { position: absolute; top: 52%; left: 50%; transform: translate(-50%, -50%); width: 390px; max-width: 82%; opacity: 0.14; pointer-events: none; z-index: 0; }
+          .content-layer { position: relative; z-index: 1; }
+          .header-wrap { padding-bottom: 8px; margin-bottom: 14px; }
+          .header-top { display: flex; justify-content: space-between; align-items: center; }
+          .logo-img { height: 58px; width: auto; object-fit: contain; }
+          .wordmark-img { height: 58px; width: auto; object-fit: contain; }
+          .logo-badge { background: #1e3a8a; color: #fff; font-weight: 800; font-size: 18px; padding: 8px 12px; border-radius: 6px; }
+          .wordmark { text-align: right; }
+          .wordmark-title { font-size: 18px; font-weight: 900; color: #b91c1c; letter-spacing: 0.6px; }
+          .wordmark-sub { font-size: 10px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; }
+          .office-info { text-align: center; margin-top: 4px; font-size: 10px; color: #334155; line-height: 1.45; }
+          .meta-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 11.5px; gap: 8px; }
+          .client-box { flex: 1.2; font-weight: 700; color: #0f172a; text-align: left; }
+          .client-name { color: #2563eb; text-transform: uppercase; }
+          .quote-center { flex: 0.9; text-align: center; }
+          .quote-tag { display: inline-block; border: 1.5px solid #1e293b; color: #b91c1c; padding: 4px 18px; font-weight: 800; font-size: 12px; letter-spacing: 1px; border-radius: 5px; }
+          .date-box { flex: 1.2; font-weight: 700; text-align: right; color: #0f172a; }
+          .table-box { position: relative; z-index: 1; width: 100%; border-collapse: collapse; background: transparent; }
+          .table-box td, .table-box th { border: 1px solid #64748b; padding: 6px 12px; font-size: 11.5px; background: transparent; }
+          .table-box tr:first-child th { border-top: none; }
+          .table-box tr:last-child td { border-bottom: none; }
+          .table-box td:first-child, .table-box th:first-child { border-left: none; }
+          .table-box td:last-child, .table-box th:last-child { border-right: none; }
+          .table-box th { background: rgba(148, 163, 184, 0.78); font-weight: 800; color: #0f172a; }
+          .col-label { font-weight: 700; color: #0f172a; width: 50%; text-transform: uppercase; text-align: left; }
+          .col-value { font-weight: 700; text-align: center; color: #0f172a; }
+          .highlight-row td { background: rgba(254, 243, 199, 0.75); font-weight: 800; font-size: 13px; color: #b91c1c; }
+          .note-cell { background: rgba(255, 247, 237, 0.75); text-align: center; font-weight: 800; color: #b91c1c; padding: 8px 12px !important; }
+          .terms-box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; background: #fff; }
+          .terms-title { font-weight: 700; font-size: 11.5px; color: #0f172a; margin-bottom: 4px; }
+          .terms-list { padding-left: 16px; font-size: 10.5px; color: #334155; line-height: 1.45; }
+          .term-red { font-weight: 700; color: #b91c1c; }
+          .footer-section { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 10px; font-size: 11.5px; }
           .exec-info { color: #334155; }
-          .exec-info strong { color: #0284c7; }
-          .disclaimer { font-size: 10px; color: #64748b; margin-top: 6px; font-style: italic; }
+          .exec-info strong { color: #2563eb; }
           .signatory { text-align: right; color: #0f172a; font-weight: 700; }
-          .signatory-sub { font-size: 10px; color: #64748b; font-weight: normal; margin-top: 4px; }
+          .signatory-sub { font-size: 10px; color: #64748b; font-weight: normal; margin-top: 2px; }
+          .branches-box { padding-top: 8px; border-top: 1px solid #cbd5e1; text-align: center; font-size: 10.5px; color: #334155; }
+          .branches-title { font-weight: 800; color: #b91c1c; }
+          .branches-list { font-weight: 700; color: #1e293b; margin: 2px 0 5px; letter-spacing: 0.4px; }
+          .social-row { display: flex; justify-content: center; align-items: center; gap: 14px; font-weight: 600; color: #0f172a; }
+          .social-item { display: inline-flex; align-items: center; gap: 4px; }
         </style>
       </head>
       <body>
-        <div class="header">
-          <div class="logo-box">
-            <div class="logo-badge">DA</div>
-            <div class="logo-text">DEFENCE<br>AUTOLINK</div>
-          </div>
-          <div class="company-info">
-            <div class="company-name">DEFENCE AUTOLINK</div>
-            <div>D-601, S G BUSINESS HUB, S G HIGHWAY,</div>
-            <div>Ahmedabad, Gujarat - 382470</div>
-          </div>
-        </div>
+        <div class="sheet-wrap">
+          <div class="content-layer">
+            <div class="header-wrap">
+              <div class="header-top">
+                <div>
+                  ${daMarkUri ? `<img class="logo-img" src="${daMarkUri}" alt="DA" />` : `<div class="logo-badge">DA</div>`}
+                </div>
+                <div>
+                  ${
+                    daWordmarkUri
+                      ? `<img class="wordmark-img" src="${daWordmarkUri}" alt="DEFENCE AUTOLINK" />`
+                      : `<div class="wordmark"><div class="wordmark-title">DEFENCE AUTOLINK</div><div class="wordmark-sub">CSD Multi Brand Car Dealer</div></div>`
+                  }
+                </div>
+              </div>
+              <div class="office-info">
+                <div><strong>Head Office :</strong> D/601, 6th Floor, SG Business Hub, Nr. Gota Flyover, S. G. Highway, Gota, Ahmedabad-380060.</div>
+                <div><strong>E-mail :</strong> defenceautolink@gmail.com</div>
+              </div>
+            </div>
 
         <div class="meta-row">
-          <div>DATE : ${data.quotationDate || new Date().toLocaleDateString('en-GB')}</div>
-          <div class="quote-tag">QUOTATION</div>
+          <div class="client-box">
+            ${data.clientName ? `<div>CLIENT: <span class="client-name">${data.clientName}</span></div>` : ''}
+            ${data.clientMobile ? `<div>MOBILE: <span>${data.clientMobile}</span></div>` : ''}
+          </div>
+          <div class="quote-center"><span class="quote-tag">QUOTATION</span></div>
+          <div class="date-box">DATE : ${formatDisplayDate(data.quotationDate)}</div>
         </div>
 
-        <table class="table-box">
-          <tr>
-            <td class="col-label">CAR: ${data.sheetCarTitle || data.brandName || '-'}</td>
-            <td class="col-value"><strong>MODEL:</strong> ${data.sheetModelTitle || data.variantName || '-'}</td>
-          </tr>
-          <tr>
-            <td class="col-label">CSD PRICE</td>
-            <td class="col-value">${formatInr(b.csdPrice)}</td>
-          </tr>
-          ${(() => {
-            const rows = [
-              Number(b.gjRto || 0) > 0 ? { label: 'GUJARAT RTO', val: b.gjRto } : null,
-              Number(b.bhRto || 0) > 0 ? { label: 'BH RTO', val: b.bhRto } : null,
-              Number(b.crtm || 0) > 0 ? { label: 'CRTM', val: b.crtm } : null,
-            ].filter(Boolean) as Array<{ label: string; val: any }>;
-            if (rows.length === 0) rows.push({ label: 'GUJARAT RTO', val: b.gjRto });
-            return rows
-              .map(
-                (r) => `
-          <tr>
-            <td class="col-label">${r.label}</td>
-            <td class="col-value">${formatInr(r.val)}</td>
-          </tr>`,
-              )
-              .join('');
-          })()}
-          <tr>
-            <td class="col-label">INSURANCE</td>
-            <td class="col-value">${formatInr(b.insurance)}</td>
-          </tr>
-          <tr>
-            <td class="col-label">ACCESSORIES</td>
-            <td class="col-value">${formatInr(b.accessories)}</td>
-          </tr>
-          <tr>
-            <td class="col-label">AMC</td>
-            <td class="col-value">${formatInr(b.amc)}</td>
-          </tr>
-          <tr>
-            <td class="col-label">MS REWARDS</td>
-            <td class="col-value">${formatInr(b.msReward)}</td>
-          </tr>
-          <tr>
-            <td class="col-label">SERVICE CHARGE</td>
-            <td class="col-value">${formatInr(b.serviceCharge)}</td>
-          </tr>
-          <tr>
-            <td class="col-label">MODEL DIFFERENCE</td>
-            <td class="col-value">${formatInr(b.modelDifference)}</td>
-          </tr>
-          <tr>
-            <td class="col-label">TRANSPORTATION</td>
-            <td class="col-value">${formatInr(b.transportation)}</td>
-          </tr>
-          <tr class="highlight-row">
-            <td class="col-label" style="color: #b91c1c;">ON ROAD</td>
-            <td class="col-value" style="color: #b91c1c; font-size: 15px;">${formatInr(data.grandTotal)}</td>
-          </tr>
-          <tr>
-            <td colspan="2" style="text-align: center; font-weight: 800; color: #b91c1c; background: #fff7ed;">
-              <div>Price applicable at the time of delivery</div>
-              <div style="font-size: 11px; color: #991b1b; margin-top: 2px;">Note : This Quotation is not valid for Bank Loan Purpose</div>
-            </td>
-          </tr>
+        <div class="table-wrap">
+          ${daWatermarkUri ? `<img class="watermark" src="${daWatermarkUri}" alt="" />` : ''}
+          <table class="table-box">
+          <thead>
+            <tr>
+              <th style="text-align: left;">CAR: ${String(data.sheetCarTitle || data.brandName || '-').toUpperCase()}</th>
+              <th style="text-align: center;">MODEL: ${String(data.sheetModelTitle || data.variantName || '-').toUpperCase()}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="col-label">CSD PRICE</td>
+              <td class="col-value">${formatPlainNum(b.csdPrice)}</td>
+            </tr>
+            ${(() => {
+              const rows = [
+                Number(b.gjRto || 0) > 0 ? { label: 'GUJARAT RTO', val: b.gjRto } : null,
+                Number(b.bhRto || 0) > 0 ? { label: 'BH RTO', val: b.bhRto } : null,
+                Number(b.crtm || 0) > 0 ? { label: 'CRTM', val: b.crtm } : null,
+              ].filter(Boolean) as Array<{ label: string; val: any }>;
+              if (rows.length === 0) rows.push({ label: 'GUJARAT RTO', val: b.gjRto });
+              return rows
+                .map(
+                  (r) => `
+            <tr>
+              <td class="col-label">${r.label}</td>
+              <td class="col-value">${formatPlainNum(r.val)}</td>
+            </tr>`,
+                )
+                .join('');
+            })()}
+            <tr>
+              <td class="col-label">INSURANCE</td>
+              <td class="col-value">${formatPlainNum(b.insurance)}</td>
+            </tr>
+            <tr>
+              <td class="col-label">ACCESSORIES</td>
+              <td class="col-value">${formatPlainNum(b.accessories)}</td>
+            </tr>
+            <tr>
+              <td class="col-label">AMC</td>
+              <td class="col-value">${formatPlainNum(b.amc)}</td>
+            </tr>
+            <tr>
+              <td class="col-label">MS REWARDS</td>
+              <td class="col-value">${formatPlainNum(b.msReward)}</td>
+            </tr>
+            <tr>
+              <td class="col-label">SERVICE CHARGE</td>
+              <td class="col-value">${formatPlainNum(b.serviceCharge)}</td>
+            </tr>
+            <tr>
+              <td class="col-label">MODEL DIFFERENCE</td>
+              <td class="col-value">${formatPlainNum(b.modelDifference)}</td>
+            </tr>
+            <tr>
+              <td class="col-label">TRANSPORTATION</td>
+              <td class="col-value">${formatPlainNum(b.transportation)}</td>
+            </tr>
+            <tr class="highlight-row">
+              <td class="col-label" style="color: #b91c1c;">ON ROAD</td>
+              <td class="col-value" style="color: #b91c1c; font-size: 15px;">${formatInr(data.grandTotal)}</td>
+            </tr>
+            <tr>
+              <td colspan="2" class="note-cell">
+                <div>Price applicable at the time of delivery</div>
+                <div style="font-size: 10.5px; color: #991b1b; margin-top: 2px;">Note : This Quotation is not valid for Bank Loan Purpose</div>
+              </td>
+            </tr>
+          </tbody>
         </table>
+        </div>
+
+        <div class="terms-box">
+          <div class="terms-title">Terms &amp; Conditions:</div>
+          <ol class="terms-list">
+            <li>Insurance &amp; Registration charge may change at the time of delivery in case price change of car.</li>
+            <li>Bank loan Quotation and Availability Certificate only issue after booking of car.</li>
+            <li>Manufacturer reserves right to change model, colour, cosmetic parts w/o any prior notice.</li>
+            <li>No interest will be paid on the deposit amount.</li>
+            <li>Price will be applicable at the time of delivery.</li>
+            <li>Subject to Ahmedabad Jurisdiction only.</li>
+            <li class="term-red">Municipal tax will be extra if applicable in your city.</li>
+          </ol>
+        </div>
 
         <div class="footer-section">
           <div class="exec-info">
             <div>Executive: <strong>${data.executiveName || '-'}</strong></div>
-            <div>Contact: ${data.executivePhone || '-'}</div>
-            <div class="disclaimer">* Prices prevailing at the time of delivery will be applicable. Road tax as per RTO norms.</div>
+            ${data.executivePhone ? `<div>Contact: +91 ${String(data.executivePhone).replace(/^\\+?91\\s*/, '')}</div>` : ''}
           </div>
           <div class="signatory">
             <div>For DEFENCE AUTOLINK</div>
             <div class="signatory-sub">This document does not require a physical signature.</div>
+          </div>
+        </div>
+
+        <div class="branches-box">
+          <div class="branches-title">: Branches :</div>
+          <div class="branches-list">AHMEDABAD | GANDHINAGAR | DHRANGADHRA | VADODARA | BHAVNAGAR</div>
+          <div class="social-row">
+            <span class="social-item">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <span>Website : www.defenceautolink.com</span>
+            </span>
+            <span class="social-item">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+              <span>defenceautolink</span>
+            </span>
+          </div>
+        </div>
           </div>
         </div>
       </body>
@@ -302,18 +445,23 @@ export function buildFormDataFromQuotation(q: any, leadFallback?: any): Quotatio
 
   const executiveName =
     q?.executive_name ||
+    q?.creator?.name ||
     q?.user?.name ||
     q?.created_by_name ||
-    q?.creator?.name ||
+    q?.lead?.assigned_user?.name ||
     leadFallback?.assigned_user_name ||
     'Admin User';
 
   const executivePhone =
     q?.executive_phone ||
+    q?.creator?.phone ||
+    q?.creator?.mobile ||
     q?.user?.phone ||
     q?.user?.mobile ||
-    q?.creator?.phone ||
-    '+91 98000 11111';
+    q?.lead?.assigned_user?.phone ||
+    q?.lead?.assigned_user?.mobile ||
+    (leadFallback as any)?.assigned_user_phone ||
+    '';
 
   const csdPriceVal = String(
     [

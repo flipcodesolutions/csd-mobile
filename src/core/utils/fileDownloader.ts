@@ -154,6 +154,108 @@ export async function openDownloadedFile(fileName: string, mimeType = 'applicati
 }
 
 /**
+ * Saves an existing local file (e.g. generated PDF) to Downloads/CSD (Android)
+ * or Documents/CSD (iOS) and shows a clickable system download notification.
+ */
+export async function saveLocalFileAndNotify(
+  sourcePath: string,
+  fileName: string,
+  mimeType = 'application/pdf',
+  description = 'Tap to open downloaded file',
+): Promise<string> {
+  const safeName = sanitizeFileName(fileName);
+  const hasPerm = await ensureLegacyAndroidPermission();
+  if (!hasPerm) {
+    throw new Error('Storage permission denied.');
+  }
+
+  const { dirs } = ReactNativeBlobUtil.fs;
+  const cleanSource = sourcePath.replace(/^file:\/\//, '');
+
+  if (Platform.OS === 'android') {
+    const downloadDir = `${dirs.DownloadDir}/CSD`;
+    const publicPath = `${downloadDir}/${safeName}`;
+    let savedResult = publicPath;
+
+    if (Number(Platform.Version) >= 29) {
+      try {
+        const mediaUri = await ReactNativeBlobUtil.MediaCollection.copyToMediaStore(
+          {
+            name: safeName,
+            parentFolder: 'CSD',
+            mimeType,
+          },
+          'Download',
+          cleanSource,
+        );
+        savedResult = mediaUri || publicPath;
+      } catch {
+        if (!(await ReactNativeBlobUtil.fs.isDir(downloadDir))) {
+          await ReactNativeBlobUtil.fs.mkdir(downloadDir);
+        }
+        if (await ReactNativeBlobUtil.fs.exists(publicPath)) {
+          await ReactNativeBlobUtil.fs.unlink(publicPath);
+        }
+        await ReactNativeBlobUtil.fs.cp(cleanSource, publicPath);
+        savedResult = publicPath;
+      }
+    } else {
+      if (!(await ReactNativeBlobUtil.fs.isDir(downloadDir))) {
+        await ReactNativeBlobUtil.fs.mkdir(downloadDir);
+      }
+      if (await ReactNativeBlobUtil.fs.exists(publicPath)) {
+        await ReactNativeBlobUtil.fs.unlink(publicPath);
+      }
+      await ReactNativeBlobUtil.fs.cp(cleanSource, publicPath);
+      savedResult = publicPath;
+    }
+
+    try {
+      await ReactNativeBlobUtil.fs.scanFile([{ path: publicPath, mime: mimeType }]);
+    } catch {}
+
+    await ensureNotificationPermission();
+
+    let notified = false;
+    try {
+      if (NativeModules.DownloadNotification?.showDownloadNotification) {
+        await NativeModules.DownloadNotification.showDownloadNotification(
+          safeName,
+          savedResult || cleanSource,
+          mimeType,
+        );
+        notified = true;
+      }
+    } catch {}
+
+    if (!notified) {
+      try {
+        await ReactNativeBlobUtil.android.addCompleteDownload({
+          title: safeName,
+          description,
+          mime: mimeType,
+          path: publicPath,
+          showNotification: true,
+        });
+      } catch {}
+    }
+
+    return savedResult;
+  }
+
+  const iosDir = `${dirs.DocumentDir}/CSD`;
+  if (!(await ReactNativeBlobUtil.fs.isDir(iosDir))) {
+    await ReactNativeBlobUtil.fs.mkdir(iosDir);
+  }
+  const iosPath = `${iosDir}/${safeName}`;
+  if (await ReactNativeBlobUtil.fs.exists(iosPath)) {
+    await ReactNativeBlobUtil.fs.unlink(iosPath);
+  }
+  await ReactNativeBlobUtil.fs.cp(cleanSource, iosPath);
+  return iosPath;
+}
+
+/**
  * Saves locally generated PDF/text content to Downloads/CSD (Android) or
  * Documents/CSD (iOS), attaches a system download notification, and opens it.
  */

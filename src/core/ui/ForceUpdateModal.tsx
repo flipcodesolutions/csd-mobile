@@ -4,6 +4,7 @@ import {
   AppStateStatus,
   Linking,
   Modal,
+  NativeModules,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -14,9 +15,10 @@ import { api } from '../api/client';
 import { triggerHaptic } from '../utils/haptics';
 
 /**
- * Must match `versionName` in android/app/build.gradle.
+ * Reads `versionName` directly from AndroidManifest / build.gradle at runtime.
  */
-export const CURRENT_APP_VERSION = '1.0';
+export const CURRENT_APP_VERSION: string =
+  NativeModules.WhatsAppHelper?.appVersion || '1.0.1';
 
 const DEFAULT_PLAY_STORE_URL =
   'https://play.google.com/store/apps/details?id=com.flipcode.defenceautolink';

@@ -14,6 +14,15 @@ class WhatsAppHelperModule(private val reactContext: ReactApplicationContext) :
 
   override fun getName(): String = "WhatsAppHelper"
 
+  override fun getConstants(): Map<String, Any> {
+    val version = try {
+      reactContext.packageManager.getPackageInfo(reactContext.packageName, 0).versionName ?: "1.0.1"
+    } catch (_: Exception) {
+      "1.0.1"
+    }
+    return mapOf("appVersion" to version)
+  }
+
   private fun isPackageInstalled(pm: PackageManager, packageName: String): Boolean {
     return try {
       pm.getPackageInfo(packageName, 0)

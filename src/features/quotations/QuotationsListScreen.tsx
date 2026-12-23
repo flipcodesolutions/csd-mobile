@@ -306,17 +306,21 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
 
     const executiveName =
       q.executive_name ||
+      (q as any).creator?.name ||
       (q as any).user?.name ||
       (q as any).created_by_name ||
-      (q as any).creator?.name ||
+      (q as any).lead?.assigned_user?.name ||
       'Admin User';
 
     const executivePhone =
       q.executive_phone ||
+      (q as any).creator?.phone ||
+      (q as any).creator?.mobile ||
       (q as any).user?.phone ||
       (q as any).user?.mobile ||
-      (q as any).creator?.phone ||
-      '+91 98000 11111';
+      (q as any).lead?.assigned_user?.phone ||
+      (q as any).lead?.assigned_user?.mobile ||
+      '';
 
     const csdPriceVal = String(
       firstItem?.unit_price ||

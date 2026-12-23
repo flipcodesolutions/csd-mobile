@@ -73,30 +73,31 @@ export const api = axios.create({
 
 // Request Interceptor: Attach Bearer Token automatically
 api.interceptors.request.use(
-  (config) => {
+  config => {
     if (authToken) {
       config.headers.Authorization = `Bearer ${authToken}`;
     }
     const isFormData =
       config.data instanceof FormData ||
       (config.data &&
-        (typeof config.data.append === 'function' || Array.isArray(config.data?._parts)));
+        (typeof config.data.append === 'function' ||
+          Array.isArray(config.data?._parts)));
     if (isFormData) {
       // Allow browser / native fetch boundary calculation
       delete config.headers['Content-Type'];
     }
     return config;
   },
-  (error) => Promise.reject(error)
+  error => Promise.reject(error),
 );
 
 // Response Interceptor: Global Error & Unauthenticated Handling
 api.interceptors.response.use(
-  (response) => {
+  response => {
     reportNetworkSuccess();
     return response;
   },
-  async (error) => {
+  async error => {
     if (error.response) {
       reportNetworkSuccess();
       const { status, data } = error.response;
@@ -109,31 +110,44 @@ api.interceptors.response.use(
           console.log('Error clearing storage on 401:', storageErr);
         }
 
-        showErrorToast('Session Expired', 'Your session has expired. Please log in again.');
+        showErrorToast(
+          'Session Expired',
+          'Your session has expired. Please log in again.',
+        );
 
         if (unauthorizedCallback) {
           unauthorizedCallback();
         }
       } else if (status === 403) {
-        const msg = data?.message || 'You do not have permission to perform this action.';
+        const msg =
+          data?.message || 'You do not have permission to perform this action.';
         showErrorToast('Access Denied', msg);
       }
     } else if (axios.isCancel(error) || error.code === 'ERR_CANCELED') {
       // Ignore intentionally cancelled requests
-    } else if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+    } else if (
+      error.code === 'ECONNABORTED' ||
+      error.message?.includes('timeout')
+    ) {
       reportNetworkFailure();
       if (getIsNetworkOnline()) {
-        showErrorToast('Connection Timeout', 'The request timed out. Please check your internet connection.');
+        showErrorToast(
+          'Connection Timeout',
+          'The request timed out. Please check your internet connection.',
+        );
       }
     } else if (error.message === 'Network Error' || !error.response) {
       reportNetworkFailure();
       if (getIsNetworkOnline()) {
-        showErrorToast('Network Unavailable', 'Cannot reach Defence Autolink servers. Check your connection.');
+        showErrorToast(
+          'Network Unavailable',
+          'Cannot reach Defence Autolink servers. Check your connection.',
+        );
       }
     }
 
     return Promise.reject(error);
-  }
+  },
 );
 
 export default api;

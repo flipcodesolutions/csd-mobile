@@ -97,7 +97,7 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
     }
     try {
       setDownloadFeedback(null);
-      const path = await quotationService.downloadPdf(quotationId, quotationNo);
+      const path = await quotationService.downloadPdf(quotationId, quotationNo, data);
       setDownloadFeedback({
         type: 'success',
         message: `PDF downloaded! Check notification or Downloads/CSD (${path.split('/').pop() || 'Quotation.pdf'}).`,
@@ -400,9 +400,11 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
                   <Text style={styles.execLine}>
                     Executive: <Text style={styles.execName}>{data.executiveName || 'Admin User'}</Text>
                   </Text>
-                  <Text style={styles.execContact}>
-                    Contact: <Text style={{ color: '#0F172A', fontWeight: '600' }}>{data.executivePhone ? `+91 ${String(data.executivePhone).replace(/^\+?91\s*/, '')}` : '+91 98000 11111'}</Text>
-                  </Text>
+                  {data.executivePhone ? (
+                    <Text style={styles.execContact}>
+                      Contact: <Text style={{ color: '#0F172A', fontWeight: '600' }}>{`+91 ${String(data.executivePhone).replace(/^\+?91\s*/, '')}`}</Text>
+                    </Text>
+                  ) : null}
                 </View>
 
                 <View style={styles.signatorySection}>
