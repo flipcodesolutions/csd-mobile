@@ -5,11 +5,13 @@ import {
   DrawerContentScrollView,
 } from '@react-navigation/drawer';
 import {
+  Award,
   BarChart2,
   Briefcase,
   Building2,
   Calendar,
   Car,
+  CheckCircle2,
   Clock,
   CloudUpload,
   CreditCard,
@@ -28,6 +30,7 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
+  Tag,
   Trophy,
   User,
   UserCheck,
@@ -51,11 +54,15 @@ export type ScreenName =
   | 'my-call-recordings'
   | 'send-quotation'
   | 'deals'
+  | 'price-approvals'
+  | 'invoice-approvals'
   | 'generate-invoice'
   | 'insurance-reminders'
   | 'insurance-records'
   | 'users'
   | 'reports-analytics'
+  | 'staff-performance'
+  | 'overdue-followups'
   | 'expense-details'
   | 'brand'
   | 'model'
@@ -155,11 +162,11 @@ export const CustomDrawerContent: React.FC<
               { id: 'dashboard', label: 'Sales Dashboard', icon: LayoutDashboard },
               {
                 id: 'my-leads',
-                label: 'My Assigned Leads',
+                label: 'My Assigned Inquiries',
                 icon: UserCheck,
               },
-              { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
-              { id: 'lead-dates', label: 'Lead Dates Manager', icon: Calendar },
+              { id: 'leads', label: 'Inquiries Pipeline', icon: Kanban },
+              { id: 'lead-dates', label: 'Inquiry Dates Manager', icon: Calendar },
               { id: 'follow-ups', label: 'Follow-Ups', icon: PhoneForwarded },
               { id: 'km-logs', label: 'Petrol Allowance', icon: Gauge },
               { id: 'call-recordings', label: 'Call Recordings', icon: Mic },
@@ -169,6 +176,11 @@ export const CustomDrawerContent: React.FC<
                 icon: FileSpreadsheet,
               },
               { id: 'deals', label: 'Deals & Bookings', icon: Trophy },
+              {
+                id: 'generate-invoice',
+                label: 'Generate Invoice',
+                icon: ReceiptText,
+              },
               {
                 id: 'insurance-reminders',
                 label: 'Insurance Reminders',
@@ -201,8 +213,8 @@ export const CustomDrawerContent: React.FC<
             title: 'MAIN MENU',
             items: [
               { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-              { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
-              { id: 'lead-dates', label: 'Lead Dates Manager', icon: Calendar },
+              { id: 'leads', label: 'Inquiries Pipeline', icon: Kanban },
+              { id: 'lead-dates', label: 'Inquiry Dates Manager', icon: Calendar },
               { id: 'follow-ups', label: 'Follow-Ups', icon: PhoneForwarded },
               { id: 'km-logs', label: 'Petrol Allowance', icon: Gauge },
               {
@@ -225,6 +237,11 @@ export const CustomDrawerContent: React.FC<
                 id: 'generate-invoice',
                 label: 'Generate Invoice',
                 icon: ReceiptText,
+              },
+              {
+                id: 'price-approvals',
+                label: 'Price Approvals',
+                icon: Tag,
               },
               {
                 id: 'insurance-reminders',
@@ -254,8 +271,8 @@ export const CustomDrawerContent: React.FC<
                 label: 'Backoffice Dashboard',
                 icon: LayoutDashboard,
               },
-              { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
-              { id: 'lead-dates', label: 'Lead Dates Manager', icon: Calendar },
+              { id: 'leads', label: 'Inquiries Pipeline', icon: Kanban },
+              { id: 'lead-dates', label: 'Inquiry Dates Manager', icon: Calendar },
               { id: 'follow-ups', label: 'Follow-Ups', icon: PhoneForwarded },
               { id: 'km-logs', label: 'Petrol Allowance', icon: Gauge },
               { id: 'call-recordings', label: 'Call Recordings', icon: Mic },
@@ -265,6 +282,11 @@ export const CustomDrawerContent: React.FC<
                 icon: FileSpreadsheet,
               },
               { id: 'deals', label: 'Deals & Bookings', icon: Trophy },
+              {
+                id: 'generate-invoice',
+                label: 'Generate Invoice',
+                icon: ReceiptText,
+              },
               {
                 id: 'generate-invoice',
                 label: 'Generate Invoice',
@@ -299,7 +321,7 @@ export const CustomDrawerContent: React.FC<
                 label: 'Insurance Companies',
                 icon: Briefcase,
               },
-              { id: 'lead-source', label: 'Lead Sources', icon: Radio },
+              { id: 'lead-source', label: 'Inquiry Sources', icon: Radio },
             ],
           },
           {
@@ -328,8 +350,8 @@ export const CustomDrawerContent: React.FC<
                 label: 'Accounts Dashboard',
                 icon: LayoutDashboard,
               },
-              { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
-              { id: 'lead-dates', label: 'Lead Dates Manager', icon: Calendar },
+              { id: 'leads', label: 'Inquiries Pipeline', icon: Kanban },
+              { id: 'lead-dates', label: 'Inquiry Dates Manager', icon: Calendar },
               {
                 id: 'reports-analytics',
                 label: 'Financial Reports',
@@ -339,6 +361,11 @@ export const CustomDrawerContent: React.FC<
                 id: 'generate-invoice',
                 label: 'Generate Invoice',
                 icon: ReceiptText,
+              },
+              {
+                id: 'invoice-approvals',
+                label: 'Invoice Approvals',
+                icon: CheckCircle2,
               },
               { id: 'expense-master', label: 'Expense Master', icon: Receipt },
               {
@@ -361,8 +388,8 @@ export const CustomDrawerContent: React.FC<
             title: 'MAIN MENU',
             items: [
               { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-              { id: 'lead-dates', label: 'Lead Dates Manager', icon: Calendar },
-              { id: 'leads', label: 'Leads Pipeline', icon: Kanban },
+              { id: 'lead-dates', label: 'Inquiry Dates Manager', icon: Calendar },
+              { id: 'leads', label: 'Inquiries Pipeline', icon: Kanban },
               { id: 'follow-ups', label: 'Follow-Ups', icon: PhoneForwarded },
               {
                 id: 'send-quotation',
@@ -375,18 +402,43 @@ export const CustomDrawerContent: React.FC<
                 label: 'Generate Invoice',
                 icon: ReceiptText,
               },
+              {
+                id: 'price-approvals',
+                label: 'Price Approvals',
+                icon: Tag,
+              },
+              {
+                id: 'invoice-approvals',
+                label: 'Invoice Approvals',
+                icon: CheckCircle2,
+              },
               { id: 'km-logs', label: 'Petrol Allowance', icon: Gauge },
               { id: 'call-recordings', label: 'Call Recordings', icon: Mic },
               { id: 'users', label: 'Users & Team', icon: Users },
+              {
+                id: 'expense-details',
+                label: 'Expense Details',
+                icon: CreditCard,
+              },
+            ],
+          },
+          {
+            title: 'REPORTS',
+            items: [
               {
                 id: 'reports-analytics',
                 label: 'Reports & Analytics',
                 icon: BarChart2,
               },
               {
-                id: 'expense-details',
-                label: 'Expense Details',
-                icon: CreditCard,
+                id: 'staff-performance',
+                label: 'Staff Work Report',
+                icon: Award,
+              },
+              {
+                id: 'overdue-followups',
+                label: 'Overdue Follow-Ups',
+                icon: Clock,
               },
             ],
           },
@@ -418,7 +470,7 @@ export const CustomDrawerContent: React.FC<
                 icon: Briefcase,
               },
               { id: 'expense-master', label: 'Expense', icon: Receipt },
-              { id: 'lead-source', label: 'Lead Sources', icon: Radio },
+              { id: 'lead-source', label: 'Inquiry Sources', icon: Radio },
             ],
           },
           {

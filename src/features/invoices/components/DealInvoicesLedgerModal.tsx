@@ -14,6 +14,7 @@ import {
   FileSpreadsheet,
   FileText,
   FolderLock,
+  Lock,
   PlusCircle,
   Receipt,
   X,
@@ -177,7 +178,18 @@ export const DealInvoicesLedgerModal: React.FC<DealInvoicesLedgerModalProps> = (
                 </View>
               ) : (
                 <View style={styles.invoicesList}>
-                  {invoices.map((inv, idx) => (
+                  {invoices.map((inv, idx) => {
+                    const stage = String(inv.approval_stage || 'approved').toLowerCase();
+                    const isApproved = stage === 'approved';
+                    const stageBadge =
+                      stage === 'accountant_pending'
+                        ? { bg: '#FEF3C7', color: '#92400E', label: 'Pending Accountant' }
+                        : stage === 'admin_pending'
+                          ? { bg: '#E0F2FE', color: '#0369A1', label: 'Pending Admin' }
+                          : stage === 'rejected'
+                            ? { bg: '#FEE2E2', color: '#B91C1C', label: 'Rejected' }
+                            : { bg: '#DCFCE7', color: '#15803D', label: 'Approved' };
+                    return (
                     <View
                       key={inv.id || idx}
                       style={[
@@ -197,17 +209,26 @@ export const DealInvoicesLedgerModal: React.FC<DealInvoicesLedgerModalProps> = (
                           <Text style={styles.invDateText}>{inv.payment_date}</Text>
                         </View>
 
-                        <TouchableOpacity
-                          style={styles.viewBillBtn}
-                          onPress={() => {
-                            triggerHaptic('selection');
-                            onViewInvoiceBill(inv);
-                          }}
-                          activeOpacity={0.7}
-                        >
-                          <FileText size={13} color="#2563EB" />
-                          <Text style={styles.viewBillBtnText}>View Bill</Text>
-                        </TouchableOpacity>
+                        {isApproved ? (
+                          <TouchableOpacity
+                            style={styles.viewBillBtn}
+                            onPress={() => {
+                              triggerHaptic('selection');
+                              onViewInvoiceBill(inv);
+                            }}
+                            activeOpacity={0.7}
+                          >
+                            <FileText size={13} color="#2563EB" />
+                            <Text style={styles.viewBillBtnText}>View Bill</Text>
+                          </TouchableOpacity>
+                        ) : (
+                          <View style={[styles.viewBillBtn, { backgroundColor: '#F1F5F9', borderColor: '#E2E8F0' }]}>
+                            <Lock size={12} color="#64748B" />
+                            <Text style={[styles.viewBillBtnText, { color: '#64748B' }]}>
+                              {stage === 'rejected' ? 'Rejected' : 'Locked'}
+                            </Text>
+                          </View>
+                        )}
                       </View>
 
                       {/* Middle Row: Payment Type & Amount */}
@@ -228,12 +249,15 @@ export const DealInvoicesLedgerModal: React.FC<DealInvoicesLedgerModalProps> = (
                         <Text style={styles.metaSnippet}>
                           Ref: {inv.transaction_reference || 'VERIFIED'}
                         </Text>
-                        <View style={styles.paidBadge}>
-                          <Text style={styles.paidBadgeText}>Paid</Text>
+                        <View style={[styles.paidBadge, { backgroundColor: stageBadge.bg }]}>
+                          <Text style={[styles.paidBadgeText, { color: stageBadge.color }]}>
+                            {stageBadge.label}
+                          </Text>
                         </View>
                       </View>
                     </View>
-                  ))}
+                  );
+                  })}
                 </View>
               )}
             </View>

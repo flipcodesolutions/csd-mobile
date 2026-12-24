@@ -145,10 +145,6 @@ export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
       showErrorToast('Validation', 'Please select a delivery stage.');
       return;
     }
-    if (canEditDiscount && dealTotalAmt > 0 && editedTotalDiscount > dealTotalAmt) {
-      showErrorToast('Invalid Discount', 'Total discount cannot exceed Total Deal Amount.');
-      return;
-    }
     triggerHaptic();
     setSubmitting(true);
 
@@ -162,13 +158,6 @@ export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
         expected_delivery_date: expectedDate || undefined,
         notes: notes.trim() || undefined,
       };
-
-      if (canEditDiscount) {
-        payload.cash_discount = cashNum;
-        payload.accessories_discount = accVal || 0;
-        payload.other_discount = otherNum;
-        payload.discount_amount = editedTotalDiscount;
-      }
 
       const res = await dealService.update(deal.id, payload);
       const apiErr = getApiResponseError(res, 'Could not update deal stage.');
@@ -444,114 +433,6 @@ export const UpdateDealStageModal: React.FC<UpdateDealStageModalProps> = ({
                 numberOfLines={3}
                 textAlignVertical="top"
               />
-            </View>
-
-            {/* 3-Field Discount Breakdown (Editable ONLY while Pending Approval) */}
-            <View
-              style={[
-                styles.formGroup,
-                {
-                  marginTop: 4,
-                  padding: 12,
-                  borderRadius: 10,
-                  borderWidth: 1,
-                  backgroundColor: isDark ? '#0F172A' : '#FFFBEB',
-                  borderColor: canEditDiscount
-                    ? isDark
-                      ? '#B45309'
-                      : '#FDE68A'
-                    : isDark
-                    ? '#334155'
-                    : '#E2E8F0',
-                },
-              ]}
-            >
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <Text style={[styles.fieldLabel, { marginBottom: 0, color: isDark ? '#FCD34D' : '#92400E' }]}>
-                  Discount Breakdown (₹)
-                </Text>
-                <Text style={{ fontSize: 11, fontWeight: '700', color: canEditDiscount ? '#D97706' : '#64748B' }}>
-                  {canEditDiscount ? 'Pending — Editable' : `Locked (${approvalStatus.toUpperCase()})`}
-                </Text>
-              </View>
-
-              {canEditDiscount ? (
-                <>
-                  <View style={styles.gridRow}>
-                    <View style={styles.gridCol}>
-                      <Text style={[styles.fieldLabel, { fontSize: 10.5, color: isDark ? '#CBD5E1' : '#475569' }]}>
-                        Cash Disc. (₹)
-                      </Text>
-                      <TextInput
-                        style={[
-                          styles.input,
-                          {
-                            backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                            color: isDark ? '#FFFFFF' : '#0F172A',
-                            borderColor: isDark ? '#475569' : '#CBD5E1',
-                          },
-                        ]}
-                        value={cashDiscount}
-                        onChangeText={(t) => setCashDiscount(t.replace(/\D/g, ''))}
-                        keyboardType="numeric"
-                        placeholder="0"
-                      />
-                    </View>
-                    <View style={styles.gridCol}>
-                      <Text style={[styles.fieldLabel, { fontSize: 10.5, color: isDark ? '#CBD5E1' : '#475569' }]}>
-                        Accessories Disc. (₹ / Items)
-                      </Text>
-                      <TextInput
-                        style={[
-                          styles.input,
-                          {
-                            backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                            color: isDark ? '#FFFFFF' : '#0F172A',
-                            borderColor: isDark ? '#475569' : '#CBD5E1',
-                          },
-                        ]}
-                        value={accessoriesDiscount}
-                        onChangeText={setAccessoriesDiscount}
-                        placeholder="e.g. 5000 or Matting"
-                      />
-                    </View>
-                  </View>
-                  <View style={{ marginTop: 8 }}>
-                    <Text style={[styles.fieldLabel, { fontSize: 10.5, color: isDark ? '#CBD5E1' : '#475569' }]}>
-                      Other Discount (₹)
-                    </Text>
-                    <TextInput
-                      style={[
-                        styles.input,
-                        {
-                          backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                          color: isDark ? '#FFFFFF' : '#0F172A',
-                          borderColor: isDark ? '#475569' : '#CBD5E1',
-                        },
-                      ]}
-                      value={otherDiscount}
-                      onChangeText={(t) => setOtherDiscount(t.replace(/\D/g, ''))}
-                      keyboardType="numeric"
-                      placeholder="0"
-                    />
-                  </View>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
-                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#D97706' }}>
-                      Total Disc: ₹{editedTotalDiscount.toLocaleString('en-IN')}
-                    </Text>
-                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#16A34A' }}>
-                      Net Value: ₹{editedNetValue.toLocaleString('en-IN')}
-                    </Text>
-                  </View>
-                </>
-              ) : (
-                <Text style={{ fontSize: 12, color: isDark ? '#94A3B8' : '#64748B' }}>
-                  Discount can only be edited while approval status is Pending Approval.
-                  {Number(deal.discount_amount || 0) > 0
-                    ? ` Current total discount: ₹${Number(deal.discount_amount).toLocaleString('en-IN')}`
-                    : ''}
-                </Text>
-              )}
             </View>
           </ScrollView>
 

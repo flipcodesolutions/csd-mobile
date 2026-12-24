@@ -267,7 +267,7 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
           >
             <View style={styles.kpiCardTopRow}>
               <Text style={styles.kpiLabel} numberOfLines={1}>
-                TOTAL LEADS
+                TOTAL INQUIRIES
               </Text>
               <View style={[styles.kpiBadge, { backgroundColor: THEME.successBg }]}>
                 <Text style={[styles.kpiBadgeText, { color: THEME.success }]}>
@@ -286,36 +286,64 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
             </View>
           </TouchableOpacity>
 
+          <View style={styles.kpiCardCol}>
+            <View style={styles.kpiCardTopRow}>
+              <Text style={styles.kpiLabel} numberOfLines={1}>
+                OPEN INQUIRY
+              </Text>
+              <View style={[styles.kpiBadge, { backgroundColor: THEME.infoBg }]}>
+                <Text style={[styles.kpiBadgeText, { color: THEME.info }]}>Active</Text>
+              </View>
+            </View>
+            <Text style={styles.kpiValue}>
+              {isLoadingStats ? '...' : (kpis.working_leads ?? 0)}
+            </Text>
+            <View style={styles.kpiBottomRow}>
+              <View style={[styles.kpiDot, { backgroundColor: THEME.info }]} />
+              <Text style={styles.kpiSubtext} numberOfLines={1}>
+                New, Follow-Up &amp; Quoted
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Row 2: TODAY INQUIRY & TODAY FOLLOW-UP */}
+        <View style={styles.kpiRow}>
           <TouchableOpacity
             style={styles.kpiCardCol}
             onPress={() => {
               triggerHaptic('impactLight');
-              onNavigate('leads', { status: 'New', _ts: Date.now() });
+              const today = new Date().toISOString().split('T')[0];
+              onNavigate('leads', {
+                status: 'New',
+                start_date: today,
+                end_date: today,
+                _ts: Date.now(),
+              });
             }}
             activeOpacity={0.85}
           >
             <View style={styles.kpiCardTopRow}>
               <Text style={styles.kpiLabel} numberOfLines={1}>
-                NEW LEADS
+                TODAY INQUIRY
               </Text>
               <View style={[styles.kpiBadge, { backgroundColor: THEME.infoBg }]}>
-                <Text style={[styles.kpiBadgeText, { color: THEME.info }]}>New</Text>
+                <Text style={[styles.kpiBadgeText, { color: THEME.info }]}>
+                  Today
+                </Text>
               </View>
             </View>
             <Text style={[styles.kpiValue, { color: THEME.info }]}>
-              {isLoadingStats ? '...' : (kpis.new_leads ?? 0)}
+              {isLoadingStats ? '...' : (kpis.today_new_leads ?? 0)}
             </Text>
             <View style={styles.kpiBottomRow}>
               <View style={[styles.kpiDot, { backgroundColor: THEME.info }]} />
               <Text style={styles.kpiSubtext} numberOfLines={1}>
-                Fresh Inquiries
+                Fresh Inquiries Today
               </Text>
             </View>
           </TouchableOpacity>
-        </View>
 
-        {/* Row 2: TOTAL FOLLOW-UP & BOOKING DONE */}
-        <View style={styles.kpiRow}>
           <TouchableOpacity
             style={styles.kpiCardCol}
             onPress={() => {
@@ -326,119 +354,65 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
           >
             <View style={styles.kpiCardTopRow}>
               <Text style={styles.kpiLabel} numberOfLines={1}>
-                TOTAL FOLLOW-UP
+                TODAY FOLLOW-UP
               </Text>
               <View style={[styles.kpiBadge, { backgroundColor: THEME.warningBg }]}>
                 <Text style={[styles.kpiBadgeText, { color: THEME.warning }]}>
-                  Active
+                  Today
                 </Text>
               </View>
             </View>
             <Text style={styles.kpiValue}>
-              {isLoadingStats ? '...' : (kpis.total_follow_up ?? 0)}
+              {isLoadingStats ? '...' : (kpis.today_follow_up ?? 0)}
             </Text>
             <View style={styles.kpiBottomRow}>
               <View style={[styles.kpiDot, { backgroundColor: THEME.warning }]} />
               <Text style={styles.kpiSubtext} numberOfLines={1}>
-                Call Pipeline
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.kpiCardCol}
-            onPress={() => {
-              triggerHaptic('impactLight');
-              onNavigate('leads', { status: 'Booking Done', _ts: Date.now() });
-            }}
-            activeOpacity={0.85}
-          >
-            <View style={styles.kpiCardTopRow}>
-              <Text style={styles.kpiLabel} numberOfLines={1}>
-                BOOKING DONE
-              </Text>
-              <View style={[styles.kpiBadge, { backgroundColor: THEME.successBg }]}>
-                <Text style={[styles.kpiBadgeText, { color: THEME.success }]}>
-                  Done
-                </Text>
-              </View>
-            </View>
-            <Text style={[styles.kpiValue, { color: THEME.success }]}>
-              {isLoadingStats ? '...' : (kpis.total_deal_booking ?? 0)}
-            </Text>
-            <View style={styles.kpiBottomRow}>
-              <View style={[styles.kpiDot, { backgroundColor: THEME.success }]} />
-              <Text style={styles.kpiSubtext} numberOfLines={1}>
-                Booked
+                Today&apos;s Calls
               </Text>
             </View>
           </TouchableOpacity>
         </View>
 
-        {/* Row 3: TOTAL DROP & TOTAL LOST */}
-        <View style={styles.kpiRow}>
-          <TouchableOpacity
-            style={styles.kpiCardCol}
-            onPress={() => {
-              triggerHaptic('impactLight');
-              onNavigate('leads', { status: 'Drop', _ts: Date.now() });
-            }}
-            activeOpacity={0.85}
-          >
-            <View style={styles.kpiCardTopRow}>
-              <Text style={styles.kpiLabel} numberOfLines={1}>
-                TOTAL DROP
-              </Text>
-              <View style={[styles.kpiBadge, { backgroundColor: '#FFF7ED' }]}>
-                <Text style={[styles.kpiBadgeText, { color: '#C2410C' }]}>Drop</Text>
-              </View>
-            </View>
-            <Text style={[styles.kpiValue, { color: '#C2410C' }]}>
-              {isLoadingStats ? '...' : (kpis.total_drop ?? 0)}
-            </Text>
-            <View style={styles.kpiBottomRow}>
-              <View style={[styles.kpiDot, { backgroundColor: '#C2410C' }]} />
-              <Text style={styles.kpiSubtext} numberOfLines={1}>
-                Dropped
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.kpiCardCol}
-            onPress={() => {
-              triggerHaptic('impactLight');
-              onNavigate('leads', { status: 'Lost', _ts: Date.now() });
-            }}
-            activeOpacity={0.85}
-          >
-            <View style={styles.kpiCardTopRow}>
-              <Text style={styles.kpiLabel} numberOfLines={1}>
-                TOTAL LOST
-              </Text>
-              <View style={[styles.kpiBadge, { backgroundColor: THEME.dangerBg }]}>
-                <Text style={[styles.kpiBadgeText, { color: THEME.danger }]}>Lost</Text>
-              </View>
-            </View>
-            <Text style={[styles.kpiValue, { color: THEME.danger }]}>
-              {isLoadingStats ? '...' : (kpis.total_lost ?? 0)}
-            </Text>
-            <View style={styles.kpiBottomRow}>
-              <View style={[styles.kpiDot, { backgroundColor: THEME.danger }]} />
-              <Text style={styles.kpiSubtext} numberOfLines={1}>
-                Closed
-              </Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        {/* Row 4: TODAY'S BOOKINGS & THIS MONTH BOOKINGS */}
+        {/* Row 3: TODAY'S BOOKINGS & THIS MONTH BOOKINGS */}
         <BookingKpiCards
           onNavigate={onNavigate}
           todayBookings={Number(kpis.today_bookings ?? 0)}
           monthBookings={Number(kpis.month_bookings ?? 0)}
           isLoading={isLoadingStats}
         />
+
+        {/* Row 4: DROP & LOST */}
+        <View style={styles.kpiRow}>
+          <TouchableOpacity
+            style={styles.kpiCardCol}
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('leads', { status: 'Drop,Lost', _ts: Date.now() });
+            }}
+            activeOpacity={0.85}
+          >
+            <View style={styles.kpiCardTopRow}>
+              <Text style={styles.kpiLabel} numberOfLines={1}>
+                DROP &amp; LOST
+              </Text>
+              <View style={[styles.kpiBadge, { backgroundColor: THEME.dangerBg }]}>
+                <Text style={[styles.kpiBadgeText, { color: THEME.danger }]}>Closed</Text>
+              </View>
+            </View>
+            <Text style={[styles.kpiValue, { color: THEME.danger }]}>
+              {isLoadingStats
+                ? '...'
+                : (kpis.total_drop_lost ?? ((kpis.total_drop ?? 0) + (kpis.total_lost ?? 0)))}
+            </Text>
+            <View style={styles.kpiBottomRow}>
+              <View style={[styles.kpiDot, { backgroundColor: THEME.danger }]} />
+              <Text style={styles.kpiSubtext} numberOfLines={1}>
+                Dropped &amp; Lost
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* 3. QUICK ACTIONS (LEAD, FOLLOW-UP, QUOTATION, DEAL) */}
@@ -453,7 +427,7 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
           activeOpacity={0.8}
         >
           <Filter size={18} color={THEME.primaryNavy} />
-          <Text style={styles.quickTileText}>LEAD</Text>
+          <Text style={styles.quickTileText}>INQUIRY</Text>
         </TouchableOpacity>
 
         <TouchableOpacity

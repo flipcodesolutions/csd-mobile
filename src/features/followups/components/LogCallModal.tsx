@@ -18,9 +18,12 @@ import {
   Check,
   ChevronDown,
   Clock,
+  FileAudio,
   MessageSquare,
   PhoneCall,
   PhoneForwarded,
+  Trash2,
+  Upload,
   User,
   X,
 } from 'lucide-react-native';
@@ -30,10 +33,16 @@ import { triggerHaptic } from '../../../core/utils/haptics';
 import {
   extractApiErrorMessage,
   FOLLOW_UP_INQUIRY_SOURCES,
-  FOLLOW_UP_STATUS_OPTIONS,
   getCurrentTimeHHMM,
+  isRecordingEligibleStatus,
+  MANUAL_FOLLOW_UP_STATUS_OPTIONS,
   toTimeInputValue,
 } from '../../../core/utils/followUpOptions';
+import {
+  callRecordingMediaBridge,
+  callRecordingService,
+} from '../../callRecordings/callRecordingService';
+import { SelectedAudioFile } from '../../callRecordings/types';
 import { showErrorToast } from '../../../core/utils/toast';
 import { DropdownField, FieldValidationTip, StartAlignedInput } from '../../../shared';
 import { CustomerLead } from '../../leads/types';
@@ -47,7 +56,7 @@ import {
 } from '../types';
 
 export const OUTCOME_OPTIONS: OutcomeStatus[] = [
-  ...FOLLOW_UP_STATUS_OPTIONS,
+  ...MANUAL_FOLLOW_UP_STATUS_OPTIONS,
 ];
 
 export const INTERACTION_TYPES: InteractionType[] = FOLLOW_UP_INQUIRY_SOURCES.map(
@@ -108,6 +117,7 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
   const [showLeadPicker, setShowLeadPicker] = useState(false);
   const [leadSearchQuery, setLeadSearchQuery] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedAudioFile, setSelectedAudioFile] = useState<SelectedAudioFile | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -115,6 +125,7 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
     if (visible) {
       setFieldErrors({});
       setSubmitError(null);
+      setSelectedAudioFile(null);
       if (prefillItem) {
         setSelectedLeadId(prefillItem.lead_id || null);
         setCustomerName(prefillItem.customer_name || '');
@@ -178,7 +189,6 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
     if (!interactionDate) nextErrors.interactionDate = 'Please select date.';
     if (!interactionTime) nextErrors.interactionTime = 'Please select time.';
     if (!outcome) nextErrors.outcome = 'Please select status.';
-    if (!interactionType) nextErrors.interactionType = 'Please select inquiry source.';
     if (!customerName.trim()) nextErrors.customerName = 'Please fill in this field.';
     if (!cleanPhone) {
       nextErrors.phone = 'Please fill in this field.';
@@ -206,7 +216,7 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
         phone: cleanPhone,
         follow_up_date: interactionDate || todayStr,
         follow_up_time: toTimeInputValue(interactionTime, getCurrentTimeHHMM()),
-        type: interactionType as InteractionType,
+        type: (interactionType || 'Telephonic') as InteractionType,
         notes: notes.trim(),
         next_follow_up_date: nextDate || interactionDate || todayStr,
         next_follow_up_time: toTimeInputValue(nextTime, '10:00'),
@@ -215,6 +225,20 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
       };
 
       await onSubmit(payload);
+      if (selectedAudioFile && isRecordingEligibleStatus(outcome)) {
+        try {
+          await callRecordingService.uploadFollowUpRecording({
+            file: selectedAudioFile,
+            lead_id: selectedLeadId || undefined,
+            recording_date: payload.follow_up_date,
+            call_time: payload.follow_up_time,
+            phone_number: cleanPhone,
+            notes: notes.trim(),
+          });
+        } catch {
+          // Follow-up already saved; audio upload failure is non-blocking
+        }
+      }
       onClose();
     } catch (err: any) {
       const msg = extractApiErrorMessage(err, 'Failed to log call interaction.');
@@ -629,6 +653,9 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                 }))}
                 onSelect={(val) => {
                   setOutcome(val as OutcomeStatus);
+                  if (!isRecordingEligibleStatus(val)) {
+                    setSelectedAudioFile(null);
+                  }
                   if (fieldErrors.outcome) {
                     setFieldErrors((prev) => ({ ...prev, outcome: '' }));
                   }
@@ -637,29 +664,75 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
               <FieldValidationTip message={fieldErrors.outcome} />
             </View>
 
-            {/* 4. Inquiry Source Selection */}
-            <View style={styles.fieldGroup}>
-              <DropdownField
-                label="INQUIRY SOURCE"
-                required
-                placeholder="Select Inquiry Source..."
-                hasError={!!fieldErrors.interactionType}
-                value={interactionType}
-                options={INTERACTION_TYPES.map((type) => ({
-                  label: type,
-                  value: type,
-                }))}
-                onSelect={(val) => {
-                  setInteractionType(val as InteractionType);
-                  if (fieldErrors.interactionType) {
-                    setFieldErrors((prev) => ({ ...prev, interactionType: '' }));
-                  }
-                }}
-              />
-              <FieldValidationTip message={fieldErrors.interactionType} />
-            </View>
+            {/* Optional Call Recording Attachment (only for eligible statuses) */}
+            {isRecordingEligibleStatus(outcome) && (
+              <View style={styles.fieldGroup}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? '#94A3B8' : '#64748B', marginBottom: 6 }}>
+                  CALL RECORDING (OPTIONAL)
+                </Text>
+                {selectedAudioFile ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                      <FileAudio size={16} color={colors.primary} />
+                      <Text
+                        style={{ fontSize: 12.5, fontWeight: '600', color: isDark ? '#E2E8F0' : '#0F172A', flex: 1 }}
+                        numberOfLines={1}
+                      >
+                        {selectedAudioFile.name}
+                      </Text>
+                    </View>
+                    <TouchableOpacity onPress={() => setSelectedAudioFile(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                      <Trash2 size={15} color="#EF4444" />
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                      paddingVertical: 11,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderStyle: 'dashed',
+                      borderColor: isDark ? '#475569' : '#94A3B8',
+                      backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                    }}
+                    onPress={async () => {
+                      try {
+                        const files = await callRecordingMediaBridge.pickAudioFiles();
+                        if (files && files.length > 0) {
+                          setSelectedAudioFile(files[0]);
+                        }
+                      } catch {
+                        // Cancelled or unavailable
+                      }
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Upload size={15} color={colors.primary} />
+                    <Text style={{ fontSize: 12.5, fontWeight: '600', color: colors.primary }}>
+                      Attach Call Recording Audio
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
 
-            {/* 5. Next Follow Up Date & Next Follow Up Time */}
+            {/* 4. Next Follow Up Date & Next Follow Up Time */}
             <View style={styles.twoColRow}>
               <View style={[styles.fieldGroup, { flex: 1.1 }]}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>

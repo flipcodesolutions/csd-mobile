@@ -1,4 +1,5 @@
 import { api, getApiBaseUrl, getAuthToken } from '../../core/api/client';
+import { PriceBreakdown } from '../../core/utils/priceBreakdown';
 import { saveTextFileAndNotify } from '../../core/utils/fileDownloader';
 import { createA4PdfDocument } from '../../core/utils/simplePdfGenerator';
 import ReactNativeBlobUtil from 'react-native-blob-util';
@@ -8,6 +9,7 @@ import {
   normalizeAccessoriesDiscount,
   parseAccessoriesNumeric,
 } from '../../core/utils/followUpOptions';
+import { parseQuotationItemsToBreakdown } from '../../core/utils/priceBreakdown';
 import {
   CreateDealPaymentPayload,
   Deal,
@@ -84,6 +86,18 @@ export const normalizeDeal = (d: any): Deal => {
     delivery_stage: normalizedStage,
     discount_approval_status: approvalStatus,
     raw_status: d.deal_status,
+    price_breakdown:
+      d.price_breakdown && typeof d.price_breakdown === 'object'
+        ? d.price_breakdown
+        : d.quotation && Array.isArray(d.quotation.items) && d.quotation.items.length > 0
+        ? parseQuotationItemsToBreakdown(d.quotation)
+        : null,
+    pending_price_breakdown: d.pending_price_breakdown || null,
+    price_revision_status: d.price_revision_status || 'none',
+    price_revision_requested_by: d.price_revision_requested_by || null,
+    price_revision_manager_id: d.price_revision_manager_id || null,
+    price_revision_reason: d.price_revision_reason || '',
+    price_revision_action_at: d.price_revision_action_at || null,
     has_insurance:
       String(normalizedStage).toLowerCase() === 'cancelled' &&
       (!Array.isArray(d.insurances) || d.insurances.length === 0)
@@ -102,6 +116,7 @@ export const normalizeDeal = (d: any): Deal => {
 export interface ConvertLeadDealPayload {
   lead_id: number;
   total_amount: number;
+  price_breakdown?: PriceBreakdown;
   discount_amount?: number;
   cash_discount?: number;
   accessories_discount?: string | number;
@@ -172,6 +187,9 @@ export const dealApi = {
       }
       if (params?.payment_status && params.payment_status !== 'all') {
         cleanParams.payment_status = params.payment_status;
+      }
+      if (params?.price_revision_status) {
+        cleanParams.price_revision_status = params.price_revision_status;
       }
       if (params?.from_date) cleanParams.from_date = params.from_date;
       if (params?.to_date) cleanParams.to_date = params.to_date;
@@ -485,6 +503,38 @@ export const dealApi = {
       }
       throw error;
     }
+  },
+
+  approvePriceRevision: async (dealId: number | string) => {
+    const response = await api.post(`/deals/${dealId}/price-revision/approve`);
+    return response.data;
+  },
+
+  rejectPriceRevision: async (dealId: number | string, reason = '') => {
+    const response = await api.post(`/deals/${dealId}/price-revision/reject`, {
+      reason,
+    });
+    return response.data;
+  },
+
+  getAllPayments: async (params: Record<string, any> = {}) => {
+    const response = await api.get('/payments', { params });
+    return response.data;
+  },
+
+  approveInvoicePayment: async (paymentId: number | string) => {
+    const response = await api.post(`/payments/${paymentId}/invoice-approve`);
+    return response.data;
+  },
+
+  rejectInvoicePayment: async (
+    paymentId: number | string,
+    reason = 'Invoice rejected',
+  ) => {
+    const response = await api.post(`/payments/${paymentId}/invoice-reject`, {
+      reason,
+    });
+    return response.data;
   },
 };
 

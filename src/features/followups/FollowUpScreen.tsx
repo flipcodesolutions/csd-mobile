@@ -221,36 +221,23 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
     [],
   );
 
-  // Calculate live counts for the 8 Status Cards
+  // Backend KPI counts matching Web Follow-Up Hub
   const outcomeCounts = useMemo(() => {
-    const counts: Record<string, number> = {
-      all: items.length,
-      'Interested / Call Back': 0,
+    return {
+      all: Number(stats.total) || 0,
+      'Interested / Call Back': Number(stats.interested) || 0,
+      'Quotation Requested': Number(stats.quotation_requested) || 0,
+      'Quotation Sent': Number(stats.quotation_sent) || 0,
+      'Negotiation / Price Discussion': Number(stats.negotiation) || 0,
+      'Not Reachable / Busy': Number(stats.not_reachable) || 0,
+      'Booking Done': Number(stats.deal_won) || 0,
       Delivered: 0,
-      'Quotation Sent': 0,
-      'Negotiation / Price Discussion': 0,
-      'Not Reachable / Busy': 0,
-      'Booking Done': 0,
-      'Lost to Competitor': 0,
-    };
+      'Lost to Competitor': Number(stats.lost) || 0,
+    } as Record<string, number>;
+  }, [stats]);
 
-    items.forEach(item => {
-      const canonical = normalizeOutcome(item.status);
-      if (canonical && counts[canonical] !== undefined) {
-        counts[canonical] += 1;
-      }
-    });
-
-    return counts;
-  }, [items]);
-
-  // Filter items by selected call outcome
-  const displayedItems = useMemo(() => {
-    if (selectedOutcome === 'all') return items;
-    return items.filter(
-      item => normalizeOutcome(item.status) === selectedOutcome,
-    );
-  }, [items, selectedOutcome]);
+  // Items are filtered server-side via outcome param (matching web)
+  const displayedItems = items;
 
   // Active filters count for badge
   const activeFiltersCount =
@@ -276,6 +263,8 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
       setLoading(true);
       const res = await followUpService.getAll({
         tab: activeTab === 'all' ? undefined : activeTab,
+        due_filter: activeTab === 'all' ? undefined : activeTab,
+        outcome: selectedOutcome === 'all' ? undefined : selectedOutcome,
         search: searchTerm.trim() || undefined,
         from_date: startDate || undefined,
         to_date: endDate || undefined,
@@ -293,7 +282,7 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
       setLoading(false);
       setRefreshing(false);
     }
-  }, [activeTab, searchTerm, startDate, endDate, isTrashView]);
+  }, [activeTab, selectedOutcome, searchTerm, startDate, endDate, isTrashView]);
 
   useEffect(() => {
     loadLeads();

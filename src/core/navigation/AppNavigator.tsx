@@ -27,6 +27,10 @@ import { CallRecordingsScreen } from '../../features/callRecordings';
 import { SendQuotationScreen } from '../../features/quotations/SendQuotationScreen';
 import { CreateLeadScreen } from '../../features/leads/CreateLeadScreen';
 import { DealsScreen } from '../../features/deals/DealsScreen';
+import { PriceApprovalsScreen } from '../../features/approvals/PriceApprovalsScreen';
+import { InvoiceApprovalsScreen } from '../../features/approvals/InvoiceApprovalsScreen';
+import { StaffPerformanceReportScreen } from '../../features/reports/StaffPerformanceReportScreen';
+import { OverdueFollowUpsReportScreen } from '../../features/reports/OverdueFollowUpsReportScreen';
 import { InvoiceScreen } from '../../features/invoices/InvoiceScreen';
 import { InsuranceRemindersScreen } from '../../features/insurance/InsuranceRemindersScreen';
 import { InsuranceRecordsScreen } from '../../features/insurance/InsuranceRecordsScreen';
@@ -60,11 +64,15 @@ export type DrawerParamList = {
   'my-call-recordings': undefined;
   'send-quotation': { leadId?: number } | undefined;
   deals: undefined;
+  'price-approvals': undefined;
+  'invoice-approvals': undefined;
   'generate-invoice': undefined;
   'insurance-reminders': undefined;
   'insurance-records': undefined;
   users: undefined;
   'reports-analytics': undefined;
+  'staff-performance': undefined;
+  'overdue-followups': undefined;
   'expense-details': undefined;
   brand: undefined;
   model: undefined;
@@ -89,9 +97,9 @@ interface AppNavigatorProps {
 
 const SCREEN_TITLES: Record<string, string> = {
   dashboard: 'Dashboard',
-  'my-leads': 'My Assigned Leads',
-  leads: 'Leads Pipeline',
-  'lead-dates': 'Lead Dates Manager',
+  'my-leads': 'My Assigned Inquiries',
+  leads: 'Inquiries Pipeline',
+  'lead-dates': 'Inquiry Dates Manager',
   'contact-inquiries': 'Contact Inquiries',
   'follow-ups': 'Follow-Ups',
   'km-logs': 'Petrol Allowance',
@@ -99,11 +107,15 @@ const SCREEN_TITLES: Record<string, string> = {
   'my-call-recordings': 'Upload Call Recordings',
   'send-quotation': 'Send Quotation',
   deals: 'Deals & Bookings',
+  'price-approvals': 'Price Approvals',
+  'invoice-approvals': 'Invoice Approvals',
   'generate-invoice': 'Generate Invoice',
   'insurance-reminders': 'Insurance Reminders',
   'insurance-records': 'Insurance Records',
   users: 'Users & Team',
   'reports-analytics': 'Reports & Analytics',
+  'staff-performance': 'Staff Performance',
+  'overdue-followups': 'Overdue Follow-Ups',
   'expense-details': 'Expense Details',
   brand: 'Brands',
   model: 'Models',
@@ -111,8 +123,8 @@ const SCREEN_TITLES: Record<string, string> = {
   'update-price': 'Update Price',
   'insurance-companies': 'Insurance Companies',
   'expense-master': 'Expense',
-  'lead-status': 'Lead Status Master',
-  'lead-source': 'Lead Sources',
+  'lead-status': 'Inquiry Status Master',
+  'lead-source': 'Inquiry Sources',
   'activity-logs': 'Activity Logs',
   profile: 'My Profile',
 };
@@ -278,6 +290,8 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
       </Drawer.Screen>
 
       <Drawer.Screen name="deals" component={DealsScreen} />
+      <Drawer.Screen name="price-approvals" component={PriceApprovalsScreen} />
+      <Drawer.Screen name="invoice-approvals" component={InvoiceApprovalsScreen} />
       <Drawer.Screen name="generate-invoice" component={InvoiceScreen} />
       <Drawer.Screen
         name="insurance-reminders"
@@ -329,6 +343,15 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
         )}
       </Drawer.Screen>
       <Drawer.Screen name="users" component={UserMasterScreen} />
+
+      <Drawer.Screen
+        name="staff-performance"
+        component={StaffPerformanceReportScreen}
+      />
+      <Drawer.Screen
+        name="overdue-followups"
+        component={OverdueFollowUpsReportScreen}
+      />
 
       {/* Web Reference Parity - Placeholder Screens for Modules Under Mobile Development */}
       <Drawer.Screen name="reports-analytics">

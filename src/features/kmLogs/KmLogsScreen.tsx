@@ -125,7 +125,10 @@ export const KmLogsScreen: React.FC<KmLogsScreenProps> = ({
       const res = await userApi.getAll({ per_page: 500 });
       const list = res?.data || res?.users || (Array.isArray(res) ? res : []);
       const execs = list
-        .filter((u: any) => normalizeAppRole(u?.role) === 'Sales Executive')
+        .filter((u: any) => {
+          const r = normalizeAppRole(u?.role);
+          return r === 'Sales Executive' || r === 'Sales Manager';
+        })
         .map((u: any) => ({
           id: Number(u.id),
           name: u.name || u.full_name || u.username || `Executive #${u.id}`,
@@ -800,8 +803,8 @@ export const KmLogsScreen: React.FC<KmLogsScreenProps> = ({
         }
       />
 
-      {/* Sales Executive FAB to Log KM Entry */}
-      {isExecutive && (
+      {/* Sales Executive / Manager FAB to Log KM Entry */}
+      {(isExecutive || isManager) && (
         <TouchableOpacity
           style={[styles.fab, { bottom: insets.bottom + 20 }]}
           onPress={handleOpenAdd}

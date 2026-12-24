@@ -30,11 +30,12 @@ export type OutcomeStatus =
 
 export const CANONICAL_CALL_OUTCOMES = [
   'Interested / Call Back',
-  'Delivered',
+  'Quotation Requested',
   'Quotation Sent',
   'Negotiation / Price Discussion',
   'Not Reachable / Busy',
   'Booking Done',
+  'Delivered',
   'Lost to Competitor',
 ] as const;
 
@@ -42,6 +43,7 @@ export type CanonicalOutcome = (typeof CANONICAL_CALL_OUTCOMES)[number];
 
 export const OUTCOME_SUBTITLES: Record<CanonicalOutcome, string> = {
   'Interested / Call Back': 'Positive prospect calls',
+  'Quotation Requested': 'Quote requests pending',
   Delivered: 'Vehicles delivered',
   'Quotation Sent': 'Sent to client',
   'Negotiation / Price Discussion': 'Price & deal discussion',
@@ -70,7 +72,7 @@ export const normalizeOutcome = (raw?: string | null): CanonicalOutcome | null =
     s.includes('quotation request') ||
     s.includes('quotation requested')
   ) {
-    return 'Quotation Sent';
+    return 'Quotation Requested';
   }
   if (s.includes('interested') || s.includes('call back') || s.includes('callback')) {
     return 'Interested / Call Back';
@@ -134,6 +136,13 @@ export interface FollowUpStats {
   due_today: number;
   upcoming: number;
   total: number;
+  interested?: number;
+  quotation_requested?: number;
+  quotation_sent?: number;
+  negotiation?: number;
+  not_reachable?: number;
+  deal_won?: number;
+  lost?: number;
 }
 
 export interface CreateFollowUpPayload {

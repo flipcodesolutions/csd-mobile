@@ -11,6 +11,7 @@ import {
   Clock,
   FileSpreadsheet,
   FileText,
+  Lock,
   MapPin,
   Phone,
   Receipt,
@@ -51,6 +52,16 @@ export const MasterInvoiceCard: React.FC<MasterInvoiceCardProps> = ({
     : 'IN';
 
   const vehicleName = invoice.vehicle_model || invoice.parent_deal?.model_variant || 'Vehicle';
+  const stage = String(invoice.approval_stage || 'approved').toLowerCase();
+  const isApproved = stage === 'approved';
+  const stageBadge =
+    stage === 'accountant_pending'
+      ? { bg: '#FEF3C7', color: '#92400E', label: 'Pending Accountant' }
+      : stage === 'admin_pending'
+        ? { bg: '#E0F2FE', color: '#0369A1', label: 'Pending Admin' }
+        : stage === 'rejected'
+          ? { bg: '#FEE2E2', color: '#B91C1C', label: 'Rejected' }
+          : { bg: '#DCFCE7', color: '#15803D', label: 'Approved' };
 
   return (
     <View
@@ -97,9 +108,13 @@ export const MasterInvoiceCard: React.FC<MasterInvoiceCardProps> = ({
             <Text style={styles.dealNoText}>{invoice.deal_number}</Text>
           </TouchableOpacity>
 
-          <View style={styles.paidBadge}>
-            <CheckCircle2 size={10} color="#15803D" strokeWidth={2.4} />
-            <Text style={styles.paidBadgeText}>{invoice.status || 'Paid'}</Text>
+          <View style={[styles.paidBadge, { backgroundColor: stageBadge.bg }]}>
+            {isApproved ? (
+              <CheckCircle2 size={10} color={stageBadge.color} strokeWidth={2.4} />
+            ) : (
+              <Lock size={10} color={stageBadge.color} strokeWidth={2.4} />
+            )}
+            <Text style={[styles.paidBadgeText, { color: stageBadge.color }]}>{stageBadge.label}</Text>
           </View>
         </View>
       </View>
@@ -223,16 +238,29 @@ export const MasterInvoiceCard: React.FC<MasterInvoiceCardProps> = ({
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.actionBtn, styles.viewBillActionBtn]}
-          onPress={() => onViewBill(invoice)}
-          activeOpacity={0.7}
-        >
-          <FileText size={13} color="#2563EB" />
-          <Text style={[styles.actionBtnText, { color: '#2563EB', fontWeight: '800' }]}>
-            View Bill
-          </Text>
-        </TouchableOpacity>
+        {isApproved ? (
+          <TouchableOpacity
+            style={[styles.actionBtn, styles.viewBillActionBtn]}
+            onPress={() => onViewBill(invoice)}
+            activeOpacity={0.7}
+          >
+            <FileText size={13} color="#2563EB" />
+            <Text style={[styles.actionBtnText, { color: '#2563EB', fontWeight: '800' }]}>
+              View Bill
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={[styles.actionBtn, { opacity: 0.7 }]}>
+            <Lock size={13} color="#94A3B8" />
+            <Text style={[styles.actionBtnText, { color: '#64748B', fontSize: 11 }]}>
+              {stage === 'accountant_pending'
+                ? 'Locked (Pending Accountant)'
+                : stage === 'admin_pending'
+                  ? 'Locked (Pending Admin)'
+                  : 'Locked (Rejected)'}
+            </Text>
+          </View>
+        )}
       </View>
     </View>
   );

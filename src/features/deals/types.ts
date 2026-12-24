@@ -1,3 +1,5 @@
+import { PriceBreakdown } from '../../core/utils/priceBreakdown';
+
 export interface DealPaymentReceipt {
   id: number;
   deal_id: number;
@@ -16,6 +18,8 @@ export interface DealPaymentReceipt {
   received_by?: string;
   amount: number;
   status: 'cleared' | 'pending' | 'rejected' | string;
+  approval_stage?: 'accountant_pending' | 'admin_pending' | 'approved' | 'rejected' | string;
+  approval_action_note?: string;
   notes?: string;
 }
 
@@ -73,6 +77,13 @@ export interface Deal {
     proposed_price?: number;
     remarks?: string;
   } | null;
+  price_breakdown?: Record<string, number> | null;
+  pending_price_breakdown?: Record<string, number> | null;
+  price_revision_status?: 'none' | 'pending_manager' | 'pending_admin' | 'approved' | 'rejected' | string;
+  price_revision_requested_by?: string | null;
+  price_revision_manager_id?: number | string | null;
+  price_revision_reason?: string;
+  price_revision_action_at?: string | null;
   net_amount: number;
   total_paid?: number;
   paid_amount?: number;
@@ -107,6 +118,7 @@ export interface DealFilterParams {
   deal_status?: string;
   stage?: string;
   payment_status?: string;
+  price_revision_status?: string;
   from_date?: string;
   to_date?: string;
   trash?: boolean;
@@ -124,6 +136,9 @@ export interface UpdateDealPayload {
   accessories_discount?: string | number;
   other_discount?: number;
   discount_amount?: number;
+  price_breakdown?: PriceBreakdown;
+  total_amount?: number;
+  price_revision_reason?: string;
   has_insurance?: boolean | string;
   insurance_company?: string;
   policy_number?: string;

@@ -45,11 +45,15 @@ export type ScreenName =
   | 'call-recordings'
   | 'send-quotation'
   | 'deals'
+  | 'price-approvals'
+  | 'invoice-approvals'
   | 'generate-invoice'
   | 'insurance-reminders'
   | 'insurance-records'
   | 'users'
   | 'reports-analytics'
+  | 'staff-performance'
+  | 'overdue-followups'
   | 'expense-details'
   | 'brand'
   | 'model'
@@ -91,14 +95,14 @@ const MENU_ICONS: Partial<Record<ScreenName, React.ComponentType<{ size?: number
 
 const MENU_ITEMS: { id: ScreenName; label: string; badge?: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
-  { id: 'my-leads', label: 'My Assigned Leads', badge: 'Active' },
-  { id: 'leads', label: 'Leads Pipeline', badge: 'Live' },
-  { id: 'lead-dates', label: 'Lead Dates Manager', badge: 'Dates' },
+  { id: 'my-leads', label: 'My Assigned Inquiries', badge: 'Active' },
+  { id: 'leads', label: 'Inquiries Pipeline', badge: 'Live' },
+  { id: 'lead-dates', label: 'Inquiry Dates Manager', badge: 'Dates' },
   { id: 'contact-inquiries', label: 'Contact Inquiries' },
   { id: 'follow-ups', label: 'Follow-Up Call Desk', badge: 'Live' },
   { id: 'call-recordings', label: 'Call Recordings' },
-  { id: 'lead-status', label: 'Lead Status Master' },
-  { id: 'lead-source', label: 'Lead Source Master' },
+  { id: 'lead-status', label: 'Inquiry Status Master' },
+  { id: 'lead-source', label: 'Inquiry Sources' },
   { id: 'brand', label: 'Brand Master' },
   { id: 'model', label: 'Model Master' },
   { id: 'variant', label: 'Variant Master' },

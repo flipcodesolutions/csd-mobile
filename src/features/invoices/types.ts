@@ -26,6 +26,8 @@ export interface InvoiceRecord {
   received_by?: string;
   amount: number;
   status: string;
+  approval_stage?: string;
+  approval_action_note?: string;
   notes?: string;
   customer_name: string;
   customer_phone?: string;

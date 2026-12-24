@@ -3,11 +3,13 @@ package com.csdmobile
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import androidx.core.content.FileProvider
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import java.io.File
 
 class WhatsAppHelperModule(private val reactContext: ReactApplicationContext) :
   ReactContextBaseJavaModule(reactContext) {
@@ -69,6 +71,43 @@ class WhatsAppHelperModule(private val reactContext: ReactApplicationContext) :
       promise.resolve(true)
     } catch (e: Exception) {
       promise.reject("WHATSAPP_OPEN_ERROR", e.message, e)
+    }
+  }
+
+  @ReactMethod
+  fun sharePdfToWhatsApp(
+    packageName: String,
+    filePath: String,
+    phone: String?,
+    text: String?,
+    promise: Promise
+  ) {
+    try {
+      val cleanPath = filePath.removePrefix("file://")
+      val file = File(cleanPath)
+      if (!file.exists()) {
+        promise.reject("FILE_NOT_FOUND", "PDF file does not exist at $cleanPath")
+        return
+      }
+      val authority = "${reactContext.packageName}.fileprovider"
+      val contentUri = FileProvider.getUriForFile(reactContext, authority, file)
+      val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "application/pdf"
+        putExtra(Intent.EXTRA_STREAM, contentUri)
+        if (!text.isNullOrBlank()) {
+          putExtra(Intent.EXTRA_TEXT, text)
+        }
+        if (!phone.isNullOrBlank()) {
+          putExtra("jid", "$phone@s.whatsapp.net")
+        }
+        setPackage(packageName)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      reactContext.startActivity(intent)
+      promise.resolve(true)
+    } catch (e: Exception) {
+      promise.reject("WHATSAPP_SHARE_PDF_ERROR", e.message, e)
     }
   }
 }

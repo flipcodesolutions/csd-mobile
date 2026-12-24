@@ -159,6 +159,8 @@ export const followUpService = {
     from_date?: string;
     to_date?: string;
     tab?: string;
+    due_filter?: string;
+    outcome?: string;
     status?: string;
     trash?: boolean;
   }): Promise<{
@@ -176,6 +178,9 @@ export const followUpService = {
       if (params?.trash || params?.status === 'deleted') {
         apiParams.status = 'deleted';
       }
+      if (params?.outcome === 'all') {
+        delete apiParams.outcome;
+      }
       const response = await api.get('/follow-ups', { params: apiParams });
       const res = response?.data;
       let rawList: any[] | null = null;
@@ -192,13 +197,21 @@ export const followUpService = {
 
       if (rawList) {
         const normalized = rawList.map((item, idx) => normalizeFollowUpItem(item, idx));
+        const rawKpis = res?.kpis || {};
         return {
           data: normalized,
-          kpis: res?.kpis || {
-            overdue: 0,
-            due_today: 0,
-            upcoming: 0,
-            total: normalized.length,
+          kpis: {
+            overdue: Number(rawKpis.overdue) || 0,
+            due_today: Number(rawKpis.due_today) || 0,
+            upcoming: Number(rawKpis.upcoming) || 0,
+            total: Number(rawKpis.total) || normalized.length,
+            interested: Number(rawKpis.interested) || 0,
+            quotation_requested: Number(rawKpis.quotation_requested) || 0,
+            quotation_sent: Number(rawKpis.quotation_sent) || 0,
+            negotiation: Number(rawKpis.negotiation) || 0,
+            not_reachable: Number(rawKpis.not_reachable) || 0,
+            deal_won: Number(rawKpis.deal_won) || 0,
+            lost: Number(rawKpis.lost) || 0,
           },
           pagination: {
             current_page: res?.current_page || res?.pagination?.current_page || params?.page || 1,

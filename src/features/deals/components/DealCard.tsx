@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   StyleSheet,
   Text,
   TextInput,
@@ -11,8 +12,11 @@ import {
 import {
   Calendar,
   ExternalLink,
+  IndianRupee,
   MapPin,
+  MoreVertical,
   Pencil,
+  Percent,
   Phone,
   PlusCircle,
   Receipt,
@@ -20,6 +24,7 @@ import {
   ShieldCheck,
   Trash2,
   User,
+  X,
 } from 'lucide-react-native';
 import { Deal } from '../types';
 import { useTheme } from '../../../core/theme/ThemeContext';
@@ -38,6 +43,8 @@ interface DealCardProps {
   isAdminUser?: boolean;
   onCustomerPress: (deal: Deal) => void;
   onUpdateStage: (deal: Deal) => void;
+  onUpdatePrice?: (deal: Deal) => void;
+  onUpdateDiscount?: (deal: Deal) => void;
   onViewLedger: (deal: Deal) => void;
   onAddInvoice: (deal: Deal) => void;
   onRefundCancel?: (deal: Deal) => void;
@@ -60,6 +67,8 @@ export const DealCard: React.FC<DealCardProps> = ({
   isAdminUser = false,
   onCustomerPress,
   onUpdateStage,
+  onUpdatePrice,
+  onUpdateDiscount,
   onViewLedger,
   onAddInvoice,
   onRefundCancel,
@@ -70,6 +79,7 @@ export const DealCard: React.FC<DealCardProps> = ({
   const { colors, isDark } = useTheme();
   const [editingDiscount, setEditingDiscount] = useState(false);
   const [savingDiscount, setSavingDiscount] = useState(false);
+  const [showActionMenu, setShowActionMenu] = useState(false);
   const [cashDisc, setCashDisc] = useState(String(Number(deal.cash_discount || 0)));
   const [accDisc, setAccDisc] = useState(normalizeAccessoriesDiscount(deal.accessories_discount));
   const [otherDisc, setOtherDisc] = useState(String(Number(deal.other_discount || 0)));
@@ -278,6 +288,89 @@ export const DealCard: React.FC<DealCardProps> = ({
           </View>
         </View>
       </View>
+
+      {/* Price Edit Revision Status Banner (if applicable) */}
+      {(() => {
+        const prStatus = String(deal.price_revision_status || 'none').toLowerCase();
+        if (prStatus === 'approved') {
+          return (
+            <View
+              style={{
+                marginBottom: 8,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 8,
+                borderWidth: 1,
+                backgroundColor: isDark ? 'rgba(22, 163, 74, 0.14)' : '#DCFCE7',
+                borderColor: isDark ? '#166534' : '#86EFAC',
+              }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: isDark ? '#4ADE80' : '#15803D' }}>
+                Price Edit: Approved
+              </Text>
+              {!!deal.price_revision_reason && (
+                <Text style={{ fontSize: 10.5, color: isDark ? '#CBD5E1' : '#334155', marginTop: 1 }}>
+                  {deal.price_revision_reason}
+                </Text>
+              )}
+            </View>
+          );
+        }
+        if (prStatus === 'rejected') {
+          return (
+            <View
+              style={{
+                marginBottom: 8,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 8,
+                borderWidth: 1,
+                backgroundColor: isDark ? 'rgba(220, 38, 38, 0.14)' : '#FEE2E2',
+                borderColor: isDark ? '#991B1B' : '#FCA5A5',
+              }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: isDark ? '#F87171' : '#B91C1C' }}>
+                Price Edit: Rejected
+              </Text>
+              {!!deal.price_revision_reason && (
+                <Text style={{ fontSize: 10.5, color: isDark ? '#CBD5E1' : '#334155', marginTop: 1 }}>
+                  {deal.price_revision_reason}
+                </Text>
+              )}
+            </View>
+          );
+        }
+        if (prStatus !== 'manager_pending' && prStatus !== 'admin_pending') return null;
+        if (isAdminUser && prStatus === 'manager_pending') return null;
+        const reqTotal = Number((deal.pending_price_breakdown as any)?.total_amount || 0);
+        return (
+          <View
+            style={{
+              marginBottom: 8,
+              paddingHorizontal: 10,
+              paddingVertical: 6,
+              borderRadius: 8,
+              borderWidth: 1,
+              backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7',
+              borderColor: isDark ? '#B45309' : '#FCD34D',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Text style={{ fontSize: 11, fontWeight: '800', color: isDark ? '#FCD34D' : '#92400E' }}>
+              {prStatus === 'manager_pending'
+                ? 'Price Edit: Manager Pending'
+                : 'Price Edit: Admin Pending'}
+            </Text>
+            {reqTotal > 0 && (
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: isDark ? '#60A5FA' : '#1D4ED8' }}>
+                New: {formatInr(reqTotal)}
+              </Text>
+            )}
+          </View>
+        );
+      })()}
 
       {/* 2. Vehicle Specification & Badges */}
       <View style={styles.vehicleBox}>
@@ -619,61 +712,42 @@ export const DealCard: React.FC<DealCardProps> = ({
           <>
             <TouchableOpacity
               style={styles.actionBtn}
-              onPress={() => onUpdateStage(deal)}
-              activeOpacity={0.7}
-            >
-              <Pencil size={11} color="#1E3A8A" />
-              <Text style={[styles.actionBtnText, { color: '#1E3A8A' }]} numberOfLines={1}>
-                Update Deal
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.actionBtn}
               onPress={() => onViewLedger(deal)}
               activeOpacity={0.7}
             >
-              <Receipt size={11} color="#059669" />
+              <Receipt size={12} color="#059669" />
               <Text style={[styles.actionBtnText, { color: '#059669' }]} numberOfLines={1}>
                 Ledger
               </Text>
             </TouchableOpacity>
 
-            {/* Hide Add Bill button when payment is fully paid OR discount approval is still pending */}
-            {!isFullyPaid && balanceDue > 0 && !isDiscountPending && (
-              <TouchableOpacity
-                style={[styles.actionBtn, styles.addBillBtn]}
-                onPress={() => onAddInvoice(deal)}
-                activeOpacity={0.7}
-              >
-                <PlusCircle size={11} color="#EE6800" />
-                <Text style={[styles.actionBtnText, { color: '#EE6800', fontWeight: '800' }]} numberOfLines={1}>
-                  + Add Bill
-                </Text>
-              </TouchableOpacity>
-            )}
-
-            {/* Money Return & Deal Cancellation (Screenshot 1 action) */}
-            {/* Task 1 & 2: Hide if Fully Paid OR already cancelled; rename to Cancel */}
-            {!isFullyPaid && !isCancelled && onRefundCancel && (
-              <TouchableOpacity
+            <TouchableOpacity
+              style={[
+                styles.actionBtn,
+                {
+                  backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                  borderColor: isDark ? '#334155' : '#CBD5E1',
+                  borderWidth: 1,
+                  borderRadius: 8,
+                  paddingHorizontal: 12,
+                },
+              ]}
+              onPress={() => {
+                triggerHaptic('selection');
+                setShowActionMenu(true);
+              }}
+              activeOpacity={0.7}
+            >
+              <MoreVertical size={13} color={isDark ? '#E2E8F0' : '#0F172A'} />
+              <Text
                 style={[
-                  styles.actionBtn,
-                  styles.cancelRefundBtn,
-                  isDark && { backgroundColor: '#7F1D1D25', borderColor: '#991B1B' },
+                  styles.actionBtnText,
+                  { color: isDark ? '#E2E8F0' : '#0F172A', fontWeight: '800' },
                 ]}
-                onPress={() => {
-                  triggerHaptic('impactLight');
-                  onRefundCancel(deal);
-                }}
-                activeOpacity={0.7}
               >
-                <RotateCcw size={11} color="#DC2626" strokeWidth={2.4} />
-                <Text style={[styles.actionBtnText, { color: '#DC2626', fontWeight: '800' }]} numberOfLines={1}>
-                  Cancel
-                </Text>
-              </TouchableOpacity>
-            )}
+                Actions
+              </Text>
+            </TouchableOpacity>
           </>
         ) : (
           <>
@@ -700,6 +774,147 @@ export const DealCard: React.FC<DealCardProps> = ({
           </>
         )}
       </View>
+
+      {/* 3-Dot Actions Menu Modal */}
+      <Modal
+        visible={showActionMenu}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowActionMenu(false)}
+      >
+        <TouchableOpacity
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.45)',
+            justifyContent: 'flex-end',
+          }}
+          activeOpacity={1}
+          onPress={() => setShowActionMenu(false)}
+        >
+          <View
+            style={{
+              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+              borderTopLeftRadius: 20,
+              borderTopRightRadius: 20,
+              padding: 16,
+              paddingBottom: 28,
+              gap: 4,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                paddingBottom: 10,
+                borderBottomWidth: 1,
+                borderBottomColor: isDark ? '#1E293B' : '#E2E8F0',
+                marginBottom: 6,
+              }}
+            >
+              <Text style={{ fontSize: 15, fontWeight: '800', color: isDark ? '#F8FAFC' : '#0F172A' }}>
+                {deal.deal_number || `DEAL-${deal.id}`} • Actions
+              </Text>
+              <TouchableOpacity onPress={() => setShowActionMenu(false)}>
+                <X size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}
+              onPress={() => {
+                setShowActionMenu(false);
+                onUpdateStage(deal);
+              }}
+            >
+              <Pencil size={17} color="#1E3A8A" />
+              <Text style={{ fontSize: 14, fontWeight: '700', color: isDark ? '#E2E8F0' : '#0F172A' }}>
+                Update Deal &amp; Delivery Stage
+              </Text>
+            </TouchableOpacity>
+
+            {onUpdatePrice && (
+              <TouchableOpacity
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}
+                onPress={() => {
+                  setShowActionMenu(false);
+                  onUpdatePrice(deal);
+                }}
+              >
+                <IndianRupee size={17} color="#0284C7" />
+                <Text style={{ fontSize: 14, fontWeight: '700', color: isDark ? '#E2E8F0' : '#0F172A' }}>
+                  Update Deal Price
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            {(onUpdateDiscount || onSaveDiscount) && (
+              <TouchableOpacity
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}
+                onPress={() => {
+                  setShowActionMenu(false);
+                  if (onUpdateDiscount) {
+                    onUpdateDiscount(deal);
+                  } else {
+                    setCashDisc(String(Number(deal.cash_discount || 0)));
+                    setAccDisc(normalizeAccessoriesDiscount(deal.accessories_discount));
+                    setOtherDisc(String(Number(deal.other_discount || 0)));
+                    setEditingDiscount(true);
+                  }
+                }}
+              >
+                <Percent size={17} color="#D97706" />
+                <Text style={{ fontSize: 14, fontWeight: '700', color: isDark ? '#E2E8F0' : '#0F172A' }}>
+                  Update Deal Discount
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}
+              onPress={() => {
+                setShowActionMenu(false);
+                onViewLedger(deal);
+              }}
+            >
+              <Receipt size={17} color="#059669" />
+              <Text style={{ fontSize: 14, fontWeight: '700', color: isDark ? '#E2E8F0' : '#0F172A' }}>
+                View Ledger
+              </Text>
+            </TouchableOpacity>
+
+            {!isFullyPaid && balanceDue > 0 && !isDiscountPending && (
+              <TouchableOpacity
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}
+                onPress={() => {
+                  setShowActionMenu(false);
+                  onAddInvoice(deal);
+                }}
+              >
+                <PlusCircle size={17} color="#EE6800" />
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#EE6800' }}>
+                  + Add Bill
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            {!isFullyPaid && !isCancelled && onRefundCancel && (
+              <TouchableOpacity
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}
+                onPress={() => {
+                  setShowActionMenu(false);
+                  onRefundCancel(deal);
+                }}
+              >
+                <RotateCcw size={17} color="#DC2626" />
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#DC2626' }}>
+                  Cancel Deal / Money Return
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 };

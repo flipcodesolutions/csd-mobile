@@ -89,6 +89,45 @@ export const quotationApi = {
     }
   },
 
+  generateLocalPdfPath: async (
+    id?: number,
+    quotationNo?: string,
+    formData?: QuotationFormData,
+  ): Promise<string> => {
+    const fileName = `${quotationNo || `Quotation-${id || Date.now()}`}.pdf`;
+    const baseName = fileName.replace(/\.pdf$/i, '');
+    let targetData = formData;
+    if (!targetData && id) {
+      const res = await quotationApi.getById(id);
+      const q = res?.data || res;
+      if (q && (q.id || q.quotation_number)) {
+        targetData = buildFormDataFromQuotation(q);
+      }
+    }
+    if (!targetData) {
+      throw new Error('Quotation data unavailable for PDF generation.');
+    }
+    const { generatePDF } = require('react-native-html-to-pdf');
+    const html = quotationApi.generateHtmlSheet(targetData);
+    const pdfResult = await generatePDF({
+      html,
+      fileName: baseName,
+      directory: 'Documents',
+      width: 595,
+      height: 842,
+      paddingTop: 18,
+      paddingBottom: 18,
+      paddingLeft: 28,
+      paddingRight: 28,
+      bgColor: '#FFFFFF',
+      shouldPrintBackgrounds: true,
+    });
+    if (!pdfResult?.filePath) {
+      throw new Error('Could not generate local PDF file.');
+    }
+    return pdfResult.filePath;
+  },
+
   downloadPdf: async (
     id: number,
     quotationNo?: string,

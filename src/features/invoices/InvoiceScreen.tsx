@@ -176,6 +176,8 @@ export const InvoiceScreen: React.FC = () => {
           received_by: p.received_by || '',
           amount: amt,
           status: p.status === 'cleared' ? 'Paid' : p.status || 'Paid',
+          approval_stage: p.approval_stage || 'approved',
+          approval_action_note: p.approval_action_note,
           notes: p.notes,
           customer_name: d.customer_name,
           customer_phone: d.customer_phone,

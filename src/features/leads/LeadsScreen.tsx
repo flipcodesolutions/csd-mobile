@@ -221,6 +221,8 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
   const [stageFilter, setStageFilter] = useState<string>('All');
   const [brandFilter, setBrandFilter] = useState<string>('All');
   const [userFilter, setUserFilter] = useState<number | null>(null);
+  const [fromDate, setFromDate] = useState<string>('');
+  const [toDate, setToDate] = useState<string>('');
 
   // Filter Modal State
   const [filterModalVisible, setFilterModalVisible] = useState(false);
@@ -330,11 +332,19 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
           setPriorityFilter('All');
           setBrandFilter('All');
           setUserFilter(null);
+          setFromDate('');
+          setToDate('');
           setSearch('');
         }
       }
     }
-  }, [route?.params?.status, route?.params?._ts]);
+    if (route?.params?.start_date !== undefined) {
+      setFromDate(route.params.start_date || '');
+    }
+    if (route?.params?.end_date !== undefined) {
+      setToDate(route.params.end_date || '');
+    }
+  }, [route?.params?.status, route?.params?.start_date, route?.params?.end_date, route?.params?._ts]);
 
   const loadAllData = async () => {
     try {
@@ -485,8 +495,10 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
     if (stageFilter !== 'All') count++;
     if (brandFilter !== 'All') count++;
     if (userFilter !== null) count++;
+    if (fromDate) count++;
+    if (toDate) count++;
     return count;
-  }, [segmentFilter, priorityFilter, stageFilter, brandFilter, userFilter]);
+  }, [segmentFilter, priorityFilter, stageFilter, brandFilter, userFilter, fromDate, toDate]);
 
   const resetAllFilters = () => {
     setSegmentFilter('All');
@@ -494,6 +506,8 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
     setStageFilter('All');
     setBrandFilter('All');
     setUserFilter(null);
+    setFromDate('');
+    setToDate('');
   };
 
   // Filtered Leads
@@ -548,6 +562,14 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
         item.brand_name?.toLowerCase() !== brandFilter.toLowerCase()
       ) {
         return false;
+      }
+
+      // 6. Date range filter
+      if (fromDate || toDate) {
+        const createdRaw = String(item.created_at || '').split('T')[0];
+        if (!createdRaw) return false;
+        if (fromDate && createdRaw < fromDate) return false;
+        if (toDate && createdRaw > toDate) return false;
       }
 
       // 6. User filter
@@ -1619,6 +1641,10 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
         setSelectedBrand={setBrandFilter}
         selectedUser={userFilter}
         setSelectedUser={setUserFilter}
+        fromDate={fromDate}
+        setFromDate={setFromDate}
+        toDate={toDate}
+        setToDate={setToDate}
         brands={brands}
         users={usersList}
         stageCounts={stageCounts}

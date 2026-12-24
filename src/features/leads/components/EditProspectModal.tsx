@@ -103,7 +103,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
   const [activeDatePicker, setActiveDatePicker] = useState<'birthDate' | 'anniversaryDate' | null>(null);
 
   // 2. Vehicle Requirement & Lead Priority
-  const [segment, setSegment] = useState<'4 Wheeler' | '2 Wheeler' | null>(null);
+  const [segment, setSegment] = useState<'4 Wheeler' | '2 Wheeler' | null>('4 Wheeler');
   const [brandId, setBrandId] = useState<number | null>(null);
   const [modelId, setModelId] = useState<number | null>(null);
   const [variantId, setVariantId] = useState<number | null>(null);
@@ -288,7 +288,7 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
       setState('');
       setBirthDate('');
       setAnniversaryDate('');
-      setSegment(null);
+      setSegment('4 Wheeler');
       setBrandId(null);
       setModelId(null);
       setVariantId(null);

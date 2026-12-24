@@ -1,4 +1,4 @@
-import { Alert, Linking, NativeModules, Platform } from 'react-native';
+import { Alert, Linking, NativeModules, Platform, Share } from 'react-native';
 
 interface InstalledWhatsAppApp {
   packageName: string;
@@ -9,6 +9,12 @@ const WhatsAppHelper = NativeModules.WhatsAppHelper as
   | {
       getInstalledApps: () => Promise<InstalledWhatsAppApp[]>;
       openChat: (packageName: string, url: string) => Promise<boolean>;
+      sharePdfToWhatsApp?: (
+        packageName: string,
+        filePath: string,
+        phone: string | null,
+        text: string | null,
+      ) => Promise<boolean>;
     }
   | undefined;
 
@@ -90,4 +96,65 @@ export const openWhatsAppChat = async (
   }
 
   openFallbackUrl(phoneWithCountry, text);
+};
+
+/**
+ * Shares a local PDF file to WhatsApp / WhatsApp Business (with app chooser when multiple installed).
+ */
+export const sharePdfToWhatsApp = async (
+  filePath: string,
+  phone?: string,
+  text?: string,
+): Promise<void> => {
+  const phoneWithCountry = phone ? formatWhatsAppPhone(phone) : '';
+
+  if (Platform.OS === 'android' && WhatsAppHelper?.getInstalledApps && WhatsAppHelper?.sharePdfToWhatsApp) {
+    try {
+      const apps = await WhatsAppHelper.getInstalledApps();
+      if (Array.isArray(apps) && apps.length === 1) {
+        await WhatsAppHelper.sharePdfToWhatsApp(
+          apps[0].packageName,
+          filePath,
+          phoneWithCountry || null,
+          text || null,
+        );
+        return;
+      }
+      if (Array.isArray(apps) && apps.length > 1) {
+        Alert.alert(
+          'Send PDF via WhatsApp',
+          'Choose which WhatsApp app to send PDF:',
+          [
+            ...apps.map(app => ({
+              text: app.label,
+              onPress: () => {
+                if (!WhatsAppHelper?.sharePdfToWhatsApp) {
+                  Share.share({ url: `file://${filePath}`, message: text });
+                  return;
+                }
+                WhatsAppHelper.sharePdfToWhatsApp(
+                  app.packageName,
+                  filePath,
+                  phoneWithCountry || null,
+                  text || null,
+                ).catch(() => {
+                  Share.share({ url: `file://${filePath}`, message: text });
+                });
+              },
+            })),
+            { text: 'Cancel', style: 'cancel' },
+          ],
+          { cancelable: true },
+        );
+        return;
+      }
+    } catch {
+      // Fall through to system share
+    }
+  }
+
+  await Share.share({
+    url: filePath.startsWith('file://') ? filePath : `file://${filePath}`,
+    message: text,
+  });
 };

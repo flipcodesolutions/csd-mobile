@@ -55,6 +55,14 @@ import {
   insuranceService,
 } from '../../insurance/insuranceService';
 import { appStorage } from '../../../core/storage/storage';
+import {
+  EMPTY_PRICE_BREAKDOWN,
+  fetchVariantRtoRates,
+  parseQuotationItemsToBreakdown,
+  PRICE_BREAKDOWN_FIELDS,
+  PriceBreakdown,
+  sumPriceBreakdown,
+} from '../../../core/utils/priceBreakdown';
 import { DatePickerModal } from './DatePickerModal';
 
 // Indian Number to Words Helper
@@ -194,6 +202,13 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
 
   // Section 1: Deal Pricing & 3-Field Discount Breakdown (aligned with csd-front 90640f4)
   const [totalAmount, setTotalAmount] = useState('');
+  const [priceBreakdown, setPriceBreakdown] = useState<PriceBreakdown>(EMPTY_PRICE_BREAKDOWN);
+  const [rtoType, setRtoType] = useState<'gujarat_rto' | 'bh_rto' | 'crtm'>('gujarat_rto');
+  const [variantRtoRates, setVariantRtoRates] = useState<{
+    gujarat_rto: number;
+    bh_rto: number;
+    crtm: number;
+  } | null>(null);
   const [cashDiscount, setCashDiscount] = useState('0');
   const [accessoriesDiscount, setAccessoriesDiscount] = useState('0');
   const [otherDiscount, setOtherDiscount] = useState('0');
@@ -320,6 +335,16 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
         .catch(() => {});
 
       // Fetch quotations (do not auto-select, keep blank until user taps quotation)
+      setPriceBreakdown(EMPTY_PRICE_BREAKDOWN);
+      setRtoType('gujarat_rto');
+      setVariantRtoRates(null);
+      fetchVariantRtoRates({
+        variantId: (lead as any).variant_id,
+        modelVariant: lead.model_variant,
+      }).then((rates) => {
+        if (rates) setVariantRtoRates(rates);
+      });
+
       setIsLoadingQuotations(true);
       quotationApi
         .getAll({ lead_id: lead.id })
@@ -341,12 +366,23 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
   const handleSelectQuotation = (q: any) => {
     triggerHaptic('selection');
     setSelectedQuotationId(q.id);
+    const parsed = parseQuotationItemsToBreakdown(q);
+    setPriceBreakdown(parsed);
+    if (variantRtoRates) {
+      const currentRto = Number(parsed.rto || 0);
+      if (currentRto === variantRtoRates.bh_rto && variantRtoRates.bh_rto > 0) setRtoType('bh_rto');
+      else if (currentRto === variantRtoRates.crtm && variantRtoRates.crtm > 0) setRtoType('crtm');
+      else setRtoType('gujarat_rto');
+    }
+    const breakdownTotal = sumPriceBreakdown(parsed);
     const grand =
-      q.final_on_road_price ||
-      q.grand_total ||
-      q.total_amount ||
-      q.total ||
-      q.subtotal;
+      breakdownTotal > 0
+        ? breakdownTotal
+        : q.final_on_road_price ||
+          q.grand_total ||
+          q.total_amount ||
+          q.total ||
+          q.subtotal;
     if (grand) {
       setTotalAmount(String(grand));
       clearFieldError('quotation', 'totalAmount', 'discount', 'advanceAmount');
@@ -356,7 +392,33 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
   const handleClearQuotation = () => {
     triggerHaptic('selection');
     setSelectedQuotationId(null);
+    setPriceBreakdown(EMPTY_PRICE_BREAKDOWN);
     setTotalAmount('');
+    clearFieldError('totalAmount', 'discount', 'advanceAmount');
+  };
+
+  const handleRtoTypeChange = (nextType: 'gujarat_rto' | 'bh_rto' | 'crtm') => {
+    triggerHaptic('selection');
+    setRtoType(nextType);
+    if (variantRtoRates && variantRtoRates[nextType] !== undefined) {
+      const nextVal = Math.max(0, Number(variantRtoRates[nextType]) || 0);
+      setPriceBreakdown((prev) => {
+        const updated = { ...prev, rto: nextVal };
+        const sum = sumPriceBreakdown(updated);
+        if (sum > 0) setTotalAmount(String(sum));
+        return updated;
+      });
+    }
+  };
+
+  const handleBreakdownChange = (key: keyof PriceBreakdown, rawVal: string) => {
+    const num = Math.max(0, Number(rawVal.replace(/[^0-9.]/g, '')) || 0);
+    setPriceBreakdown((prev) => {
+      const updated = { ...prev, [key]: num };
+      const sum = sumPriceBreakdown(updated);
+      if (sum > 0) setTotalAmount(String(sum));
+      return updated;
+    });
     clearFieldError('totalAmount', 'discount', 'advanceAmount');
   };
 
@@ -454,6 +516,7 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
         lead_id: lead.id,
         quotation_id: selectedQuotationId || undefined,
         total_amount: totalNum,
+        price_breakdown: priceBreakdown,
         cash_discount: cashNum,
         accessories_discount: accRaw,
         other_discount: otherNum,
@@ -770,6 +833,101 @@ export const ConvertToDealModal: React.FC<ConvertToDealModalProps> = ({
                 <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
                   1. Deal Pricing & Discount
                 </Text>
+              </View>
+
+              {/* Vehicle Price Breakup (9-Head Editable) */}
+              <View
+                style={{
+                  padding: 10,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                  backgroundColor: isDark ? '#0B1120' : '#F8FAFC',
+                  marginBottom: 12,
+                }}
+              >
+                <Text style={[styles.fieldLabel, { color: colors.textPrimary, marginBottom: 6 }]}>
+                  VEHICLE PRICE BREAKUP (EDITABLE)
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+                  {([
+                    { key: 'gujarat_rto', label: 'Gujarat RTO' },
+                    { key: 'bh_rto', label: 'BH RTO' },
+                    { key: 'crtm', label: 'CRTM' },
+                  ] as const).map((rt) => {
+                    const active = rtoType === rt.key;
+                    const rate = variantRtoRates ? variantRtoRates[rt.key] : undefined;
+                    return (
+                      <TouchableOpacity
+                        key={rt.key}
+                        onPress={() => handleRtoTypeChange(rt.key)}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 6,
+                          paddingHorizontal: 6,
+                          borderRadius: 8,
+                          borderWidth: 1,
+                          alignItems: 'center',
+                          backgroundColor: active ? colors.primary : isDark ? '#131B2E' : '#FFFFFF',
+                          borderColor: active ? colors.primary : isDark ? '#334155' : '#CBD5E1',
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: '700',
+                            color: active ? '#FFFFFF' : colors.textPrimary,
+                          }}
+                        >
+                          {rt.label}
+                        </Text>
+                        {rate !== undefined && rate > 0 && (
+                          <Text
+                            style={{
+                              fontSize: 9.5,
+                              fontWeight: '600',
+                              color: active ? '#E0E7FF' : colors.textSecondary,
+                            }}
+                          >
+                            ₹{rate.toLocaleString('en-IN')}
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {PRICE_BREAKDOWN_FIELDS.map(({ key, label }) => (
+                    <View key={key} style={{ width: '48%' }}>
+                      <Text
+                        style={{
+                          fontSize: 10,
+                          fontWeight: '700',
+                          color: colors.textSecondary,
+                          marginBottom: 3,
+                        }}
+                      >
+                        {label}
+                      </Text>
+                      <StartAlignedInput
+                        style={[
+                          styles.input,
+                          {
+                            backgroundColor: isDark ? '#131B2E' : '#FFFFFF',
+                            borderColor: isDark ? '#334155' : '#CBD5E1',
+                            color: colors.textPrimary,
+                            paddingVertical: 6,
+                            fontSize: 12.5,
+                          },
+                        ]}
+                        keyboardType="numeric"
+                        value={String(priceBreakdown[key] ?? 0)}
+                        onChangeText={(val) => handleBreakdownChange(key, val)}
+                      />
+                    </View>
+                  ))}
+                </View>
               </View>
 
               {/* Total Deal Amount */}

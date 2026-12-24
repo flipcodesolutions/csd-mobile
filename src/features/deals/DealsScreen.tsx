@@ -41,6 +41,8 @@ import { Deal, DealStats } from './types';
 import { dealService } from './dealService';
 import { DealCard } from './components/DealCard';
 import { UpdateDealStageModal } from './components/UpdateDealStageModal';
+import { UpdateDealPriceModal } from './components/UpdateDealPriceModal';
+import { UpdateDealDiscountModal } from './components/UpdateDealDiscountModal';
 import { DealLedgerModal } from './components/DealLedgerModal';
 import { AddDealInvoiceModal } from './components/AddDealInvoiceModal';
 import { DealRefundCancelModal } from './components/DealRefundCancelModal';
@@ -107,6 +109,8 @@ export const DealsScreen: React.FC = () => {
 
   // Action Modals State
   const [selectedDealForStage, setSelectedDealForStage] = useState<Deal | null>(null);
+  const [selectedDealForPrice, setSelectedDealForPrice] = useState<Deal | null>(null);
+  const [selectedDealForDiscount, setSelectedDealForDiscount] = useState<Deal | null>(null);
   const [selectedDealForLedger, setSelectedDealForLedger] = useState<Deal | null>(null);
   const [selectedDealForInvoice, setSelectedDealForInvoice] = useState<Deal | null>(null);
   const [selectedDealForRefundCancel, setSelectedDealForRefundCancel] = useState<Deal | null>(null);
@@ -612,6 +616,8 @@ export const DealsScreen: React.FC = () => {
             isAdminUser={isAdminUser}
             onCustomerPress={handleCustomerPress}
             onUpdateStage={(d) => setSelectedDealForStage(d)}
+            onUpdatePrice={(d) => setSelectedDealForPrice(d)}
+            onUpdateDiscount={(d) => setSelectedDealForDiscount(d)}
             onViewLedger={(d) => setSelectedDealForLedger(d)}
             onAddInvoice={(d) => {
               const appStatus = String(d.discount_approval_status || '').toLowerCase();
@@ -704,6 +710,28 @@ export const DealsScreen: React.FC = () => {
         deal={selectedDealForStage}
         isAdminUser={isAdminUser}
         onClose={() => setSelectedDealForStage(null)}
+        onSuccess={() => {
+          fetchDeals(1, true);
+          fetchStats();
+        }}
+      />
+
+      <UpdateDealPriceModal
+        visible={selectedDealForPrice !== null}
+        deal={selectedDealForPrice}
+        isAdminUser={isAdminUser}
+        onClose={() => setSelectedDealForPrice(null)}
+        onSuccess={() => {
+          fetchDeals(1, true);
+          fetchStats();
+        }}
+      />
+
+      <UpdateDealDiscountModal
+        visible={selectedDealForDiscount !== null}
+        deal={selectedDealForDiscount}
+        isAdminUser={isAdminUser}
+        onClose={() => setSelectedDealForDiscount(null)}
         onSuccess={() => {
           fetchDeals(1, true);
           fetchStats();

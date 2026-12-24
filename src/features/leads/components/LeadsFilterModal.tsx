@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   ScrollView,
@@ -7,12 +7,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Check, RotateCcw, X } from 'lucide-react-native';
+import { Calendar, Check, RotateCcw, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { BrandItem, UserItem } from '../types';
 import { DropdownField } from '../../../shared';
+import { DatePickerModal } from './DatePickerModal';
 
 interface LeadsFilterModalProps {
   visible: boolean;
@@ -27,6 +28,10 @@ interface LeadsFilterModalProps {
   setSelectedBrand: (val: string) => void;
   selectedUser: number | null;
   setSelectedUser: (val: number | null) => void;
+  fromDate: string;
+  setFromDate: (val: string) => void;
+  toDate: string;
+  setToDate: (val: string) => void;
   brands: BrandItem[];
   users: UserItem[];
   stageCounts: Record<string, number>;
@@ -48,6 +53,10 @@ export const LeadsFilterModal: React.FC<LeadsFilterModalProps> = ({
   setSelectedBrand,
   selectedUser,
   setSelectedUser,
+  fromDate,
+  setFromDate,
+  toDate,
+  setToDate,
   brands,
   users,
   stageCounts,
@@ -57,6 +66,7 @@ export const LeadsFilterModal: React.FC<LeadsFilterModalProps> = ({
 }) => {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
+  const [datePickerTarget, setDatePickerTarget] = useState<'from' | 'to' | null>(null);
 
   const stagesList = [
     'All',
@@ -71,6 +81,7 @@ export const LeadsFilterModal: React.FC<LeadsFilterModalProps> = ({
   if (!visible) return null;
 
   return (
+    <>
     <Modal
       visible={visible}
       transparent
@@ -255,6 +266,72 @@ export const LeadsFilterModal: React.FC<LeadsFilterModalProps> = ({
               />
             </View>
           )}
+
+          {/* Date Range Filter */}
+          <View style={styles.sectionBlock}>
+            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
+              CREATED DATE RANGE
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity
+                style={[
+                  styles.dateFieldBtn,
+                  {
+                    backgroundColor: isDark ? '#131B2E' : '#F8FAFC',
+                    borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                  },
+                ]}
+                onPress={() => setDatePickerTarget('from')}
+                activeOpacity={0.75}
+              >
+                <Calendar size={14} color={colors.primary} />
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: '600',
+                    color: fromDate ? colors.textPrimary : colors.textSecondary,
+                    flex: 1,
+                  }}
+                >
+                  {fromDate || 'From Date'}
+                </Text>
+                {!!fromDate && (
+                  <TouchableOpacity onPress={() => setFromDate('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <X size={14} color={colors.textSecondary} />
+                  </TouchableOpacity>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.dateFieldBtn,
+                  {
+                    backgroundColor: isDark ? '#131B2E' : '#F8FAFC',
+                    borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                  },
+                ]}
+                onPress={() => setDatePickerTarget('to')}
+                activeOpacity={0.75}
+              >
+                <Calendar size={14} color={colors.primary} />
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: '600',
+                    color: toDate ? colors.textPrimary : colors.textSecondary,
+                    flex: 1,
+                  }}
+                >
+                  {toDate || 'To Date'}
+                </Text>
+                {!!toDate && (
+                  <TouchableOpacity onPress={() => setToDate('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <X size={14} color={colors.textSecondary} />
+                  </TouchableOpacity>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
         </ScrollView>
 
         {/* Modal Footer Actions */}
@@ -311,6 +388,19 @@ export const LeadsFilterModal: React.FC<LeadsFilterModalProps> = ({
     </View>
     </View>
     </Modal>
+
+    <DatePickerModal
+      visible={datePickerTarget !== null}
+      title={datePickerTarget === 'from' ? 'Select From Date' : 'Select To Date'}
+      initialDate={datePickerTarget === 'from' ? fromDate : toDate}
+      onClose={() => setDatePickerTarget(null)}
+      onSelectDate={(date) => {
+        if (datePickerTarget === 'from') setFromDate(date);
+        else setToDate(date);
+        setDatePickerTarget(null);
+      }}
+    />
+    </>
   );
 };
 
@@ -453,6 +543,16 @@ const styles = StyleSheet.create({
   horizontalPills: {
     gap: 8,
     paddingVertical: 2,
+  },
+  dateFieldBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   footerRow: {
     flexDirection: 'row',

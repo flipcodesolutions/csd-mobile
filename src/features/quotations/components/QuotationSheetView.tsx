@@ -11,12 +11,13 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Download, Globe, Mail, X } from 'lucide-react-native';
+import { Download, Globe, MessageCircle, X } from 'lucide-react-native';
 import Svg, { Circle, Rect } from 'react-native-svg';
 import { QuotationFormData } from '../types';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { showSuccessToast, showErrorToast } from '../../../core/utils/toast';
 import { extractApiErrorMessage } from '../../../core/utils/followUpOptions';
+import { openWhatsAppChat, sharePdfToWhatsApp } from '../../../core/utils/whatsapp';
 import { quotationService } from '../quotationService';
 
 interface QuotationSheetViewProps {
@@ -484,17 +485,35 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
 
           <TouchableOpacity
             style={[styles.actionBtn, styles.emailBtn]}
-            onPress={() => {
-              if (onOpenEmail) {
-                onOpenEmail();
-              } else {
-                showSuccessToast('Email', 'Save quotation first to send email to client.');
+            onPress={async () => {
+              const phone = data.clientMobile || '';
+              const vehicleStr =
+                data.sheetCarTitle ||
+                `${data.brandName || ''} ${data.modelName || ''} ${data.variantName || ''}`.trim();
+              const msg = `Hello ${data.clientName || 'Sir/Madam'},\nHere is your vehicle quotation${
+                quotationNo ? ` (${quotationNo})` : ''
+              } for ${vehicleStr}.\nOn-Road Price: ₹${Math.round(
+                Number(data.grandTotal || 0),
+              ).toLocaleString('en-IN')}\n- Defence Autolink`;
+              try {
+                const pdfPath = await quotationService.generateLocalPdfPath(
+                  quotationId,
+                  quotationNo,
+                  data,
+                );
+                await sharePdfToWhatsApp(pdfPath, phone, msg);
+              } catch {
+                if (phone.trim()) {
+                  openWhatsAppChat(phone, msg);
+                } else {
+                  showErrorToast('WhatsApp', 'Could not generate PDF for WhatsApp.');
+                }
               }
             }}
             activeOpacity={0.8}
           >
-            <Mail size={18} color="#FFFFFF" />
-            <Text style={styles.actionBtnText}>Send Email</Text>
+            <MessageCircle size={18} color="#FFFFFF" />
+            <Text style={styles.actionBtnText}>WhatsApp</Text>
           </TouchableOpacity>
         </View>
       </View>
