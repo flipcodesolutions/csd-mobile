@@ -178,11 +178,18 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
         if (pageNum === 1) {
           setQuotations(records);
         } else {
-          setQuotations(prev => [...prev, ...records]);
+          setQuotations(prev => {
+            const existingIds = new Set(prev.map(q => q.id));
+            const uniqueNew = records.filter((q: Quotation) => !existingIds.has(q.id));
+            return [...prev, ...uniqueNew];
+          });
         }
 
-        const currentPage = res?.data?.current_page || pageNum;
-        const lastPage = res?.data?.last_page || 1;
+        const anyRes = res as any;
+        const pagination =
+          anyRes?.pagination || anyRes?.data?.pagination || anyRes?.meta || anyRes?.data || anyRes;
+        const currentPage = Number(pagination?.current_page || pageNum);
+        const lastPage = Number(pagination?.last_page || 1);
         setHasMore(currentPage < lastPage);
         setPage(pageNum);
       } catch (err: any) {

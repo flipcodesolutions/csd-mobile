@@ -149,9 +149,22 @@ export const ContactInquiriesScreen: React.FC<ContactInquiriesScreenProps> = ({
   const [detailModalVisible, setDetailModalVisible] = useState(false);
 
   // Initial load
+  const hasMountedRef = React.useRef(false);
   useEffect(() => {
     fetchInquiries(1, false);
   }, []);
+
+  // Debounced server-side search across all pages
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetchInquiries(1, false);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const fetchInquiries = async (
     pageNumber: number = 1,
@@ -183,12 +196,12 @@ export const ContactInquiriesScreen: React.FC<ContactInquiriesScreenProps> = ({
         });
       }
 
-      if (res?.stats) {
+      if (res?.stats && !search.trim()) {
         setStats(res.stats);
-      } else if (pageNumber === 1) {
+      } else if (pageNumber === 1 && !search.trim()) {
         const todayIso = new Date().toISOString().split('T')[0];
         setStats({
-          total: list.length,
+          total: res?.pagination?.total || list.length,
           today: list.filter((i) => (i.created_at || '').startsWith(todayIso)).length,
           unread: list.filter((i) => (i.status || '').toLowerCase() === 'new').length,
         });

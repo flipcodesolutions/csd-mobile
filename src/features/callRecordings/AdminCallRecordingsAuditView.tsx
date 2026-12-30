@@ -138,9 +138,28 @@ export const AdminCallRecordingsAuditView: React.FC<AdminCallRecordingsAuditView
     return p;
   }, [fromDate, toDate]);
 
+  const loadOverallKpis = useCallback(async () => {
+    try {
+      const res = await callRecordingService.getSummary({ role: 'all' });
+      if (res?.status && res.kpis) {
+        setKpis(res.kpis);
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    loadOverallKpis();
+  }, [loadOverallKpis]);
+
   const loadSummary = useCallback(async () => {
     setIsLoadingSummary(true);
     try {
+      const isFiltered =
+        Boolean(fromDate) ||
+        Boolean(toDate) ||
+        (Boolean(roleFilter) && roleFilter !== 'all') ||
+        (Boolean(staffFilter) && staffFilter !== 'all') ||
+        searchTerm.trim().length > 0;
       const params: Record<string, any> = {
         ...buildDateParams(),
         role: roleFilter || 'all',
@@ -159,7 +178,7 @@ export const AdminCallRecordingsAuditView: React.FC<AdminCallRecordingsAuditView
         if (Array.isArray(res.staff_options)) {
           setStaffOptions(res.staff_options);
         }
-        if (res.kpis) setKpis(res.kpis);
+        if (res.kpis && !isFiltered) setKpis(res.kpis);
       }
     } catch (err: any) {
       showErrorToast(

@@ -73,12 +73,14 @@ import { FollowUpHistoryModal } from './components/FollowUpHistoryModal';
 
 interface FollowUpScreenProps {
   navigation?: any;
+  route?: any;
   onOpenDrawer?: () => void;
   onNavigateToQuotation?: (leadId?: number) => void;
 }
 
 export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
   navigation,
+  route,
   onOpenDrawer,
   onNavigateToQuotation,
 }) => {
@@ -257,10 +259,35 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
     }
   }, []);
 
+  // Fetch overall unfiltered KPI counts (unaffected by search/outcome/date/tab filters)
+  const loadOverallStats = useCallback(async () => {
+    try {
+      const res = await followUpService.getAll({
+        per_page: 1,
+        status: isTrashView ? 'deleted' : undefined,
+      });
+      if (res.kpis) {
+        setStats(res.kpis);
+      }
+    } catch (err) {
+      console.log('Failed to fetch overall follow-up stats:', err);
+    }
+  }, [isTrashView]);
+
+  useEffect(() => {
+    loadOverallStats();
+  }, [loadOverallStats]);
+
   // Fetch Follow-Ups List
   const loadFollowUps = useCallback(async () => {
     try {
       setLoading(true);
+      const isFiltered =
+        activeTab !== 'all' ||
+        selectedOutcome !== 'all' ||
+        searchTerm.trim().length > 0 ||
+        Boolean(startDate) ||
+        Boolean(endDate);
       const res = await followUpService.getAll({
         tab: activeTab === 'all' ? undefined : activeTab,
         due_filter: activeTab === 'all' ? undefined : activeTab,
@@ -273,7 +300,7 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
       });
 
       setItems(res.data);
-      if (res.kpis) {
+      if (res.kpis && !isFiltered) {
         setStats(res.kpis);
       }
     } catch (err: any) {
@@ -283,6 +310,33 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
       setRefreshing(false);
     }
   }, [activeTab, selectedOutcome, searchTerm, startDate, endDate, isTrashView]);
+
+  useEffect(() => {
+    const incomingOutcome = route?.params?.outcome;
+    if (incomingOutcome) {
+      const normalized = normalizeOutcome(incomingOutcome);
+      setSelectedOutcome(normalized || incomingOutcome);
+      setActiveTab('all');
+    }
+    const incomingLogLead = route?.params?.openLogForLead;
+    if (incomingLogLead) {
+      setActivePrefillItem({
+        id: Number(incomingLogLead.id || incomingLogLead.lead_id || 0),
+        lead_id: Number(incomingLogLead.lead_id || incomingLogLead.id || 0),
+        customer_name: incomingLogLead.customer_name || 'Customer',
+        calls_count: 1,
+        phone: String(incomingLogLead.phone || ''),
+        city: '',
+        vehicle: incomingLogLead.vehicle || '',
+        type: 'Telephonic',
+        status: incomingLogLead.status || 'Interested / Call Back',
+        notes: incomingLogLead.notes || '',
+        follow_up_date: new Date().toISOString().split('T')[0],
+        follow_up_time: '',
+      });
+      setLogModalVisible(true);
+    }
+  }, [route?.params?.outcome, route?.params?.openLogForLead, route?.params?._ts]);
 
   useEffect(() => {
     loadLeads();

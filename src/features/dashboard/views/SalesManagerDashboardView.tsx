@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,8 +14,10 @@ import {
   Car,
   Check,
   CheckCircle2,
+  Clock,
   FileSpreadsheet,
   MapPin,
+  Phone,
   PhoneForwarded,
   Trophy,
   Truck,
@@ -23,6 +26,7 @@ import {
 } from 'lucide-react-native';
 import { api } from '../../../core/api/client';
 import { ScreenName } from '../../../core/navigation/Drawer';
+import { followUpService } from '../../followups/followUpService';
 import {
   extractApiErrorMessage,
   formatAccessoriesDisplay,
@@ -106,24 +110,57 @@ export const SalesManagerDashboardView: React.FC<Props> = ({
   const [isLoadingApprovals, setIsLoadingApprovals] = useState(true);
   const [recentLeads, setRecentLeads] = useState<RecentLeadItem[]>([]);
   const [isLoadingLeads, setIsLoadingLeads] = useState(true);
+  const [upcomingFollowUps, setUpcomingFollowUps] = useState<any[]>([]);
+  const [isLoadingUpcoming, setIsLoadingUpcoming] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState<number | string | null>(null);
 
   const fetchAll = useCallback(async () => {
     setIsLoadingStats(true);
     setIsLoadingApprovals(true);
     setIsLoadingLeads(true);
+    setIsLoadingUpcoming(true);
 
-    const [statsRes, approvalsRes, leadsRes] = await Promise.allSettled([
+    const [statsRes, approvalsRes, leadsRes, upcomingRes] = await Promise.allSettled([
       api.get('/dashboard/stats'),
       api.get('/discount-approvals/pending'),
       api.get('/leads', { params: { per_page: 4 } }),
+      followUpService.getAll({ tab: 'upcoming', due_filter: 'upcoming', per_page: 50 }),
     ]);
 
+    let backendUpcoming: any[] | null = null;
     if (statsRes.status === 'fulfilled' && statsRes.value?.data) {
       const payload = statsRes.value.data?.data || statsRes.value.data;
       setStats(payload || null);
+      if (Array.isArray(payload?.upcoming_follow_ups)) {
+        backendUpcoming = payload.upcoming_follow_ups;
+      }
     }
     setIsLoadingStats(false);
+
+    if (backendUpcoming) {
+      setUpcomingFollowUps(backendUpcoming);
+    } else if (upcomingRes.status === 'fulfilled' && Array.isArray(upcomingRes.value?.data)) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const sevenDaysLater = new Date(today);
+      sevenDaysLater.setDate(sevenDaysLater.getDate() + 7);
+
+      const filtered = upcomingRes.value.data
+        .filter((item: any) => {
+          const rawDate = String(item.next_follow_up_date || '').split('T')[0];
+          if (!rawDate) return false;
+          const d = new Date(`${rawDate}T00:00:00`);
+          if (isNaN(d.getTime())) return false;
+          return d > today && d <= sevenDaysLater;
+        })
+        .sort((a: any, b: any) =>
+          String(a.next_follow_up_date || '').localeCompare(String(b.next_follow_up_date || '')),
+        );
+      setUpcomingFollowUps(filtered);
+    } else {
+      setUpcomingFollowUps([]);
+    }
+    setIsLoadingUpcoming(false);
 
     if (approvalsRes.status === 'fulfilled' && approvalsRes.value?.data) {
       const raw = approvalsRes.value.data?.data || approvalsRes.value.data;
@@ -605,27 +642,163 @@ export const SalesManagerDashboardView: React.FC<Props> = ({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.pipelineScroll}
         >
-          {pipelineStages.map(stage => (
-            <TouchableOpacity
-              key={stage.id}
-              style={styles.stageItem}
-              onPress={() => {
-                triggerHaptic('impactLight');
-                onNavigate('follow-ups');
-              }}
-              activeOpacity={0.75}
-            >
-              <View style={[styles.stageCircle, { backgroundColor: stage.bg }]}>
-                <Text style={[styles.stageNumber, { color: stage.textColor }]}>
-                  {isLoadingStats ? '...' : stage.count}
+          {pipelineStages.map(stage => {
+            const outcomeMap: Record<string, string> = {
+              interested: 'Interested / Call Back',
+              delivered: 'Delivered',
+              negotiation: 'Negotiation / Price Discussion',
+              not_reachable: 'Not Reachable / Busy',
+              lost_lead: 'Lost to Competitor',
+              lost: 'Lost to Competitor',
+              deal_won: 'Booking Done',
+            };
+            return (
+              <TouchableOpacity
+                key={stage.id}
+                style={styles.stageItem}
+                onPress={() => {
+                  triggerHaptic('impactLight');
+                  onNavigate('follow-ups', {
+                    outcome: outcomeMap[stage.id] || stage.label,
+                    _ts: Date.now(),
+                  });
+                }}
+                activeOpacity={0.75}
+              >
+                <View style={[styles.stageCircle, { backgroundColor: stage.bg }]}>
+                  <Text style={[styles.stageNumber, { color: stage.textColor }]}>
+                    {isLoadingStats ? '...' : stage.count}
+                  </Text>
+                </View>
+                <Text style={styles.stageLabel} numberOfLines={2}>
+                  {stage.label}
                 </Text>
-              </View>
-              <Text style={styles.stageLabel} numberOfLines={2}>
-                {stage.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
+      </View>
+
+      {/* 3.5 UPCOMING FOLLOW-UPS (Next 7 Days) */}
+      <View style={styles.sectionCard}>
+        <View style={styles.cardHeaderRow}>
+          <View style={styles.cardHeaderTitleGroup}>
+            <Clock size={16} color={THEME.warning} strokeWidth={2.2} />
+            <Text style={styles.cardHeaderTitle}>UPCOMING FOLLOW-UPS (7 DAYS)</Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('follow-ups');
+            }}
+          >
+            <Text style={styles.viewAllText}>View All</Text>
+          </TouchableOpacity>
+        </View>
+
+        {isLoadingUpcoming ? (
+          <View style={styles.emptyContainer}>
+            <ActivityIndicator size="small" color={THEME.primaryNavy} />
+          </View>
+        ) : upcomingFollowUps.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptySubtitle}>
+              No follow-ups due in the next 7 days.
+            </Text>
+          </View>
+        ) : (
+          upcomingFollowUps.slice(0, 6).map((item: any, idx: number) => {
+            const rawDate = String(item.next_follow_up_date || '').split('T')[0];
+            let daysBadge = rawDate || 'Upcoming';
+            if (rawDate) {
+              const today = new Date();
+              today.setHours(0, 0, 0, 0);
+              const target = new Date(`${rawDate}T00:00:00`);
+              if (!isNaN(target.getTime())) {
+                const diffDays = Math.round(
+                  (target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
+                );
+                daysBadge =
+                  diffDays === 1
+                    ? 'Tomorrow'
+                    : diffDays > 1
+                      ? `In ${diffDays} days`
+                      : rawDate;
+              }
+            }
+            const customerName = item.customer_name || item.name || 'Customer';
+            const phone = item.phone || '';
+            const vehicle = item.vehicle || item.model_variant || item.model || '';
+            const repName = item.rep || item.assigned_user_name || item.user_name || '';
+
+            return (
+              <TouchableOpacity
+                key={item.id ?? idx}
+                style={[
+                  styles.leadItem,
+                  idx < Math.min(upcomingFollowUps.length, 6) - 1 &&
+                    styles.approvalItemBorder,
+                ]}
+                onPress={() => {
+                  triggerHaptic('impactLight');
+                  onNavigate('follow-ups');
+                }}
+                activeOpacity={0.75}
+              >
+                <View style={styles.leadTopRow}>
+                  <Text style={styles.leadName} numberOfLines={1}>
+                    {customerName}
+                  </Text>
+                  <View
+                    style={[
+                      styles.leadStatusBadge,
+                      { backgroundColor: THEME.warningBg },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.leadStatusText,
+                        { color: THEME.warning },
+                      ]}
+                    >
+                      {daysBadge}
+                    </Text>
+                  </View>
+                </View>
+                {vehicle ? (
+                  <View style={styles.leadMetaRow}>
+                    <Car size={13} color={THEME.textSecondary} />
+                    <Text style={styles.leadMetaText} numberOfLines={1}>
+                      {vehicle}
+                    </Text>
+                  </View>
+                ) : null}
+                <View style={styles.leadFooterRow}>
+                  <Text style={styles.metaText}>
+                    Next: {rawDate || 'N/A'}
+                    {repName ? ` • ${repName}` : ''}
+                  </Text>
+                  {phone ? (
+                    <TouchableOpacity
+                      onPress={() => {
+                        triggerHaptic('impactLight');
+                        const cleaned = String(phone).replace(/[^\d+]/g, '');
+                        if (cleaned) Linking.openURL(`tel:${cleaned}`).catch(() => {});
+                      }}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    >
+                      <Phone size={12} color={THEME.info} />
+                      <Text style={[styles.metaText, { color: THEME.info, fontWeight: '700' }]}>
+                        {phone}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </TouchableOpacity>
+            );
+          })
+        )}
       </View>
 
       {/* 4. ACTIVE REQUIREMENTS (Latest 4 Leads) */}

@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../core/theme/colors';
 import { ScreenName } from '../../core/navigation/Drawer';
@@ -137,9 +138,22 @@ export const DashboardScreen: React.FC<DashboardProps> = ({
     }
   };
 
+  const hasFocusedOnce = useRef(false);
+
   useEffect(() => {
     fetchDashboardStats();
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasFocusedOnce.current) {
+        hasFocusedOnce.current = true;
+        return;
+      }
+      setRefreshTrigger(prev => prev + 1);
+      fetchDashboardStats(true);
+    }, []),
+  );
 
   if (selectedRole === 'Super Admin') {
     return (

@@ -192,26 +192,48 @@ export const CustomerDatesManagerScreen: React.FC<
         if (pageNumber === 1 && !isRefreshing) setIsLoading(true);
       }
 
-      const res = await leadApi.getAll({
-        page: pageNumber,
-        per_page: 50,
-      });
+      const extractList = (res: any): CustomerLead[] => {
+        if (Array.isArray(res)) return res;
+        if (Array.isArray(res?.data)) return res.data;
+        if (Array.isArray(res?.data?.data)) return res.data.data;
+        if (Array.isArray(res?.leads)) return res.leads;
+        return [];
+      };
 
-      let list: CustomerLead[] = [];
-      if (Array.isArray(res)) {
-        list = res;
-      } else if (Array.isArray(res?.data)) {
-        list = res.data;
-      } else if (Array.isArray(res?.data?.data)) {
-        list = res.data.data;
-      } else if (Array.isArray(res?.leads)) {
-        list = res.leads;
-      }
+      // Fetch without per_page (matching web) so all leads & KPI counts load;
+      // if backend still paginates, fetch remaining pages when loading page 1.
+      const res = await leadApi.getAll(
+        pageNumber === 1 ? undefined : { page: pageNumber, per_page: 200 },
+      );
 
+      let list = extractList(res);
       const pagination = res?.pagination || res?.data?.pagination;
 
+      if (pageNumber === 1 && pagination && Number(pagination.last_page) > 1) {
+        const lastPage = Number(pagination.last_page);
+        const remainingPages = Array.from(
+          { length: lastPage - 1 },
+          (_, i) => i + 2,
+        );
+        const restResponses = await Promise.all(
+          remainingPages.map(p =>
+            leadApi.getAll({ page: p, per_page: pagination.per_page || 200 }).catch(() => null),
+          ),
+        );
+        restResponses.forEach(r => {
+          if (r) list = [...list, ...extractList(r)];
+        });
+      }
+
       if (pageNumber === 1) {
-        setLeads(list);
+        const seen = new Set<number>();
+        const uniqueList = list.filter(l => {
+          if (!l?.id || seen.has(l.id)) return false;
+          seen.add(l.id);
+          return true;
+        });
+        setLeads(uniqueList);
+        setHasMore(false);
       } else {
         setLeads(prev => {
           const safePrev = Array.isArray(prev) ? prev : [];
@@ -219,15 +241,14 @@ export const CustomerDatesManagerScreen: React.FC<
           const newItems = list.filter(l => !existingIds.has(l.id));
           return [...safePrev, ...newItems];
         });
+        if (pagination) {
+          setHasMore(pagination.current_page < pagination.last_page);
+        } else {
+          setHasMore(list.length >= 25);
+        }
       }
 
       setPage(pageNumber);
-
-      if (pagination) {
-        setHasMore(pagination.current_page < pagination.last_page);
-      } else {
-        setHasMore(list.length >= 25);
-      }
     } catch (err) {
       console.log('Failed to fetch leads for dates manager:', err);
       showErrorToast('Error', 'Unable to load leads. Please check connection.');
@@ -272,8 +293,8 @@ export const CustomerDatesManagerScreen: React.FC<
           ? draftDates[l.id].anniversary_date
           : l.anniversary_date;
 
-      const hasDob = Boolean(currentBirth);
-      const hasAnn = Boolean(currentAnniv);
+      const hasDob = Boolean(currentBirth && String(currentBirth).trim() !== '');
+      const hasAnn = Boolean(currentAnniv && String(currentAnniv).trim() !== '');
 
       if (!hasDob) missingDob++;
       if (!hasAnn) missingAnniv++;
@@ -324,8 +345,8 @@ export const CustomerDatesManagerScreen: React.FC<
           ? draftDates[item.id].anniversary_date
           : item.anniversary_date;
 
-      const hasDob = Boolean(currentBirth);
-      const hasAnn = Boolean(currentAnniv);
+      const hasDob = Boolean(currentBirth && String(currentBirth).trim() !== '');
+      const hasAnn = Boolean(currentAnniv && String(currentAnniv).trim() !== '');
 
       // 2. Preset Filter Check
       switch (filterState.filterType) {

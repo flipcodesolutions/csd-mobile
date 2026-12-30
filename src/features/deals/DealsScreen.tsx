@@ -64,6 +64,8 @@ export const DealsScreen: React.FC = () => {
 
   // Filter & Search States
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const latestRequestRef = React.useRef(0);
   const [activeStage, setActiveStage] = useState('all');
   const [activePayment, setActivePayment] = useState('all');
   const [fromDate, setFromDate] = useState(
@@ -146,16 +148,24 @@ export const DealsScreen: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   // Fetch Deals with Pagination & Filters
   const fetchDeals = useCallback(
     async (pageNum = 1, isRefresh = false) => {
+      const reqId = ++latestRequestRef.current;
       try {
         if (pageNum === 1 && !isRefresh) setLoading(true);
 
         const res = await dealService.getAll({
           page: pageNum,
-          per_page: 15,
-          search: searchQuery,
+          per_page: debouncedSearch ? 200 : 15,
+          search: debouncedSearch || undefined,
           deal_status: activeStage === 'all' ? undefined : activeStage,
           stage: activeStage === 'all' ? undefined : activeStage,
           payment_status: activePayment === 'all' ? undefined : activePayment,
@@ -164,22 +174,73 @@ export const DealsScreen: React.FC = () => {
           trash: isTrashView,
         });
 
-        const items = res?.data?.data || res?.data || [];
-        const records = Array.isArray(items) ? items : [];
+        if (reqId !== latestRequestRef.current) return;
 
-        if (pageNum === 1) {
-          setDeals(records);
-        } else {
-          setDeals((prev) => [...prev, ...records]);
+        const extract = (r: any): Deal[] => {
+          const items = r?.data?.data || r?.data || [];
+          return Array.isArray(items) ? items : [];
+        };
+
+        let records = extract(res);
+
+        const anyRes = res as any;
+        const pagination = anyRes?.pagination || anyRes?.data?.pagination || anyRes?.meta || anyRes?.data || anyRes;
+        const currentPage = Number(pagination?.current_page || pageNum);
+        const lastPage = Number(pagination?.last_page || 1);
+
+        // If searching and backend still paginated across multiple pages, fetch remaining pages
+        if (debouncedSearch && pageNum === 1 && lastPage > 1) {
+          const rest = await Promise.all(
+            Array.from({ length: lastPage - 1 }, (_, i) => i + 2).map((p) =>
+              dealService
+                .getAll({
+                  page: p,
+                  per_page: 200,
+                  search: debouncedSearch,
+                  deal_status: activeStage === 'all' ? undefined : activeStage,
+                  stage: activeStage === 'all' ? undefined : activeStage,
+                  payment_status: activePayment === 'all' ? undefined : activePayment,
+                  from_date: fromDate || undefined,
+                  to_date: toDate || undefined,
+                  trash: isTrashView,
+                })
+                .catch(() => null),
+            ),
+          );
+          if (reqId !== latestRequestRef.current) return;
+          rest.forEach((r) => {
+            if (r) records = [...records, ...extract(r)];
+          });
         }
 
-        const currentPage = res?.data?.current_page || pageNum;
-        const lastPage = res?.data?.last_page || 1;
-        setHasMore(currentPage < lastPage);
+        if (pageNum === 1) {
+          const seen = new Set<number>();
+          setDeals(
+            records.filter((d) => {
+              if (!d?.id || seen.has(d.id)) return false;
+              seen.add(d.id);
+              return true;
+            }),
+          );
+        } else {
+          setDeals((prev) => {
+            const existingIds = new Set(prev.map((d) => d.id));
+            const uniqueNew = records.filter((d) => !existingIds.has(d.id));
+            return [...prev, ...uniqueNew];
+          });
+        }
+
+        setHasMore(debouncedSearch ? false : currentPage < lastPage);
         setPage(pageNum);
 
-        // If stats are 0, calculate locally from loaded records as fallback
-        if (records.length > 0) {
+        // If stats are 0 on unfiltered load, calculate locally from loaded records as fallback
+        const isUnfiltered =
+          !debouncedSearch &&
+          activeStage === 'all' &&
+          activePayment === 'all' &&
+          !fromDate &&
+          !toDate;
+        if (records.length > 0 && isUnfiltered) {
           setStats((prev) => {
             if (prev.total_deals > 0) return prev;
             const gross = records.reduce((acc, d) => acc + Number(d.net_amount || d.total_amount || 0), 0);
@@ -195,18 +256,42 @@ export const DealsScreen: React.FC = () => {
       } catch (err: any) {
         console.log('Error fetching deals:', err);
       } finally {
-        setLoading(false);
-        setRefreshing(false);
-        setLoadingMore(false);
+        if (reqId === latestRequestRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+          setLoadingMore(false);
+        }
       }
     },
-    [searchQuery, activeStage, activePayment, fromDate, toDate, isTrashView]
+    [debouncedSearch, activeStage, activePayment, fromDate, toDate, isTrashView]
   );
 
   useEffect(() => {
     fetchStats();
+  }, [isTrashView]);
+
+  useEffect(() => {
     fetchDeals(1);
   }, [fetchDeals]);
+
+  const displayedDeals = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return deals;
+    return deals.filter((d) => {
+      return (
+        String(d.deal_number || '').toLowerCase().includes(q) ||
+        String(d.customer_name || '').toLowerCase().includes(q) ||
+        String(d.customer_phone || '').toLowerCase().includes(q) ||
+        String(d.customer_email || '').toLowerCase().includes(q) ||
+        String(d.model_variant || '').toLowerCase().includes(q) ||
+        String(d.brand_name || '').toLowerCase().includes(q) ||
+        String(d.vin_chassis_number || '').toLowerCase().includes(q) ||
+        String(d.registration_number || '').toLowerCase().includes(q) ||
+        String(d.engine_number || '').toLowerCase().includes(q) ||
+        String(d.sales_executive_name || '').toLowerCase().includes(q)
+      );
+    });
+  }, [deals, searchQuery]);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -529,7 +614,7 @@ export const DealsScreen: React.FC = () => {
             {isTrashView ? 'Trash Folder' : 'Active Vehicle Deals'}
           </Text>
           <View style={styles.countBadge}>
-            <Text style={styles.countBadgeText}>{deals.length} Records</Text>
+            <Text style={styles.countBadgeText}>{stats.total_deals || deals.length} Records</Text>
           </View>
         </View>
 
@@ -607,8 +692,9 @@ export const DealsScreen: React.FC = () => {
     <View style={[styles.container, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }]}>
       {/* Deals FlatList: Everything inside ListHeaderComponent for full-page smooth scrolling */}
       <FlatList
-        data={deals}
+        data={displayedDeals}
         keyExtractor={(item) => `deal-${item.id}`}
+        keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
           <DealCard
             deal={item}
@@ -636,7 +722,7 @@ export const DealsScreen: React.FC = () => {
             onDelete={handleDeleteDeal}
           />
         )}
-        ListHeaderComponent={renderListHeader}
+        ListHeaderComponent={renderListHeader()}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

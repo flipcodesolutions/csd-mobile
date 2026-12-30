@@ -822,16 +822,29 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.pipelineScroll}
         >
-          {pipelineStages.map(stage => (
-            <TouchableOpacity
-              key={stage.id}
-              style={styles.stageItem}
-              onPress={() => {
-                triggerHaptic('impactLight');
-                onNavigate('follow-ups');
-              }}
-              activeOpacity={0.75}
-            >
+          {pipelineStages.map(stage => {
+            const outcomeMap: Record<string, string> = {
+              interested: 'Interested / Call Back',
+              delivered: 'Delivered',
+              negotiation: 'Negotiation / Price Discussion',
+              not_reachable: 'Not Reachable / Busy',
+              lost_lead: 'Lost to Competitor',
+              lost: 'Lost to Competitor',
+              deal_won: 'Booking Done',
+            };
+            return (
+              <TouchableOpacity
+                key={stage.id}
+                style={styles.stageItem}
+                onPress={() => {
+                  triggerHaptic('impactLight');
+                  onNavigate('follow-ups', {
+                    outcome: outcomeMap[stage.id] || stage.label,
+                    _ts: Date.now(),
+                  });
+                }}
+                activeOpacity={0.75}
+              >
               <View style={[styles.stageCircle, { backgroundColor: stage.bg }]}>
                 <Text style={[styles.stageNumber, { color: stage.textColor }]}>
                   {stage.count}
@@ -841,7 +854,8 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
                 {stage.label}
               </Text>
             </TouchableOpacity>
-          ))}
+            );
+          })}
         </ScrollView>
       </View>
 

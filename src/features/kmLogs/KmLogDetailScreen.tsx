@@ -139,7 +139,7 @@ export const KmLogDetailScreen: React.FC<KmLogDetailScreenProps> = ({
         } else if (list[0]?.user_name) {
           setExecutiveName(list[0].user_name);
         }
-        if (res?.summary) {
+        if (res?.summary && !debouncedSearch && !fromDate && !toDate) {
           setSummary(prev => ({ ...prev, ...res.summary }));
         }
         if (res?.pagination) {

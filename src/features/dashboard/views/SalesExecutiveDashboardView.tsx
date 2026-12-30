@@ -26,6 +26,7 @@ import {
 import { api } from '../../../core/api/client';
 import { ScreenName } from '../../../core/navigation/Drawer';
 import { appStorage } from '../../../core/storage/storage';
+import { followUpService } from '../../followups/followUpService';
 import {
   extractApiErrorMessage,
   getApiResponseError,
@@ -79,6 +80,8 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [stats, setStats] = useState<any>(null);
   const [isLoadingStats, setIsLoadingStats] = useState(true);
+  const [upcomingFollowUps, setUpcomingFollowUps] = useState<any[]>([]);
+  const [isLoadingUpcoming, setIsLoadingUpcoming] = useState(true);
 
   // Call Log Modal State
   const [showCallModal, setShowCallModal] = useState(false);
@@ -89,6 +92,7 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
 
   const fetchDashboardStats = useCallback(async (userObj?: any) => {
     setIsLoadingStats(true);
+    setIsLoadingUpcoming(true);
     try {
       const profile = userObj ?? (await appStorage.getUserProfile());
       if (profile && !userObj) {
@@ -104,15 +108,49 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
         res = await api.get(`/dashboard/stats${queryParam}`);
       }
 
-      if (res?.data?.status && res?.data?.data) {
-        setStats(res.data.data);
-      } else if (res?.data?.data) {
-        setStats(res.data.data);
+      const payload = res?.data?.data || res?.data || null;
+      if (payload) {
+        setStats(payload);
+      }
+
+      if (Array.isArray(payload?.upcoming_follow_ups)) {
+        setUpcomingFollowUps(payload.upcoming_follow_ups);
+      } else {
+        try {
+          const upRes = await followUpService.getAll({
+            tab: 'upcoming',
+            due_filter: 'upcoming',
+            per_page: 50,
+          });
+          const list = Array.isArray(upRes?.data) ? upRes.data : [];
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+          const sevenDaysLater = new Date(today);
+          sevenDaysLater.setDate(sevenDaysLater.getDate() + 7);
+
+          const filtered = list
+            .filter((item: any) => {
+              const rawDate = String(item.next_follow_up_date || '').split('T')[0];
+              if (!rawDate) return false;
+              const d = new Date(`${rawDate}T00:00:00`);
+              if (isNaN(d.getTime())) return false;
+              return d > today && d <= sevenDaysLater;
+            })
+            .sort((a: any, b: any) =>
+              String(a.next_follow_up_date || '').localeCompare(
+                String(b.next_follow_up_date || ''),
+              ),
+            );
+          setUpcomingFollowUps(filtered);
+        } catch {
+          setUpcomingFollowUps([]);
+        }
       }
     } catch (e) {
       console.log('Failed to fetch sales executive dashboard stats:', e);
     } finally {
       setIsLoadingStats(false);
+      setIsLoadingUpcoming(false);
     }
   }, []);
 
@@ -123,17 +161,32 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
     });
   }, [fetchDashboardStats, refreshTrigger]);
 
-  const handleWhatsApp = (lead: any) => {
-    const phone = String(lead.phone || '').replace(/[^0-9]/g, '');
-    if (!phone) {
-      showErrorToast('No Phone', `Phone number not available for ${lead.name}`);
+  const handleDirectCall = (lead: any) => {
+    const cleaned = String(lead?.phone || '').replace(/[^\d+]/g, '');
+    if (!cleaned) {
+      showErrorToast('No Phone', `Phone number not available for ${lead?.name || 'Customer'}`);
       return;
     }
     triggerHaptic('impactLight');
-    const text = `Hello ${lead.name}, thank you for inquiring about ${
-      lead.model || 'your desired vehicle'
-    }. I am your dedicated relationship manager at Defence Autolink.`;
-    openWhatsAppChat(phone, text);
+    Linking.openURL(`tel:${cleaned}`).catch(() => {
+      showErrorToast('Dialer Error', `Could not initiate call to ${cleaned}`);
+    });
+  };
+
+  const handleOpenFollowUpCreate = (lead: any) => {
+    triggerHaptic('impactMedium');
+    onNavigate('follow-ups', {
+      openLogForLead: {
+        id: lead?.id,
+        lead_id: lead?.lead_id || lead?.id,
+        customer_name: lead?.name || 'Customer',
+        phone: lead?.phone || '',
+        vehicle: lead?.model || '',
+        status: lead?.status || 'Interested / Call Back',
+        notes: lead?.notes || '',
+      },
+      _ts: Date.now(),
+    });
   };
 
   const handleOpenCallModal = (lead: any) => {
@@ -151,14 +204,20 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
     }
     setSavingCall(true);
     try {
-      const res = await api.post(`/leads/${selectedCallLead.lead_id}/follow-ups`, {
-        type: 'Telephonic',
-        status: callOutcome,
-        notes: callNotes,
-      });
+      const res = await api.post(
+        `/leads/${selectedCallLead.lead_id}/follow-ups`,
+        {
+          type: 'Telephonic',
+          status: callOutcome,
+          notes: callNotes,
+        },
+      );
       const apiErr = getApiResponseError(res?.data, '');
       if (res?.data?.status === false || apiErr) {
-        showErrorToast('Failed', apiErr || 'Failed to record follow-up interaction.');
+        showErrorToast(
+          'Failed',
+          apiErr || 'Failed to record follow-up interaction.',
+        );
         return;
       }
       showSuccessToast(
@@ -224,7 +283,7 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
     },
     {
       id: 'lost',
-      label: 'Lost Lead',
+      label: 'Lost Inquiry',
       count: Number(pipeline.lost ?? 0),
       bg: '#FEE2E2',
       textColor: '#DC2626',
@@ -246,7 +305,9 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
           <Text style={styles.greetingTitle}>
             {getGreeting()}, {userName}
           </Text>
-          <Text style={styles.greetingSub}>Sales Executive • {dateDisplay}</Text>
+          <Text style={styles.greetingSub}>
+            Sales Executive • {dateDisplay}
+          </Text>
         </View>
         <View style={styles.datePill}>
           <Text style={styles.datePillText}>{dateDisplay}</Text>
@@ -269,14 +330,16 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
               <Text style={styles.kpiLabel} numberOfLines={1}>
                 TOTAL INQUIRIES
               </Text>
-              <View style={[styles.kpiBadge, { backgroundColor: THEME.successBg }]}>
+              <View
+                style={[styles.kpiBadge, { backgroundColor: THEME.successBg }]}
+              >
                 <Text style={[styles.kpiBadgeText, { color: THEME.success }]}>
                   {kpis.lead_growth || '↑ 0%'}
                 </Text>
               </View>
             </View>
             <Text style={styles.kpiValue}>
-              {isLoadingStats ? '...' : (kpis.total_leads ?? 0)}
+              {isLoadingStats ? '...' : kpis.total_leads ?? 0}
             </Text>
             <View style={styles.kpiBottomRow}>
               <View style={[styles.kpiDot, { backgroundColor: THEME.info }]} />
@@ -291,12 +354,16 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
               <Text style={styles.kpiLabel} numberOfLines={1}>
                 OPEN INQUIRY
               </Text>
-              <View style={[styles.kpiBadge, { backgroundColor: THEME.infoBg }]}>
-                <Text style={[styles.kpiBadgeText, { color: THEME.info }]}>Active</Text>
+              <View
+                style={[styles.kpiBadge, { backgroundColor: THEME.infoBg }]}
+              >
+                <Text style={[styles.kpiBadgeText, { color: THEME.info }]}>
+                  Active
+                </Text>
               </View>
             </View>
             <Text style={styles.kpiValue}>
-              {isLoadingStats ? '...' : (kpis.working_leads ?? 0)}
+              {isLoadingStats ? '...' : kpis.working_leads ?? 0}
             </Text>
             <View style={styles.kpiBottomRow}>
               <View style={[styles.kpiDot, { backgroundColor: THEME.info }]} />
@@ -327,14 +394,16 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
               <Text style={styles.kpiLabel} numberOfLines={1}>
                 TODAY INQUIRY
               </Text>
-              <View style={[styles.kpiBadge, { backgroundColor: THEME.infoBg }]}>
+              <View
+                style={[styles.kpiBadge, { backgroundColor: THEME.infoBg }]}
+              >
                 <Text style={[styles.kpiBadgeText, { color: THEME.info }]}>
                   Today
                 </Text>
               </View>
             </View>
             <Text style={[styles.kpiValue, { color: THEME.info }]}>
-              {isLoadingStats ? '...' : (kpis.today_new_leads ?? 0)}
+              {isLoadingStats ? '...' : kpis.today_new_leads ?? 0}
             </Text>
             <View style={styles.kpiBottomRow}>
               <View style={[styles.kpiDot, { backgroundColor: THEME.info }]} />
@@ -356,17 +425,21 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
               <Text style={styles.kpiLabel} numberOfLines={1}>
                 TODAY FOLLOW-UP
               </Text>
-              <View style={[styles.kpiBadge, { backgroundColor: THEME.warningBg }]}>
+              <View
+                style={[styles.kpiBadge, { backgroundColor: THEME.warningBg }]}
+              >
                 <Text style={[styles.kpiBadgeText, { color: THEME.warning }]}>
                   Today
                 </Text>
               </View>
             </View>
             <Text style={styles.kpiValue}>
-              {isLoadingStats ? '...' : (kpis.today_follow_up ?? 0)}
+              {isLoadingStats ? '...' : kpis.today_follow_up ?? 0}
             </Text>
             <View style={styles.kpiBottomRow}>
-              <View style={[styles.kpiDot, { backgroundColor: THEME.warning }]} />
+              <View
+                style={[styles.kpiDot, { backgroundColor: THEME.warning }]}
+              />
               <Text style={styles.kpiSubtext} numberOfLines={1}>
                 Today&apos;s Calls
               </Text>
@@ -396,17 +469,24 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
               <Text style={styles.kpiLabel} numberOfLines={1}>
                 DROP &amp; LOST
               </Text>
-              <View style={[styles.kpiBadge, { backgroundColor: THEME.dangerBg }]}>
-                <Text style={[styles.kpiBadgeText, { color: THEME.danger }]}>Closed</Text>
+              <View
+                style={[styles.kpiBadge, { backgroundColor: THEME.dangerBg }]}
+              >
+                <Text style={[styles.kpiBadgeText, { color: THEME.danger }]}>
+                  Closed
+                </Text>
               </View>
             </View>
             <Text style={[styles.kpiValue, { color: THEME.danger }]}>
               {isLoadingStats
                 ? '...'
-                : (kpis.total_drop_lost ?? ((kpis.total_drop ?? 0) + (kpis.total_lost ?? 0)))}
+                : kpis.total_drop_lost ??
+                  (kpis.total_drop ?? 0) + (kpis.total_lost ?? 0)}
             </Text>
             <View style={styles.kpiBottomRow}>
-              <View style={[styles.kpiDot, { backgroundColor: THEME.danger }]} />
+              <View
+                style={[styles.kpiDot, { backgroundColor: THEME.danger }]}
+              />
               <Text style={styles.kpiSubtext} numberOfLines={1}>
                 Dropped &amp; Lost
               </Text>
@@ -472,7 +552,9 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
         <View style={styles.cardHeaderRow}>
           <Text style={styles.cardHeaderTitle}>TODAY&apos;S FOLLOW-UPS</Text>
           {todayFollowups.length > 0 && (
-            <View style={[styles.kpiBadge, { backgroundColor: THEME.warningBg }]}>
+            <View
+              style={[styles.kpiBadge, { backgroundColor: THEME.warningBg }]}
+            >
               <Text style={[styles.kpiBadgeText, { color: THEME.warning }]}>
                 {todayFollowups.length} Due Today
               </Text>
@@ -509,7 +591,9 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
                   <Text style={styles.itemTitle}>{lead.name}</Text>
                   <Text style={styles.itemSub}>{lead.model}</Text>
                 </View>
-                <View style={[styles.kpiBadge, { backgroundColor: THEME.infoBg }]}>
+                <View
+                  style={[styles.kpiBadge, { backgroundColor: THEME.infoBg }]}
+                >
                   <Text style={[styles.kpiBadgeText, { color: THEME.info }]}>
                     {lead.time || 'Today'}
                   </Text>
@@ -528,7 +612,7 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
               <View style={styles.actionBtnRow}>
                 <TouchableOpacity
                   style={[styles.actionBtn, styles.callBtn]}
-                  onPress={() => handleOpenCallModal(lead)}
+                  onPress={() => handleDirectCall(lead)}
                   activeOpacity={0.8}
                 >
                   <PhoneCall size={14} color="#FFFFFF" />
@@ -537,15 +621,133 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
 
                 <TouchableOpacity
                   style={[styles.actionBtn, styles.waBtn]}
-                  onPress={() => handleWhatsApp(lead)}
+                  onPress={() => handleOpenFollowUpCreate(lead)}
                   activeOpacity={0.8}
                 >
-                  <MessageCircle size={14} color={THEME.success} />
-                  <Text style={styles.waBtnText}>WhatsApp</Text>
+                  <PhoneForwarded size={14} color={THEME.success} />
+                  <Text style={styles.waBtnText}>Follow-Up</Text>
                 </TouchableOpacity>
               </View>
             </View>
           ))
+        )}
+      </View>
+
+      {/* 4.5 UPCOMING FOLLOW-UPS (Next 7 Days) */}
+      <View style={styles.sectionCard}>
+        <View style={styles.cardHeaderRow}>
+          <View style={styles.cardHeaderTitleGroup}>
+            <Clock size={16} color={THEME.warning} strokeWidth={2.2} />
+            <Text style={styles.cardHeaderTitle}>UPCOMING FOLLOW-UPS (7 DAYS)</Text>
+          </View>
+          <TouchableOpacity
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('follow-ups');
+            }}
+          >
+            <Text style={styles.viewAllText}>View All</Text>
+          </TouchableOpacity>
+        </View>
+
+        {isLoadingUpcoming ? (
+          <View style={styles.emptyContainer}>
+            <ActivityIndicator size="small" color={THEME.primaryNavy} />
+          </View>
+        ) : upcomingFollowUps.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptySubtitle}>
+              No follow-ups due in the next 7 days.
+            </Text>
+          </View>
+        ) : (
+          upcomingFollowUps.slice(0, 6).map((item: any, idx: number) => {
+            const rawDate = String(item.next_follow_up_date || '').split('T')[0];
+            let daysBadge = rawDate || 'Upcoming';
+            if (rawDate) {
+              const today = new Date();
+              today.setHours(0, 0, 0, 0);
+              const target = new Date(`${rawDate}T00:00:00`);
+              if (!isNaN(target.getTime())) {
+                const diffDays = Math.round(
+                  (target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
+                );
+                daysBadge =
+                  diffDays === 1
+                    ? 'Tomorrow'
+                    : diffDays > 1
+                      ? `In ${diffDays} days`
+                      : rawDate;
+              }
+            }
+            const customerName = item.customer_name || item.name || 'Customer';
+            const vehicle = item.vehicle || item.model_variant || item.model || '';
+            const phone = item.phone || '';
+            const mappedLead = {
+              id: item.id,
+              lead_id: item.lead_id || item.id,
+              name: customerName,
+              phone,
+              model: vehicle,
+              status: item.status,
+              notes: item.notes,
+            };
+
+            return (
+              <View
+                key={item.id ?? idx}
+                style={[
+                  styles.followupItem,
+                  idx < Math.min(upcomingFollowUps.length, 6) - 1 &&
+                    styles.itemBorder,
+                ]}
+              >
+                <View style={styles.followupTopRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.itemTitle}>{customerName}</Text>
+                    {vehicle ? <Text style={styles.itemSub}>{vehicle}</Text> : null}
+                  </View>
+                  <View
+                    style={[
+                      styles.kpiBadge,
+                      { backgroundColor: THEME.warningBg },
+                    ]}
+                  >
+                    <Text style={[styles.kpiBadgeText, { color: THEME.warning }]}>
+                      {daysBadge}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.noteRow}>
+                  <Clock size={12} color={THEME.textMuted} />
+                  <Text style={styles.noteText} numberOfLines={1}>
+                    Next Follow-Up: {rawDate || 'N/A'}
+                  </Text>
+                </View>
+
+                <View style={styles.actionBtnRow}>
+                  <TouchableOpacity
+                    style={[styles.actionBtn, styles.callBtn]}
+                    onPress={() => handleDirectCall(mappedLead)}
+                    activeOpacity={0.8}
+                  >
+                    <PhoneCall size={14} color="#FFFFFF" />
+                    <Text style={styles.callBtnText}>Call</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.actionBtn, styles.waBtn]}
+                    onPress={() => handleOpenFollowUpCreate(mappedLead)}
+                    activeOpacity={0.8}
+                  >
+                    <PhoneForwarded size={14} color={THEME.success} />
+                    <Text style={styles.waBtnText}>Follow-Up</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })
         )}
       </View>
 
@@ -571,26 +773,44 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.pipelineScroll}
         >
-          {pipelineStages.map(stage => (
-            <TouchableOpacity
-              key={stage.id}
-              style={styles.stageItem}
-              onPress={() => {
-                triggerHaptic('impactLight');
-                onNavigate('follow-ups');
-              }}
-              activeOpacity={0.75}
-            >
-              <View style={[styles.stageCircle, { backgroundColor: stage.bg }]}>
-                <Text style={[styles.stageNumber, { color: stage.textColor }]}>
-                  {isLoadingStats ? '...' : stage.count}
+          {pipelineStages.map(stage => {
+            const outcomeMap: Record<string, string> = {
+              interested: 'Interested / Call Back',
+              delivered: 'Delivered',
+              negotiation: 'Negotiation / Price Discussion',
+              not_reachable: 'Not Reachable / Busy',
+              lost_lead: 'Lost to Competitor',
+              lost: 'Lost to Competitor',
+              deal_won: 'Booking Done',
+            };
+            return (
+              <TouchableOpacity
+                key={stage.id}
+                style={styles.stageItem}
+                onPress={() => {
+                  triggerHaptic('impactLight');
+                  onNavigate('follow-ups', {
+                    outcome: outcomeMap[stage.id] || stage.label,
+                    _ts: Date.now(),
+                  });
+                }}
+                activeOpacity={0.75}
+              >
+                <View
+                  style={[styles.stageCircle, { backgroundColor: stage.bg }]}
+                >
+                  <Text
+                    style={[styles.stageNumber, { color: stage.textColor }]}
+                  >
+                    {isLoadingStats ? '...' : stage.count}
+                  </Text>
+                </View>
+                <Text style={styles.stageLabel} numberOfLines={2}>
+                  {stage.label}
                 </Text>
-              </View>
-              <Text style={styles.stageLabel} numberOfLines={2}>
-                {stage.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
       </View>
 
@@ -614,7 +834,9 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
           </View>
         ) : recentFollowups.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptySubtitle}>No recent follow-up activity.</Text>
+            <Text style={styles.emptySubtitle}>
+              No recent follow-up activity.
+            </Text>
           </View>
         ) : (
           recentFollowups.map((fu, idx) => (
@@ -631,7 +853,12 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
               </View>
               <View style={{ alignItems: 'flex-end', gap: 3 }}>
                 <View style={[styles.kpiBadge, { backgroundColor: '#F1F5F9' }]}>
-                  <Text style={[styles.kpiBadgeText, { color: THEME.textSecondary }]}>
+                  <Text
+                    style={[
+                      styles.kpiBadgeText,
+                      { color: THEME.textSecondary },
+                    ]}
+                  >
                     {fu.status}
                   </Text>
                 </View>
@@ -662,7 +889,9 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
           </View>
         ) : recentQuotations.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptySubtitle}>No recent quotations found.</Text>
+            <Text style={styles.emptySubtitle}>
+              No recent quotations found.
+            </Text>
           </View>
         ) : (
           recentQuotations.map((q, idx) => (
@@ -720,7 +949,12 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
                 idx < recentBookings.length - 1 && styles.itemBorder,
               ]}
             >
-              <View style={[styles.iconCircle, { backgroundColor: THEME.successBg }]}>
+              <View
+                style={[
+                  styles.iconCircle,
+                  { backgroundColor: THEME.successBg },
+                ]}
+              >
                 <CheckCircle2 size={16} color={THEME.success} />
               </View>
               <View style={{ flex: 1 }}>
@@ -728,12 +962,19 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
                 <Text style={styles.itemSub}>{b.model}</Text>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 3 }}>
-                <View style={[styles.kpiBadge, { backgroundColor: THEME.successBg }]}>
+                <View
+                  style={[
+                    styles.kpiBadge,
+                    { backgroundColor: THEME.successBg },
+                  ]}
+                >
                   <Text style={[styles.kpiBadgeText, { color: THEME.success }]}>
                     {b.status}
                   </Text>
                 </View>
-                {b.amount ? <Text style={styles.metaText}>{b.amount}</Text> : null}
+                {b.amount ? (
+                  <Text style={styles.metaText}>{b.amount}</Text>
+                ) : null}
               </View>
             </View>
           ))

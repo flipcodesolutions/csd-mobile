@@ -4,7 +4,10 @@ import {
   DrawerContentComponentProps,
 } from '@react-navigation/drawer';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { NavigationContainer } from '@react-navigation/native';
+import {
+  createNavigationContainerRef,
+  NavigationContainer,
+} from '@react-navigation/native';
 
 // Feature Screens
 import { DashboardScreen } from '../../features/dashboard/DashboardScreen';
@@ -38,6 +41,7 @@ import { ExpenseDetailsScreen } from '../../features/expenses/ExpenseDetailsScre
 import { KmLogsScreen, KmLogDetailScreen } from '../../features/kmLogs';
 import { ActivityLogsScreen } from '../../features/activityLogs/ActivityLogsScreen';
 import { ProfileScreen } from '../../features/auth/ProfileScreen';
+import { NotificationsScreen } from '../../features/notifications/NotificationsScreen';
 import { PlaceholderScreen } from '../../shared/PlaceholderScreen';
 import { BarChart2 } from 'lucide-react-native';
 
@@ -83,7 +87,22 @@ export type DrawerParamList = {
   'lead-status': undefined;
   'lead-source': undefined;
   'activity-logs': undefined;
+  notifications: undefined;
   profile: undefined;
+};
+
+export const navigationRef = createNavigationContainerRef<any>();
+
+export const navigateFromNotification = (
+  screen: string,
+  params?: Record<string, any>,
+) => {
+  if (!navigationRef.isReady()) return;
+  if (screen === 'LeadDetail') {
+    navigationRef.navigate('LeadDetail', params);
+  } else {
+    navigationRef.navigate('MainDrawer', { screen, params });
+  }
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -126,6 +145,7 @@ const SCREEN_TITLES: Record<string, string> = {
   'lead-status': 'Inquiry Status Master',
   'lead-source': 'Inquiry Sources',
   'activity-logs': 'Activity Logs',
+  notifications: 'Notifications',
   profile: 'My Profile',
 };
 
@@ -187,6 +207,7 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
             <Header
               title={title}
               onOpenDrawer={() => navigation.openDrawer()}
+              onOpenNotifications={() => navigation.navigate('notifications')}
               userRole={userRole}
             />
           ),
@@ -254,9 +275,10 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
       </Drawer.Screen>
 
       <Drawer.Screen name="follow-ups">
-        {({ navigation }) => (
+        {({ navigation, route }) => (
           <FollowUpScreen
             navigation={navigation}
+            route={route}
             onOpenDrawer={() => (navigation as any).openDrawer()}
             onNavigateToQuotation={leadId => {
               (navigation as any).navigate('send-quotation', { leadId });
@@ -396,6 +418,8 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
         )}
       </Drawer.Screen>
 
+      <Drawer.Screen name="notifications" component={NotificationsScreen} />
+
       <Drawer.Screen name="profile">
         {({ navigation }) => (
           <ProfileScreen
@@ -414,7 +438,7 @@ export function AppNavigator({
   onLogout,
 }: AppNavigatorProps) {
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <Stack.Navigator
         screenOptions={{
           headerShown: false,

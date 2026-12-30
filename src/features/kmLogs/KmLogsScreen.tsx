@@ -142,6 +142,13 @@ export const KmLogsScreen: React.FC<KmLogsScreenProps> = ({
   const fetchData = useCallback(
     async (pageToLoad = currentPage, isRefresh = false) => {
       if (!isRefresh) setLoading(true);
+      const isFiltered =
+        Boolean(debouncedSearch) ||
+        Boolean(selectedUserId) ||
+        statusFilter !== 'All' ||
+        Boolean(fromDate) ||
+        Boolean(toDate);
+
       try {
         if (isExecutive) {
           const res = await kmLogsService.getLogs({
@@ -154,8 +161,10 @@ export const KmLogsScreen: React.FC<KmLogsScreenProps> = ({
           });
           const list = Array.isArray(res?.data) ? res.data : [];
           setEntries(prev => (pageToLoad === 1 ? list : [...prev, ...list]));
-          setTotalKm(Number(res?.summary?.total_km ?? res?.total_km ?? 0));
-          setTotalAmount(Number(res?.summary?.total_amount ?? 0));
+          if (!isFiltered) {
+            setTotalKm(Number(res?.summary?.total_km ?? res?.total_km ?? 0));
+            setTotalAmount(Number(res?.summary?.total_amount ?? 0));
+          }
           if (res?.pagination) setPagination(res.pagination);
           if (res?.per_km_rate !== undefined && res?.per_km_rate !== null) {
             const r = Number(res.per_km_rate) || 0;
@@ -172,7 +181,9 @@ export const KmLogsScreen: React.FC<KmLogsScreenProps> = ({
           });
           const list = Array.isArray(res?.data) ? res.data : [];
           setSummaryRows(prev => (pageToLoad === 1 ? list : [...prev, ...list]));
-          setTotalKm(Number(res?.total_km ?? 0));
+          if (!isFiltered) {
+            setTotalKm(Number(res?.total_km ?? 0));
+          }
           if (res?.pagination) setPagination(res.pagination);
           if (res?.per_km_rate !== undefined && res?.per_km_rate !== null) {
             const r = Number(res.per_km_rate) || 0;

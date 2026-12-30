@@ -68,12 +68,28 @@ export const PriceApprovalsScreen: React.FC = () => {
         setDeals([]);
         return;
       }
-      const res = await dealService.getAll({
+      const res: any = await dealService.getAll({
         price_revision_status: targetStage,
+        page: 1,
         per_page: 200,
       });
-      const list: Deal[] = res?.data?.data || res?.data || [];
-      const pending = (Array.isArray(list) ? list : []).filter(d => {
+      let list: Deal[] = Array.isArray(res?.data?.data || res?.data)
+        ? res?.data?.data || res?.data
+        : [];
+      const pag = res?.pagination || res?.data?.pagination || res?.meta;
+      const lastPage = Number(pag?.last_page || 1);
+      if (lastPage > 1) {
+        const rest = await Promise.all(
+          Array.from({ length: lastPage - 1 }, (_, i) => i + 2).map(p =>
+            dealService.getAll({ price_revision_status: targetStage, page: p, per_page: 200 }).catch(() => null),
+          ),
+        );
+        rest.forEach((r: any) => {
+          const items = r?.data?.data || r?.data;
+          if (Array.isArray(items)) list = [...list, ...items];
+        });
+      }
+      const pending = list.filter(d => {
         const st = String(d.price_revision_status || '').toLowerCase();
         return st === targetStage;
       });

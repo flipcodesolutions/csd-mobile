@@ -27,11 +27,33 @@ export const invoiceService = {
    * Fetch deals with payments list
    */
   getDeals: async (params: any = {}): Promise<{ status: boolean; data: Deal[] }> => {
-    const res = await dealService.getAll({ per_page: 200, ...params });
-    const items = res?.data?.data || res?.data || [];
+    const res: any = await dealService.getAll({ page: 1, per_page: 200, ...params });
+    const extract = (r: any): Deal[] => {
+      const items = r?.data?.data || r?.data || [];
+      return Array.isArray(items) ? items : [];
+    };
+    let allItems = extract(res);
+    const pagination = res?.pagination || res?.data?.pagination || res?.meta || res?.data;
+    const lastPage = Number(pagination?.last_page || 1);
+    if (lastPage > 1 && !params?.page) {
+      const rest = await Promise.all(
+        Array.from({ length: lastPage - 1 }, (_, i) => i + 2).map((p) =>
+          dealService.getAll({ per_page: 200, ...params, page: p }).catch(() => null),
+        ),
+      );
+      rest.forEach((r) => {
+        if (r) allItems = [...allItems, ...extract(r)];
+      });
+    }
+    const seen = new Set<number>();
+    const unique = allItems.filter((d) => {
+      if (!d?.id || seen.has(d.id)) return false;
+      seen.add(d.id);
+      return true;
+    });
     return {
       status: true,
-      data: Array.isArray(items) ? items : [],
+      data: unique,
     };
   },
 

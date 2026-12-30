@@ -15,7 +15,7 @@ export const DEFAULT_API_URL = 'https://backend.defenceautolink.com/api';
 export const DEFAULT_IMAGE_BASE_URL = DEFAULT_API_URL.replace(/\/api\/?$/, '');
 
 /**
- * Resolves full URL for uploaded assets (e.g. /uploads/brands/1791453814_download1.png).
+ * Resolves full URL for uploaded assets .
  * Strips backslash escapes (\/uploads -> /uploads) and prepends image base URL.
  */
 export const getImageUrl = (path?: string | null): string | null => {

@@ -150,9 +150,17 @@ export const ExpenseDetailsScreen: React.FC<ExpenseDetailsScreenProps> = ({
 
         setPage(res.pagination.current_page);
         setLastPage(res.pagination.last_page);
-        setTotalRecords(res.pagination.total);
-        if (res.totalAmount !== undefined) {
-          setTotalAmount(res.totalAmount);
+        const isFiltered =
+          searchTerm.trim().length > 0 ||
+          filters.paymentType !== 'All' ||
+          filters.categoryId !== 'All' ||
+          Boolean(filters.fromDate) ||
+          Boolean(filters.toDate);
+        if (!isFiltered) {
+          setTotalRecords(res.pagination.total);
+          if (res.totalAmount !== undefined) {
+            setTotalAmount(res.totalAmount);
+          }
         }
       } catch (err: any) {
         console.error('Fetch Expenses Error:', err);

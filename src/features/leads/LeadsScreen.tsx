@@ -200,6 +200,8 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
 
   // 1. Data States
   const [leads, setLeads] = useState<CustomerLead[]>([]);
+  const [overallLeads, setOverallLeads] = useState<CustomerLead[]>([]);
+  const [overallTotalCount, setOverallTotalCount] = useState<number>(0);
   const [brands, setBrands] = useState<BrandItem[]>([]);
   const [models, setModels] = useState<ModelItem[]>([]);
   const [variants, setVariants] = useState<VariantItem[]>([]);
@@ -344,7 +346,22 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
     if (route?.params?.end_date !== undefined) {
       setToDate(route.params.end_date || '');
     }
-  }, [route?.params?.status, route?.params?.start_date, route?.params?.end_date, route?.params?._ts]);
+    if (route?.params?.openLeadId) {
+      const openId = Number(route.params.openLeadId);
+      if (openId > 0) {
+        leadApi
+          .getById(openId)
+          .then((res: any) => {
+            const fullLead = res?.data || res;
+            if (fullLead && (fullLead.id || fullLead.name)) {
+              setActiveDetailLead(fullLead);
+              setDetailModalVisible(true);
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  }, [route?.params?.status, route?.params?.start_date, route?.params?.end_date, route?.params?.openLeadId, route?.params?._ts]);
 
   const loadAllData = async () => {
     try {
@@ -402,6 +419,18 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
         setHasMore(list.length >= 15);
         setTotalLeadsCount(prev => (pageNumber === 1 ? list.length : prev));
       }
+
+      const isUnfilteredRequest =
+        pageNumber === 1 &&
+        !search.trim() &&
+        priorityFilter === 'All' &&
+        segmentFilter === 'All';
+      if (isUnfilteredRequest) {
+        setOverallTotalCount(pagination?.total || list.length);
+        if (!pagination || Number(pagination.last_page) <= 1) {
+          setOverallLeads(list);
+        }
+      }
     } catch (err) {
       console.log('Failed to fetch leads:', err);
     } finally {
@@ -410,9 +439,42 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
     }
   };
 
+  const fetchOverallStats = useCallback(async () => {
+    try {
+      const res = await leadApi.getAll(
+        isTrashView ? { status: 'deleted' } : undefined,
+      );
+      const list: CustomerLead[] = Array.isArray(res)
+        ? res
+        : Array.isArray(res?.data)
+        ? res.data
+        : Array.isArray(res?.data?.data)
+        ? res.data.data
+        : [];
+      const pagination = res?.pagination || res?.data?.pagination;
+      setOverallLeads(list);
+      setOverallTotalCount(Number(pagination?.total) || list.length);
+    } catch (err) {
+      console.log('Failed to fetch overall lead KPIs:', err);
+    }
+  }, [isTrashView]);
+
   useEffect(() => {
     fetchLeads(1, false);
+    fetchOverallStats();
   }, [isTrashView]);
+
+  const searchMountedRef = useRef(false);
+  useEffect(() => {
+    if (!searchMountedRef.current) {
+      searchMountedRef.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetchLeads(1, false);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search, priorityFilter, segmentFilter]);
 
   const fetchMasters = async () => {
     try {
@@ -455,10 +517,12 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
     }
   };
 
-  // Status tab counts for horizontal filter pills
+  // Status tab counts for horizontal filter pills (static overall counts, unaffected by filters)
+  const kpiSourceLeads = overallLeads.length > 0 ? overallLeads : leads;
+
   const statusTabCounts = useMemo(() => {
     const counts: Record<StatusTabKey, number> = {
-      All: leads.length,
+      All: overallTotalCount || kpiSourceLeads.length,
       New: 0,
       'Follow-up': 0,
       'Quotation Sent': 0,
@@ -467,7 +531,7 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
       Lost: 0,
     };
 
-    leads.forEach(l => {
+    kpiSourceLeads.forEach(l => {
       const clean = getCleanLeadStatus(l, statuses);
       if (clean === 'Booking Done') {
         counts['Booking Done']++;
@@ -485,7 +549,7 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
     });
 
     return counts;
-  }, [leads, statuses]);
+  }, [kpiSourceLeads, overallTotalCount, statuses]);
 
   // Active Filters Count
   const activeFiltersCount = useMemo(() => {
@@ -591,6 +655,8 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
     stageFilter,
     brandFilter,
     userFilter,
+    fromDate,
+    toDate,
     statuses,
   ]);
 
@@ -623,33 +689,29 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
     return counts;
   }, [leads, statuses]);
 
-  // KPIs - Accurate counts reflecting dataset
-  const isFiltered = activeFiltersCount > 0 || search.trim().length > 0;
-  const currentDataset = isFiltered ? filteredLeads : leads;
-  const totalCount = isFiltered
-    ? filteredLeads.length
-    : totalLeadsCount || leads.length;
+  // KPIs - Overall counts (do not change when search or filters are applied)
+  const totalCount = overallTotalCount || totalLeadsCount || kpiSourceLeads.length;
   const hotCount = useMemo(
-    () => currentDataset.filter(l => l.priority === 'Hot').length,
-    [currentDataset],
+    () => kpiSourceLeads.filter(l => l.priority === 'Hot').length,
+    [kpiSourceLeads],
   );
   const fourWheelerCount = useMemo(
     () =>
-      currentDataset.filter(
+      kpiSourceLeads.filter(
         l =>
           l.vehicle_segment === '4 Wheeler' ||
           (l as any).vehicle_segment_display === '4W',
       ).length,
-    [currentDataset],
+    [kpiSourceLeads],
   );
   const twoWheelerCount = useMemo(
     () =>
-      currentDataset.filter(
+      kpiSourceLeads.filter(
         l =>
           l.vehicle_segment === '2 Wheeler' ||
           (l as any).vehicle_segment_display === '2W',
       ).length,
-    [currentDataset],
+    [kpiSourceLeads],
   );
 
   // Selection toggle

@@ -7,13 +7,31 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import Toast from 'react-native-toast-message';
+import {
+  getInitialNotification,
+  getMessaging,
+  onMessage,
+  onNotificationOpenedApp,
+  onTokenRefresh,
+} from '@react-native-firebase/messaging';
+import notifee, { EventType } from '@notifee/react-native';
 import { ThemeProvider, useTheme } from './src/core/theme/ThemeContext';
-import { AppNavigator } from './src/core/navigation/AppNavigator';
+import {
+  AppNavigator,
+  navigateFromNotification,
+} from './src/core/navigation/AppNavigator';
+import {
+  displayLocalNotification,
+  ensureNotificationChannel,
+  notificationService,
+  resolveNotificationNavigation,
+} from './src/core/notifications/notificationService';
 import { LoginScreen } from './src/features/auth/LoginScreen';
 import { SplashScreen } from './src/SplashScreen';
 import { authApi } from './src/features/auth/authService';
 import { setOnUnauthorizedHandler } from './src/core/api/client';
 import { csdToastConfig } from './src/core/ui/toastConfig';
+import { showSuccessToast } from './src/core/utils/toast';
 import { ForceUpdateModal } from './src/core/ui/ForceUpdateModal';
 import { NoConnectionOverlay } from './src/core/network/NoConnectionOverlay';
 
@@ -48,6 +66,7 @@ function MainApp() {
   // Auto-restore session & register global 401 Unauthorized listener
   useEffect(() => {
     let isMounted = true;
+    ensureNotificationChannel();
 
     // Global 401 session expiry handler
     setOnUnauthorizedHandler(() => {
@@ -73,6 +92,82 @@ function MainApp() {
       isMounted = false;
     };
   }, []);
+
+  // Push Notification lifecycle when authenticated
+  useEffect(() => {
+    if (!isLoggedIn) return;
+
+    notificationService.registerDeviceToken();
+    notificationService.refreshUnreadCount();
+
+    const handleNotificationTap = async (rawData?: Record<string, any> | null) => {
+      if (!rawData) return;
+      if (rawData.notification_id) {
+        notificationService.markAsRead(rawData.notification_id);
+      }
+      const target = resolveNotificationNavigation(rawData, currentUserRole);
+      if (target) {
+        setTimeout(() => {
+          navigateFromNotification(target.screen, target.params);
+        }, 350);
+      }
+    };
+
+    let unsubRefresh: (() => void) | undefined;
+    let unsubMessage: (() => void) | undefined;
+    let unsubOpened: (() => void) | undefined;
+    let unsubNotifee: (() => void) | undefined;
+
+    try {
+      const msgInstance = getMessaging();
+
+      unsubRefresh = onTokenRefresh(msgInstance, token => {
+        notificationService.registerDeviceToken(token);
+      });
+
+      unsubMessage = onMessage(msgInstance, async remoteMessage => {
+        console.log('[FCM FOREGROUND PUSH]', JSON.stringify(remoteMessage));
+        const pushTitle =
+          remoteMessage.notification?.title ||
+          (remoteMessage.data?.title as string) ||
+          'Notification';
+        const pushBody =
+          remoteMessage.notification?.body ||
+          (remoteMessage.data?.body as string) ||
+          'New alert received';
+        showSuccessToast(pushTitle, pushBody);
+        await displayLocalNotification(remoteMessage);
+        notificationService.incrementUnreadCount();
+      });
+
+      unsubOpened = onNotificationOpenedApp(msgInstance, remoteMessage => {
+        handleNotificationTap(remoteMessage?.data);
+      });
+
+      unsubNotifee = notifee.onForegroundEvent(({ type, detail }) => {
+        if (type === EventType.PRESS) {
+          handleNotificationTap(detail.notification?.data);
+        }
+      });
+
+      getInitialNotification(msgInstance)
+        .then(remoteMessage => {
+          if (remoteMessage?.data) {
+            handleNotificationTap(remoteMessage.data);
+          }
+        })
+        .catch(() => {});
+    } catch {
+      // Native Firebase/Notifee modules require app rebuild
+    }
+
+    return () => {
+      unsubRefresh?.();
+      unsubMessage?.();
+      unsubOpened?.();
+      unsubNotifee?.();
+    };
+  }, [isLoggedIn, currentUserRole]);
 
   // 1. Initial Splash Screen
   if (!isSplashDone) {
@@ -124,7 +219,8 @@ function MainApp() {
         <AppNavigator
           userRole={currentUserRole}
           userEmail={currentUserEmail}
-          onLogout={() => {
+          onLogout={async () => {
+            await notificationService.unregisterDeviceToken();
             authApi.logout();
             setIsLoggedIn(false);
           }}

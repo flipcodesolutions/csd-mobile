@@ -112,11 +112,17 @@ export const InsuranceRemindersScreen: React.FC = () => {
         });
 
         if (res && res.status) {
+          const isFiltered =
+            search.trim().length > 0 ||
+            Boolean(from) ||
+            Boolean(to);
           if (isLoadMore) {
             setRecords(prev => [...prev, ...res.data]);
           } else {
             setRecords(res.data);
-            setTotalCount(res.pagination.total);
+            if (!isFiltered) {
+              setTotalCount(res.pagination.total);
+            }
           }
           setPage(pageNumber);
           setHasMore(!!res.hasMore);

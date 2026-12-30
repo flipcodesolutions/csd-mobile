@@ -5,6 +5,7 @@ const KEYS = {
   USER_PROFILE: '@csd_user_profile',
   THEME_MODE: '@csd_theme_mode',
   SAVED_FILTERS: '@csd_saved_filters',
+  FCM_TOKEN: '@csd_fcm_token',
 } as const;
 
 export const appStorage = {
@@ -30,6 +31,31 @@ export const appStorage = {
       await AsyncStorage.removeItem(KEYS.AUTH_TOKEN);
     } catch (e) {
       console.warn('Failed to remove auth token:', e);
+    }
+  },
+
+  // FCM Device Token
+  saveFcmToken: async (token: string): Promise<void> => {
+    try {
+      await AsyncStorage.setItem(KEYS.FCM_TOKEN, token);
+    } catch (e) {
+      console.warn('Failed to save FCM token:', e);
+    }
+  },
+
+  getFcmToken: async (): Promise<string | null> => {
+    try {
+      return await AsyncStorage.getItem(KEYS.FCM_TOKEN);
+    } catch {
+      return null;
+    }
+  },
+
+  removeFcmToken: async (): Promise<void> => {
+    try {
+      await AsyncStorage.removeItem(KEYS.FCM_TOKEN);
+    } catch {
+      // ignore
     }
   },
 

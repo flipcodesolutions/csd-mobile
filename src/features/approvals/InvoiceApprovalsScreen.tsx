@@ -96,12 +96,26 @@ export const InvoiceApprovalsScreen: React.FC = () => {
         setPayments([]);
         return;
       }
-      const res = await dealService.getAllPayments({
+      const res: any = await dealService.getAllPayments({
         approval_stage: targetStage,
+        page: 1,
         per_page: 200,
       });
       const raw = res?.data?.data || res?.data || [];
-      const list = Array.isArray(raw) ? raw : [];
+      let list = Array.isArray(raw) ? raw : [];
+      const pag = res?.pagination || res?.data?.pagination || res?.meta;
+      const lastPage = Number(pag?.last_page || 1);
+      if (lastPage > 1) {
+        const rest = await Promise.all(
+          Array.from({ length: lastPage - 1 }, (_, i) => i + 2).map(p =>
+            dealService.getAllPayments({ approval_stage: targetStage, page: p, per_page: 200 }).catch(() => null),
+          ),
+        );
+        rest.forEach((r: any) => {
+          const items = r?.data?.data || r?.data;
+          if (Array.isArray(items)) list = [...list, ...items];
+        });
+      }
       const pending = list.filter((p: any) => {
         const st = String(p.approval_stage || '').toLowerCase();
         return st === targetStage;
