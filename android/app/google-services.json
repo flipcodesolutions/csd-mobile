@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "418917953793",
+    "project_id": "defence-autolink",
+    "storage_bucket": "defence-autolink.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:418917953793:android:c94599e3b74a4e31c5ab00",
+        "android_client_info": {
+          "package_name": "com.flipcode.defenceautolink"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCnCGPdSXXRNfjHygv3A0CbggvJuGVMLTE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
