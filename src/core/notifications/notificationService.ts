@@ -158,11 +158,16 @@ export const resolveNotificationNavigation = (
     mod === 'price_revision' ||
     mod === 'price_approval'
   ) {
+    if (type === 'discount_requested' || type === 'discount_admin_pending') {
+      if (role === 'Super Admin' || role === 'Sales Manager') {
+        return { screen: 'discount-approvals', params: { dealId, _ts: Date.now() } };
+      }
+    }
     if (
-      type === 'discount_requested' ||
-      type === 'discount_admin_pending' ||
       type === 'price_revision_requested' ||
-      type === 'price_revision_admin_pending'
+      type === 'price_revision_admin_pending' ||
+      mod === 'price_revision' ||
+      mod === 'price_approval'
     ) {
       if (role === 'Super Admin' || role === 'Sales Manager') {
         return { screen: 'price-approvals', params: { dealId, _ts: Date.now() } };
