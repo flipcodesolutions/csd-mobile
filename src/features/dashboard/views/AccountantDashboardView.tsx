@@ -8,18 +8,27 @@ import {
 } from 'react-native';
 import {
   CalendarCheck,
+  Check,
   CheckCircle2,
   CreditCard,
   FileText,
   IndianRupee,
   Receipt,
+  ShieldCheck,
   TrendingUp,
   User,
   Wallet,
+  X,
 } from 'lucide-react-native';
 import { api } from '../../../core/api/client';
 import { ScreenName } from '../../../core/navigation/Drawer';
+import {
+  extractApiErrorMessage,
+  getApiResponseError,
+} from '../../../core/utils/followUpOptions';
 import { triggerHaptic } from '../../../core/utils/haptics';
+import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
+import { dealService } from '../../deals/dealService';
 
 interface Props {
   onNavigate: (screen: ScreenName, params?: any) => void;
@@ -55,6 +64,67 @@ export const AccountantDashboardView: React.FC<Props> = ({
 }) => {
   const [stats, setStats] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [pendingInvoices, setPendingInvoices] = useState<any[]>([]);
+  const [isLoadingApprovals, setIsLoadingApprovals] = useState(true);
+  const [actioningInvoiceId, setActioningInvoiceId] = useState<number | null>(null);
+
+  const fetchPendingInvoices = useCallback(async () => {
+    setIsLoadingApprovals(true);
+    try {
+      const res = await dealService.getAllPayments({
+        approval_stage: 'accountant_pending',
+        per_page: 200,
+      });
+      const raw = res?.data?.data || res?.data || [];
+      const list = (Array.isArray(raw) ? raw : []).filter(
+        (p: any) => String(p.approval_stage || '').toLowerCase() === 'accountant_pending',
+      );
+      setPendingInvoices(list);
+    } catch {
+      setPendingInvoices([]);
+    } finally {
+      setIsLoadingApprovals(false);
+    }
+  }, []);
+
+  const handleInvoiceApprovalAction = async (
+    payment: any,
+    action: 'approve' | 'reject',
+  ) => {
+    if (actioningInvoiceId) return;
+    triggerHaptic(action === 'approve' ? 'impactMedium' : 'notificationWarning');
+    setActioningInvoiceId(payment.id);
+    try {
+      const res =
+        action === 'approve'
+          ? await dealService.approveInvoicePayment(payment.id)
+          : await dealService.rejectInvoicePayment(
+              payment.id,
+              'Invoice rejected by Accountant',
+            );
+      const apiErr = getApiResponseError(res, '');
+      if (res?.status === false || apiErr) {
+        showErrorToast('Action Failed', apiErr || `Could not ${action} invoice.`);
+        return;
+      }
+      showSuccessToast(
+        action === 'approve' ? 'Forwarded to Admin' : 'Rejected',
+        res?.message ||
+          (action === 'approve'
+            ? 'Invoice approved and forwarded to Admin!'
+            : 'Invoice rejected.'),
+      );
+      setPendingInvoices(prev => prev.filter(p => p.id !== payment.id));
+      fetchDashboardStats();
+    } catch (err: any) {
+      showErrorToast(
+        'Action Failed',
+        extractApiErrorMessage(err, `Failed to ${action} invoice.`),
+      );
+    } finally {
+      setActioningInvoiceId(null);
+    }
+  };
 
   const fetchDashboardStats = useCallback(async () => {
     setIsLoading(true);
@@ -79,7 +149,8 @@ export const AccountantDashboardView: React.FC<Props> = ({
 
   useEffect(() => {
     fetchDashboardStats();
-  }, [fetchDashboardStats, refreshTrigger]);
+    fetchPendingInvoices();
+  }, [fetchDashboardStats, fetchPendingInvoices, refreshTrigger]);
 
   const kpis = stats?.kpis || {};
   const pendingCustomers: any[] = stats?.pending_customers || [];
@@ -265,6 +336,181 @@ export const AccountantDashboardView: React.FC<Props> = ({
             </Text>
           </View>
         </View>
+      </View>
+
+      {/* 2.5 Pending Invoice Approvals (Latest 3 + View All) */}
+      <View style={styles.sectionCard}>
+        <View style={styles.cardHeaderRow}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+            <ShieldCheck size={16} color={THEME.info} strokeWidth={2.2} />
+            <Text style={styles.cardHeaderTitle}>Pending Invoice Approvals</Text>
+            <View
+              style={{
+                backgroundColor: THEME.warningBg,
+                paddingHorizontal: 7,
+                paddingVertical: 2,
+                borderRadius: 999,
+              }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '800', color: THEME.warning }}>
+                {pendingInvoices.length}
+              </Text>
+            </View>
+          </View>
+          <TouchableOpacity
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('invoice-approvals');
+            }}
+          >
+            <Text style={styles.viewAllText}>View All</Text>
+          </TouchableOpacity>
+        </View>
+
+        {isLoadingApprovals ? (
+          <View style={styles.emptyContainer}>
+            <ActivityIndicator size="small" color={THEME.primaryNavy} />
+          </View>
+        ) : pendingInvoices.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <CheckCircle2 size={24} color={THEME.success} />
+            <Text style={styles.emptySubtitle}>No pending invoice approvals.</Text>
+          </View>
+        ) : (
+          <View style={{ gap: 10 }}>
+            {pendingInvoices.slice(0, 3).map((pay: any) => {
+              const custName =
+                pay.deal?.customer_name ||
+                pay.lead?.name ||
+                pay.customer_name ||
+                'Customer';
+              const dealNo = pay.deal?.deal_number || '-';
+              const invNo =
+                pay.invoice_no || pay.receipt_number || `INV #${pay.id}`;
+              const isBusy = actioningInvoiceId === pay.id;
+
+              return (
+                <View
+                  key={pay.id}
+                  style={{
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: THEME.border,
+                    backgroundColor: '#F8FAFC',
+                    padding: 12,
+                    gap: 8,
+                  }}
+                >
+                  <View style={styles.rowBetween}>
+                    <Text
+                      style={[styles.itemTitle, { flex: 1, marginRight: 8 }]}
+                      numberOfLines={1}
+                    >
+                      {custName}
+                    </Text>
+                    <View
+                      style={{
+                        backgroundColor: THEME.warningBg,
+                        paddingHorizontal: 8,
+                        paddingVertical: 2,
+                        borderRadius: 6,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: '700',
+                          color: THEME.textPrimary,
+                        }}
+                      >
+                        {invNo}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.rowBetween}>
+                    <Text style={{ fontSize: 12, color: THEME.textMuted }}>
+                      {dealNo} • {pay.payment_mode || 'Payment'}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 14,
+                        fontWeight: '800',
+                        color: THEME.success,
+                      }}
+                    >
+                      {formatINR(pay.amount)}
+                    </Text>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 2 }}>
+                    <TouchableOpacity
+                      style={{
+                        flex: 1,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        backgroundColor: '#58632A',
+                        paddingVertical: 9,
+                        borderRadius: 8,
+                      }}
+                      disabled={isBusy}
+                      onPress={() => handleInvoiceApprovalAction(pay, 'approve')}
+                      activeOpacity={0.8}
+                    >
+                      {isBusy ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <>
+                          <Check size={14} color="#FFFFFF" strokeWidth={2.5} />
+                          <Text
+                            style={{
+                              color: '#FFFFFF',
+                              fontSize: 12.5,
+                              fontWeight: '700',
+                            }}
+                          >
+                            Approve
+                          </Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={{
+                        flex: 1,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        backgroundColor: '#FFFFFF',
+                        borderWidth: 1,
+                        borderColor: '#FECACA',
+                        paddingVertical: 9,
+                        borderRadius: 8,
+                      }}
+                      disabled={isBusy}
+                      onPress={() => handleInvoiceApprovalAction(pay, 'reject')}
+                      activeOpacity={0.8}
+                    >
+                      <X size={14} color={THEME.danger} strokeWidth={2.2} />
+                      <Text
+                        style={{
+                          color: THEME.danger,
+                          fontSize: 12.5,
+                          fontWeight: '700',
+                        }}
+                      >
+                        Reject
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
       </View>
 
       {/* 3. Showroom Expense Breakdown */}

@@ -51,6 +51,7 @@ export const FieldValidationTip: React.FC<FieldValidationTipProps> = ({ message 
 const styles = StyleSheet.create({
   wrapper: {
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     marginTop: 4,
   },
   arrow: {
@@ -66,6 +67,7 @@ const styles = StyleSheet.create({
   bubble: {
     flexDirection: 'row',
     alignItems: 'center',
+    maxWidth: '100%',
     gap: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -94,6 +96,7 @@ const styles = StyleSheet.create({
   message: {
     fontSize: 11.5,
     fontWeight: '600',
+    flexShrink: 1,
   },
 });
 

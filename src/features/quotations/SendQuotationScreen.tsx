@@ -19,10 +19,14 @@ export const SendQuotationScreen: React.FC<SendQuotationScreenProps> = ({
   navigation,
 }) => {
   const [activeView, setActiveView] = useState<'builder' | 'archive'>(initialTab);
+  const [builderLeadId, setBuilderLeadId] = useState<number | undefined>(
+    route?.params?.leadId || prefilledLeadId,
+  );
 
   const effectiveLeadId = route?.params?.leadId || prefilledLeadId;
 
   useEffect(() => {
+    setBuilderLeadId(effectiveLeadId);
     setActiveView(effectiveLeadId ? 'builder' : initialTab);
   }, [effectiveLeadId, initialTab]);
 
@@ -31,11 +35,14 @@ export const SendQuotationScreen: React.FC<SendQuotationScreenProps> = ({
       {activeView === 'builder' ? (
         <CreateQuotationScreen
           onNavigateToArchive={() => setActiveView('archive')}
-          prefilledLeadId={effectiveLeadId}
+          prefilledLeadId={builderLeadId}
         />
       ) : (
         <QuotationsListScreen
-          onNavigateToCreate={() => setActiveView('builder')}
+          onNavigateToCreate={(leadId?: number) => {
+            setBuilderLeadId(leadId);
+            setActiveView('builder');
+          }}
           onOpenDrawer={onOpenDrawer}
         />
       )}

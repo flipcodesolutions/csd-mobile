@@ -42,7 +42,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
 import { appStorage } from '../../../core/storage/storage';
-import { isSuperAdminRole } from '../../../core/utils/roleUtils';
+import { isSuperAdminRole, normalizeAppRole } from '../../../core/utils/roleUtils';
 import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
 import { CustomerLead, isLeadBookingDone } from '../types';
 import { leadApi } from '../leadService';
@@ -64,7 +64,7 @@ interface LeadProfileModalProps {
   lead: CustomerLead | null;
   onClose: () => void;
   onCall: (phone: string) => void;
-  onConvertToDeal: (lead: CustomerLead) => void;
+  onConvertToDeal?: (lead: CustomerLead) => void;
   onLogFollowUp?: (lead: CustomerLead) => void;
   onSendQuotation?: (lead: CustomerLead) => void;
   onEditLead?: (lead: CustomerLead) => void;
@@ -525,13 +525,15 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
                 <Text style={styles.actionBtnHeaderText}>Create Quotation</Text>
               </TouchableOpacity>
 
-              {!isBookingDone && (
+              {!isBookingDone &&
+                normalizeAppRole(userRole || storedRole) !== 'Accountant' &&
+                Boolean(onConvertToDeal) && (
                 <TouchableOpacity
                   style={[styles.actionBtnHeader, { backgroundColor: '#16A34A' }]}
                   onPress={() => {
                     triggerHaptic('selection');
                     onClose();
-                    onConvertToDeal(lead);
+                    onConvertToDeal?.(lead);
                   }}
                 >
                   <Award size={12} color="#FFFFFF" strokeWidth={2.2} />
@@ -1387,12 +1389,14 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
                       >
                         No deal or booking created for this customer yet.
                       </Text>
-                      {!isBookingDone && (
+                      {!isBookingDone &&
+                        normalizeAppRole(userRole || storedRole) !== 'Accountant' &&
+                        Boolean(onConvertToDeal) && (
                         <TouchableOpacity
                           style={[styles.checkPendingInsuranceBtn, { marginTop: 10 }]}
                           onPress={() => {
                             onClose();
-                            onConvertToDeal(lead);
+                            onConvertToDeal?.(lead);
                           }}
                           activeOpacity={0.8}
                         >

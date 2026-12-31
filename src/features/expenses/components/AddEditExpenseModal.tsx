@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { launchImageLibrary } from 'react-native-image-picker';
 import {
   Calendar,
   Check,
@@ -20,9 +21,11 @@ import {
   CreditCard,
   FileText,
   Info,
+  Paperclip,
   Receipt,
   Search,
   ShieldCheck,
+  Upload,
   Wallet,
   X,
 } from 'lucide-react-native';
@@ -51,7 +54,7 @@ interface AddEditExpenseModalProps {
   categories: ExpenseCategory[];
   loggedInUserName?: string;
   onClose: () => void;
-  onSubmit: (payload: CreateExpensePayload | UpdateExpensePayload, isEdit: boolean) => Promise<void>;
+  onSubmit: (payload: CreateExpensePayload | UpdateExpensePayload | FormData, isEdit: boolean) => Promise<void>;
 }
 
 export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
@@ -97,10 +100,15 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
   const [amount, setAmount] = useState('');
   const [invoiceNo, setInvoiceNo] = useState('');
   const [partyName, setPartyName] = useState('');
-  const [payBy, setPayBy] = useState(loggedInUserName);
+  const [payBy, setPayBy] = useState('');
   const [paymentType, setPaymentType] = useState<'Online' | 'Offline'>('Online');
   const [referenceNo, setReferenceNo] = useState('');
   const [remark, setRemark] = useState('');
+  const [attachmentFile, setAttachmentFile] = useState<{
+    uri: string;
+    type: string;
+    name: string;
+  } | null>(null);
   const [expenseDate, setExpenseDate] = useState(() => {
     const today = new Date();
     const dd = String(today.getDate()).padStart(2, '0');
@@ -212,11 +220,12 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
         setAmount(String(editingItem.amount || ''));
         setInvoiceNo(editingItem.invoice_no || editingItem.reference_no || '');
         setPartyName(editingItem.party_name || editingItem.description || '');
-        setPayBy(editingItem.pay_by || loggedInUserName);
+        setPayBy(editingItem.pay_by || '');
         setPaymentType(editingItem.payment_type || (editingItem.payment_method === 'Cash' ? 'Offline' : 'Online'));
         setReferenceNo(editingItem.reference_no || '');
         setRemark(editingItem.remark || '');
         setExpenseDate(toDisplayDate(editingItem.date || editingItem.expense_date));
+        setAttachmentFile(null);
       } else {
         setSelectedCatId(null);
         setTitle('');
@@ -228,6 +237,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
         setReferenceNo('');
         setRemark('');
         setExpenseDate(toDisplayDate(null));
+        setAttachmentFile(null);
       }
       setFormError(null);
       setFieldErrors({});
@@ -294,10 +304,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
     if (!catId) return;
     const isoDate = toIsoDate(expenseDate);
 
-    // Matches exact description structure from web ERP: "Party Name - Remark / Invoice"
-    const descriptionText = partyName.trim()
-      ? `${partyName.trim()}${remark.trim() ? ` - ${remark.trim()}` : ''}`
-      : (remark.trim() || title.trim());
+    const descriptionText = partyName.trim() || remark.trim() || title.trim();
 
     const payload: CreateExpensePayload = {
       expense_date: isoDate,
@@ -310,9 +317,25 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
       status: 'Paid',
     };
 
+    let submitPayload: CreateExpensePayload | FormData = payload;
+    if (attachmentFile) {
+      const fd = new FormData();
+      Object.entries(payload).forEach(([k, v]) => {
+        if (v !== null && v !== undefined) {
+          fd.append(k, String(v));
+        }
+      });
+      fd.append('attachment', {
+        uri: attachmentFile.uri,
+        type: attachmentFile.type || 'image/jpeg',
+        name: attachmentFile.name || `bill_${Date.now()}.jpg`,
+      } as any);
+      submitPayload = fd;
+    }
+
     try {
       setIsSubmitting(true);
-      const res: any = await onSubmit(payload, Boolean(editingItem));
+      const res: any = await onSubmit(submitPayload, Boolean(editingItem));
       const apiErr = getApiResponseError(
         res,
         editingItem ? 'Failed to update expense.' : 'Failed to record expense.'
@@ -612,7 +635,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                 rowYRef.current.row3 = e.nativeEvent.layout.y;
               }}
             >
-              {/* Party / Vendor Name */}
+              {/* Remark */}
               <View style={styles.fieldCol}>
                 <Text
                   style={[
@@ -620,7 +643,7 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                     { color: isDark ? '#E2E8F0' : '#1E293B' },
                   ]}
                 >
-                  Party / Vendor Name <Text style={styles.required}>*</Text>
+                  Remark <Text style={styles.required}>*</Text>
                 </Text>
                 <TextInput
                   style={[
@@ -632,6 +655,8 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                     },
                   ]}
                   value={partyName}
+                  placeholder="Enter remark..."
+                  placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
                   onChangeText={(val) => {
                     setPartyName(val);
                     clearFieldError('partyName');
@@ -642,34 +667,26 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
 
               {/* Pay By */}
               <View style={styles.fieldCol}>
-                <View style={styles.labelWithBadgeRow}>
-                  <Text
-                    style={[
-                      styles.fieldLabel,
-                      { color: isDark ? '#E2E8F0' : '#1E293B' },
-                    ]}
-                  >
-                    Pay By <Text style={styles.required}>*</Text>
-                  </Text>
-                  <View
-                    style={[
-                      styles.autoBadge,
-                      { backgroundColor: isDark ? '#0F172A' : '#E0F2FE' },
-                    ]}
-                  >
-                    <Text style={styles.autoBadgeText}>Auto-Detected</Text>
-                  </View>
-                </View>
+                <Text
+                  style={[
+                    styles.fieldLabel,
+                    { color: isDark ? '#E2E8F0' : '#1E293B' },
+                  ]}
+                >
+                  Pay By <Text style={styles.required}>*</Text>
+                </Text>
                 <TextInput
                   style={[
                     styles.textInput,
                     {
-                      backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
-                      borderColor: getFieldBorderColor(fieldErrors.payBy, '#E2E8F0', '#1E293B'),
-                      color: isDark ? '#94A3B8' : '#475569',
+                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                      borderColor: getFieldBorderColor(fieldErrors.payBy),
+                      color: isDark ? '#F1F5F9' : '#0F172A',
                     },
                   ]}
                   value={payBy}
+                  placeholder="Enter person name..."
+                  placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
                   onChangeText={(val) => {
                     setPayBy(val);
                     clearFieldError('payBy');
@@ -878,6 +895,104 @@ export const AddEditExpenseModal: React.FC<AddEditExpenseModalProps> = ({
                 </View>
               </View>
             )}
+
+            {/* Bill / Receipt Attachment Upload */}
+            <View style={{ marginTop: 14, marginBottom: 6 }}>
+              <Text
+                style={[
+                  styles.fieldLabel,
+                  { color: isDark ? '#E2E8F0' : '#1E293B' },
+                ]}
+              >
+                Bill / Receipt Attachment (Optional)
+              </Text>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  marginTop: 6,
+                }}
+              >
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderStyle: 'dashed',
+                    borderColor: attachmentFile ? colors.primary : isDark ? '#334155' : '#CBD5E1',
+                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                  }}
+                  onPress={async () => {
+                    triggerHaptic('selection');
+                    try {
+                      const res = await launchImageLibrary({
+                        mediaType: 'photo',
+                        quality: 0.8,
+                        selectionLimit: 1,
+                      });
+                      const asset = res?.assets?.[0];
+                      if (asset?.uri) {
+                        setAttachmentFile({
+                          uri: asset.uri,
+                          type: asset.type || 'image/jpeg',
+                          name: asset.fileName || `bill_${Date.now()}.jpg`,
+                        });
+                      }
+                    } catch (err) {
+                      showErrorToast('Upload Error', 'Could not open photo library.');
+                    }
+                  }}
+                  activeOpacity={0.75}
+                >
+                  <Upload size={16} color={colors.primary} />
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontSize: 13,
+                      fontWeight: '600',
+                      color: attachmentFile
+                        ? colors.primary
+                        : isDark
+                          ? '#94A3B8'
+                          : '#64748B',
+                    }}
+                    numberOfLines={1}
+                  >
+                    {attachmentFile
+                      ? attachmentFile.name
+                      : editingItem?.attachment
+                        ? 'Replace existing bill photo'
+                        : 'Choose Bill / Receipt Photo'}
+                  </Text>
+                </TouchableOpacity>
+                {attachmentFile && (
+                  <TouchableOpacity
+                    onPress={() => setAttachmentFile(null)}
+                    style={{
+                      padding: 10,
+                      borderRadius: 10,
+                      backgroundColor: isDark ? '#334155' : '#FEE2E2',
+                    }}
+                  >
+                    <X size={16} color="#DC2626" />
+                  </TouchableOpacity>
+                )}
+              </View>
+              {editingItem?.attachment && !attachmentFile ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 }}>
+                  <Paperclip size={12} color={colors.primary} />
+                  <Text style={{ fontSize: 11.5, color: colors.primary, fontWeight: '600' }}>
+                    Existing bill attached
+                  </Text>
+                </View>
+              ) : null}
+            </View>
           </ScrollView>
 
           {/* Modal Footer */}

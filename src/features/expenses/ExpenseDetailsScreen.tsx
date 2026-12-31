@@ -194,7 +194,7 @@ export const ExpenseDetailsScreen: React.FC<ExpenseDetailsScreenProps> = ({
 
   // Add / Edit submission
   const handleSubmitExpense = async (
-    payload: CreateExpensePayload | UpdateExpensePayload,
+    payload: CreateExpensePayload | UpdateExpensePayload | FormData,
     isEdit: boolean,
   ) => {
     const res =

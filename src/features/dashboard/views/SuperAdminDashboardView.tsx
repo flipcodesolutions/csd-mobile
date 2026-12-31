@@ -31,6 +31,7 @@ import {
 } from '../../../core/utils/followUpOptions';
 import { showErrorToast, showSuccessToast } from '../../../core/utils/toast';
 import { ScreenName } from '../../../core/navigation/Drawer';
+import { dealService } from '../../deals/dealService';
 import { BookingKpiCards } from '../components/BookingKpiCards';
 
 // Design System Tokens (matching Web Admin panel)
@@ -217,6 +218,8 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
     useState<PipelineStage[]>(DEFAULT_PIPELINE);
   const [approvals, setApprovals] =
     useState<PendingApproval[]>(DEFAULT_APPROVALS);
+  const [priceApprovals, setPriceApprovals] = useState<any[]>([]);
+  const [invoiceApprovals, setInvoiceApprovals] = useState<any[]>([]);
   const [deliveries, setDeliveries] =
     useState<UpcomingDelivery[]>(DEFAULT_DELIVERIES);
   const [activities, setActivities] =
@@ -259,10 +262,11 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
     }
 
     try {
-      // 1. Single API Call: GET /api/dashboard/stats & GET /api/discount-approvals/pending
-      const [statsRes, approvalsRes] = await Promise.allSettled([
+      const [statsRes, approvalsRes, priceRes, invoiceRes] = await Promise.allSettled([
         api.get('/dashboard/stats'),
         api.get('/discount-approvals/pending'),
+        dealService.getAll({ price_revision_status: 'admin_pending', per_page: 200 }),
+        dealService.getAllPayments({ approval_stage: 'admin_pending', per_page: 200 }),
       ]);
 
       if (statsRes.status === 'fulfilled' && statsRes.value?.data) {
@@ -455,7 +459,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
               total_amount:
                 item.total_amount != null ? Number(item.total_amount) : undefined,
               reason: item.reason || item.notes || 'Approval requested',
-              requested_by:
+            requested_by:
                 item.requested_by_name ||
                 item.requested_by ||
                 item.user?.name ||
@@ -468,7 +472,29 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
               requested_by_name: item.requested_by_name || null,
             })),
           );
+        } else {
+          setApprovals([]);
         }
+      }
+
+      if (priceRes.status === 'fulfilled') {
+        const rawP = priceRes.value?.data?.data || priceRes.value?.data || [];
+        const pList = (Array.isArray(rawP) ? rawP : []).filter(
+          (d: any) => String(d.price_revision_status || '').toLowerCase() === 'admin_pending',
+        );
+        setPriceApprovals(pList);
+      } else {
+        setPriceApprovals([]);
+      }
+
+      if (invoiceRes.status === 'fulfilled') {
+        const rawI = invoiceRes.value?.data?.data || invoiceRes.value?.data || [];
+        const iList = (Array.isArray(rawI) ? rawI : []).filter(
+          (p: any) => String(p.approval_stage || '').toLowerCase() === 'admin_pending',
+        );
+        setInvoiceApprovals(iList);
+      } else {
+        setInvoiceApprovals([]);
       }
     } catch (error) {
       console.log('Dashboard stats fetch fallback to local defaults:', error);
@@ -859,7 +885,7 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
         </ScrollView>
       </View>
 
-      {/* 5. Pending Approvals Queue */}
+      {/* 5. Pending Approvals Queue (Discount, Update Price, Invoice Approvals) */}
       <View style={styles.sectionCard}>
         <View style={styles.cardHeaderRow}>
           <View style={styles.cardHeaderTitleGroup}>
@@ -868,28 +894,60 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
           </View>
           <View style={[styles.kpiBadge, { backgroundColor: THEME.dangerBg }]}>
             <Text style={[styles.kpiBadgeText, { color: THEME.danger }]}>
-              {approvals.length} pending
+              {approvals.length + priceApprovals.length + invoiceApprovals.length} pending
             </Text>
           </View>
         </View>
 
+        {/* Sub-section 1: Discount Approvals Header */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingBottom: 8,
+            marginBottom: 8,
+            borderBottomWidth: 1,
+            borderBottomColor: THEME.borderLight,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: THEME.textPrimary }}>
+              Discount Approvals
+            </Text>
+            <View style={{ backgroundColor: '#FEE2E2', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 }}>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#DC2626' }}>
+                {approvals.length}
+              </Text>
+            </View>
+          </View>
+          <TouchableOpacity
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('discount-approvals');
+            }}
+            style={styles.viewAllRow}
+          >
+            <Text style={styles.viewAllText}>View All</Text>
+            <ArrowRight size={12} color={THEME.info} />
+          </TouchableOpacity>
+        </View>
+
         {approvals.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <CheckCircle2 size={32} color={THEME.success} strokeWidth={2} />
-            <Text style={styles.emptyTitle}>All Approvals Cleared</Text>
+          <View style={{ paddingVertical: 10, alignItems: 'center' }}>
             <Text style={styles.emptySubtitle}>
-              No pending discount or sourcing approvals.
+              No pending discount approvals.
             </Text>
           </View>
         ) : (
-          approvals.map((item, index) => {
+          approvals.slice(0, 3).map((item, index) => {
             const isProcessing = actionLoadingId === item.id;
             return (
               <View
                 key={item.id}
                 style={[
                   styles.approvalItem,
-                  index < approvals.length - 1 && styles.approvalItemBorder,
+                  index < Math.min(approvals.length, 3) - 1 && styles.approvalItemBorder,
                 ]}
               >
                 {/* Top: Customer & Vehicle + Request Type Badge */}
@@ -1037,6 +1095,242 @@ export const SuperAdminDashboardView: React.FC<Props> = ({
                     onPress={() => handleApprovalAction(item.id, 'reject')}
                     disabled={isProcessing}
                     activeOpacity={0.8}
+                  >
+                    <X size={14} color={THEME.danger} strokeWidth={2.2} />
+                    <Text style={styles.rejectBtnText}>Reject</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })
+        )}
+
+        {/* Sub-section 2: Update Price Approvals (Latest 3) */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingTop: 12,
+            paddingBottom: 8,
+            marginTop: 8,
+            marginBottom: 8,
+            borderTopWidth: 1,
+            borderBottomWidth: 1,
+            borderColor: THEME.borderLight,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: THEME.textPrimary }}>
+              Update Price Approvals
+            </Text>
+            <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 }}>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#D97706' }}>
+                {priceApprovals.length}
+              </Text>
+            </View>
+          </View>
+          <TouchableOpacity
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('price-approvals');
+            }}
+            style={styles.viewAllRow}
+          >
+            <Text style={styles.viewAllText}>View All</Text>
+            <ArrowRight size={12} color={THEME.info} />
+          </TouchableOpacity>
+        </View>
+
+        {priceApprovals.length === 0 ? (
+          <View style={{ paddingVertical: 10, alignItems: 'center' }}>
+            <Text style={styles.emptySubtitle}>No pending price revision approvals.</Text>
+          </View>
+        ) : (
+          priceApprovals.slice(0, 3).map((deal: any, idx: number) => {
+            const busy = actionLoadingId === `price-${deal.id}`;
+            return (
+              <View
+                key={`price-${deal.id}`}
+                style={[
+                  styles.approvalItem,
+                  idx < Math.min(priceApprovals.length, 3) - 1 && styles.approvalItemBorder,
+                ]}
+              >
+                <View style={styles.approvalTopRow}>
+                  <View style={styles.itemTextContainer}>
+                    <Text style={styles.approvalCustomer}>
+                      {deal.customer_name || 'Customer'}
+                    </Text>
+                    <Text style={styles.approvalVehicle}>
+                      {deal.deal_number} • {deal.model_variant || 'Vehicle'}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: THEME.primaryNavy }}>
+                    ₹{Math.round(Number(deal.pending_total_amount || deal.net_amount || 0)).toLocaleString('en-IN')}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+                  <TouchableOpacity
+                    style={[styles.approvalBtn, styles.approveBtn]}
+                    disabled={busy}
+                    onPress={async () => {
+                      setActionLoadingId(`price-${deal.id}`);
+                      try {
+                        const r = await dealService.approvePriceRevision(deal.id);
+                        if (r?.status === false) {
+                          showErrorToast('Failed', r?.message || 'Could not approve price.');
+                        } else {
+                          showSuccessToast('Approved', r?.message || 'Price revision approved.');
+                          setPriceApprovals(prev => prev.filter(p => p.id !== deal.id));
+                        }
+                      } catch (err: any) {
+                        showErrorToast('Failed', extractApiErrorMessage(err, 'Could not approve price.'));
+                      } finally {
+                        setActionLoadingId(null);
+                      }
+                    }}
+                  >
+                    <Check size={14} color="#FFFFFF" strokeWidth={2.5} />
+                    <Text style={styles.approveBtnText}>Approve</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.approvalBtn, styles.rejectBtn]}
+                    disabled={busy}
+                    onPress={async () => {
+                      setActionLoadingId(`price-${deal.id}`);
+                      try {
+                        const r = await dealService.rejectPriceRevision(deal.id, 'Rejected from dashboard');
+                        if (r?.status === false) {
+                          showErrorToast('Failed', r?.message || 'Could not reject price.');
+                        } else {
+                          showSuccessToast('Rejected', r?.message || 'Price revision rejected.');
+                          setPriceApprovals(prev => prev.filter(p => p.id !== deal.id));
+                        }
+                      } catch (err: any) {
+                        showErrorToast('Failed', extractApiErrorMessage(err, 'Could not reject price.'));
+                      } finally {
+                        setActionLoadingId(null);
+                      }
+                    }}
+                  >
+                    <X size={14} color={THEME.danger} strokeWidth={2.2} />
+                    <Text style={styles.rejectBtnText}>Reject</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })
+        )}
+
+        {/* Sub-section 3: Generate Invoice Approvals (Latest 3) */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingTop: 12,
+            paddingBottom: 8,
+            marginTop: 8,
+            marginBottom: 8,
+            borderTopWidth: 1,
+            borderBottomWidth: 1,
+            borderColor: THEME.borderLight,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: THEME.textPrimary }}>
+              Generate Invoice Approvals
+            </Text>
+            <View style={{ backgroundColor: '#E0F2FE', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 }}>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#0284C7' }}>
+                {invoiceApprovals.length}
+              </Text>
+            </View>
+          </View>
+          <TouchableOpacity
+            onPress={() => {
+              triggerHaptic('impactLight');
+              onNavigate('invoice-approvals');
+            }}
+            style={styles.viewAllRow}
+          >
+            <Text style={styles.viewAllText}>View All</Text>
+            <ArrowRight size={12} color={THEME.info} />
+          </TouchableOpacity>
+        </View>
+
+        {invoiceApprovals.length === 0 ? (
+          <View style={{ paddingVertical: 10, alignItems: 'center' }}>
+            <Text style={styles.emptySubtitle}>No pending invoice approvals.</Text>
+          </View>
+        ) : (
+          invoiceApprovals.slice(0, 3).map((pay: any, idx: number) => {
+            const busy = actionLoadingId === `inv-${pay.id}`;
+            return (
+              <View
+                key={`inv-${pay.id}`}
+                style={[
+                  styles.approvalItem,
+                  idx < Math.min(invoiceApprovals.length, 3) - 1 && styles.approvalItemBorder,
+                ]}
+              >
+                <View style={styles.approvalTopRow}>
+                  <View style={styles.itemTextContainer}>
+                    <Text style={styles.approvalCustomer}>
+                      {pay.deal?.lead?.name || pay.customer_name || 'Customer'}
+                    </Text>
+                    <Text style={styles.approvalVehicle}>
+                      {pay.invoice_no || pay.receipt_number || `INV #${pay.id}`}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: THEME.success }}>
+                    ₹{Math.round(Number(pay.amount || 0)).toLocaleString('en-IN')}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+                  <TouchableOpacity
+                    style={[styles.approvalBtn, styles.approveBtn]}
+                    disabled={busy}
+                    onPress={async () => {
+                      setActionLoadingId(`inv-${pay.id}`);
+                      try {
+                        const r = await dealService.approveInvoicePayment(pay.id);
+                        if (r?.status === false) {
+                          showErrorToast('Failed', r?.message || 'Could not approve invoice.');
+                        } else {
+                          showSuccessToast('Approved', r?.message || 'Invoice approved.');
+                          setInvoiceApprovals(prev => prev.filter(p => p.id !== pay.id));
+                        }
+                      } catch (err: any) {
+                        showErrorToast('Failed', extractApiErrorMessage(err, 'Could not approve invoice.'));
+                      } finally {
+                        setActionLoadingId(null);
+                      }
+                    }}
+                  >
+                    <Check size={14} color="#FFFFFF" strokeWidth={2.5} />
+                    <Text style={styles.approveBtnText}>Approve</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.approvalBtn, styles.rejectBtn]}
+                    disabled={busy}
+                    onPress={async () => {
+                      setActionLoadingId(`inv-${pay.id}`);
+                      try {
+                        const r = await dealService.rejectInvoicePayment(pay.id, 'Rejected from dashboard');
+                        if (r?.status === false) {
+                          showErrorToast('Failed', r?.message || 'Could not reject invoice.');
+                        } else {
+                          showSuccessToast('Rejected', r?.message || 'Invoice rejected.');
+                          setInvoiceApprovals(prev => prev.filter(p => p.id !== pay.id));
+                        }
+                      } catch (err: any) {
+                        showErrorToast('Failed', extractApiErrorMessage(err, 'Could not reject invoice.'));
+                      } finally {
+                        setActionLoadingId(null);
+                      }
+                    }}
                   >
                     <X size={14} color={THEME.danger} strokeWidth={2.2} />
                     <Text style={styles.rejectBtnText}>Reject</Text>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Modal,
   Platform,
   ScrollView,
@@ -19,6 +20,7 @@ import {
   FileDown,
   FileText,
   Globe,
+  Paperclip,
   Pencil,
   Receipt,
   Tag,
@@ -285,7 +287,7 @@ export const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                 },
               ]}
             >
-              <Text style={styles.detailLabel}>PARTY / VENDOR NAME</Text>
+              <Text style={styles.detailLabel}>REMARK</Text>
               <Text
                 style={[
                   styles.partyNameText,
@@ -373,6 +375,39 @@ export const ExpenseDetailModal: React.FC<ExpenseDetailModalProps> = ({
                 </Text>
               </View>
             </View>
+
+            {/* Bill / Receipt Attachment */}
+            {item.attachment ? (
+              <TouchableOpacity
+                style={[
+                  styles.fullWidthBox,
+                  {
+                    backgroundColor: isDark ? '#1E293B' : '#EFF3DF',
+                    borderColor: isDark ? '#334155' : '#DCE9A2',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  },
+                ]}
+                onPress={() => {
+                  const url = expenseService.getAttachmentUrl(item.attachment, item.id);
+                  if (url) {
+                    Linking.openURL(url).catch(() =>
+                      showErrorToast('Error', 'Unable to open bill attachment.'),
+                    );
+                  }
+                }}
+                activeOpacity={0.75}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Paperclip size={15} color={colors.primary} />
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: colors.primary }}>
+                    View Uploaded Bill / Receipt
+                  </Text>
+                </View>
+                <Download size={15} color={colors.primary} />
+              </TouchableOpacity>
+            ) : null}
           </ScrollView>
 
           {/* Footer Actions */}

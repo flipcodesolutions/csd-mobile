@@ -174,10 +174,44 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
     }
     setFieldErrors({});
 
+    const todayStr = new Date().toISOString().split('T')[0];
+    const nowTime = getCurrentTimeHHMM();
+    const followUpDateVal = interactionDate || todayStr;
+    const followUpTimeVal = toTimeInputValue(interactionTime, nowTime);
+
+    if (followUpDateVal === todayStr && followUpTimeVal < nowTime) {
+      const msg = "Follow Up Time cannot be in the past for today's date.";
+      setFieldErrors((prev) => ({ ...prev, interactionTime: msg }));
+      triggerHaptic('notificationWarning');
+      return;
+    }
+
+    const minNextDate = followUpDateVal > todayStr ? followUpDateVal : todayStr;
+    if (nextActionDate && nextActionDate < minNextDate) {
+      const msg = 'Next Follow Up Date cannot be earlier than Follow Up Date or today.';
+      setFieldErrors((prev) => ({ ...prev, nextActionDate: msg }));
+      triggerHaptic('notificationWarning');
+      return;
+    }
+
+    if (nextActionDate) {
+      const nextTimeVal = toTimeInputValue(nextActionTime, nowTime);
+      if (nextActionDate === todayStr && nextTimeVal < nowTime) {
+        const msg = "Next Follow Up Time cannot be in the past for today's date.";
+        setFieldErrors((prev) => ({ ...prev, nextActionTime: msg }));
+        triggerHaptic('notificationWarning');
+        return;
+      }
+      if (nextActionDate === followUpDateVal && nextTimeVal < followUpTimeVal) {
+        const msg = 'Next Follow Up Time cannot be earlier than Follow Up Time.';
+        setFieldErrors((prev) => ({ ...prev, nextActionTime: msg }));
+        triggerHaptic('notificationWarning');
+        return;
+      }
+    }
+
     try {
       setIsSubmitting(true);
-      const followUpDateVal = interactionDate;
-      const followUpTimeVal = toTimeInputValue(interactionTime, getCurrentTimeHHMM());
       await onSubmit(lead.id, {
         lead_id: lead.id,
         type: interactionType || 'Telephonic',
@@ -430,7 +464,11 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
                     styles.input,
                     {
                       backgroundColor: isDark ? '#101726' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                      borderColor: fieldErrors.interactionTime
+                        ? '#EA580C'
+                        : isDark
+                        ? '#1E293B'
+                        : '#CBD5E1',
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -454,6 +492,7 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
                   </Text>
                   <Clock size={16} color={colors.primary} />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.interactionTime} />
               </View>
             </View>
 
@@ -502,7 +541,11 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
                     styles.input,
                     {
                       backgroundColor: isDark ? '#101726' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                      borderColor: fieldErrors.nextActionTime
+                        ? '#EA580C'
+                        : isDark
+                        ? '#1E293B'
+                        : '#CBD5E1',
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -526,6 +569,7 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
                   </Text>
                   <Clock size={16} color={colors.primary} />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.nextActionTime} />
               </View>
             </View>
 
@@ -697,10 +741,38 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
         }
         onClose={() => setTimePickerTarget(null)}
         onSelectTime={(formattedTime) => {
+          const todayStr = new Date().toISOString().split('T')[0];
+          const nowTime = getCurrentTimeHHMM();
+          const picked = toTimeInputValue(formattedTime, nowTime);
           if (timePickerTarget === 'interaction') {
-            setInteractionTime(formattedTime);
+            if ((interactionDate || todayStr) === todayStr && picked < nowTime) {
+              setFieldErrors((prev) => ({
+                ...prev,
+                interactionTime: "Follow Up Time cannot be in the past for today's date.",
+              }));
+              triggerHaptic('notificationWarning');
+              setInteractionTime(nowTime);
+            } else {
+              setFieldErrors((prev) => ({ ...prev, interactionTime: '' }));
+              setInteractionTime(picked);
+            }
           } else if (timePickerTarget === 'nextAction') {
-            setNextActionTime(formattedTime);
+            let minT = nextActionDate === todayStr ? nowTime : '';
+            if (nextActionDate && nextActionDate === interactionDate) {
+              const intT = toTimeInputValue(interactionTime, nowTime);
+              if (!minT || intT > minT) minT = intT;
+            }
+            if (minT && picked < minT) {
+              setFieldErrors((prev) => ({
+                ...prev,
+                nextActionTime: 'Next Follow Up Time cannot be earlier than current/follow-up time.',
+              }));
+              triggerHaptic('notificationWarning');
+              setNextActionTime(minT);
+            } else {
+              setFieldErrors((prev) => ({ ...prev, nextActionTime: '' }));
+              setNextActionTime(picked);
+            }
           }
           setTimePickerTarget(null);
         }}
@@ -718,13 +790,15 @@ export const FollowUpModal: React.FC<FollowUpModalProps> = ({
           datePickerTarget === 'interaction' ? interactionDate : nextActionDate
         }
         allowFuture={true}
-        allowPast={datePickerTarget === 'interaction'}
+        allowPast={false}
         onClose={() => setDatePickerTarget(null)}
         onSelectDate={(formattedDate) => {
+          const todayIso = new Date().toISOString().split('T')[0];
+          const safeDate = formattedDate && formattedDate < todayIso ? todayIso : formattedDate;
           if (datePickerTarget === 'interaction') {
-            setInteractionDate(formattedDate);
-          } else if (datePickerTarget === 'nextAction') {
-            setNextActionDate(formattedDate);
+            setInteractionDate(safeDate);
+          } else {
+            setNextActionDate(safeDate);
           }
           setDatePickerTarget(null);
         }}

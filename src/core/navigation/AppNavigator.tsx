@@ -30,6 +30,7 @@ import { CallRecordingsScreen } from '../../features/callRecordings';
 import { SendQuotationScreen } from '../../features/quotations/SendQuotationScreen';
 import { CreateLeadScreen } from '../../features/leads/CreateLeadScreen';
 import { DealsScreen } from '../../features/deals/DealsScreen';
+import { DiscountApprovalsScreen } from '../../features/approvals/DiscountApprovalsScreen';
 import { PriceApprovalsScreen } from '../../features/approvals/PriceApprovalsScreen';
 import { InvoiceApprovalsScreen } from '../../features/approvals/InvoiceApprovalsScreen';
 import { StaffPerformanceReportScreen } from '../../features/reports/StaffPerformanceReportScreen';
@@ -68,6 +69,7 @@ export type DrawerParamList = {
   'my-call-recordings': undefined;
   'send-quotation': { leadId?: number } | undefined;
   deals: undefined;
+  'discount-approvals': undefined;
   'price-approvals': undefined;
   'invoice-approvals': undefined;
   'generate-invoice': undefined;
@@ -126,6 +128,7 @@ const SCREEN_TITLES: Record<string, string> = {
   'my-call-recordings': 'Upload Call Recordings',
   'send-quotation': 'Send Quotation',
   deals: 'Deals & Bookings',
+  'discount-approvals': 'Discount Approvals',
   'price-approvals': 'Price Approvals',
   'invoice-approvals': 'Invoice Approvals',
   'generate-invoice': 'Generate Invoice',
@@ -312,6 +315,7 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
       </Drawer.Screen>
 
       <Drawer.Screen name="deals" component={DealsScreen} />
+      <Drawer.Screen name="discount-approvals" component={DiscountApprovalsScreen} />
       <Drawer.Screen name="price-approvals" component={PriceApprovalsScreen} />
       <Drawer.Screen name="invoice-approvals" component={InvoiceApprovalsScreen} />
       <Drawer.Screen name="generate-invoice" component={InvoiceScreen} />

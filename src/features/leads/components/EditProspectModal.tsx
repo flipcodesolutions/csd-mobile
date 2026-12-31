@@ -382,6 +382,8 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
     }
     if (!cleanPhone) {
       nextErrors.phone = 'Please fill in this field.';
+    } else if (!/^[6-9]/.test(cleanPhone)) {
+      nextErrors.phone = 'Mobile number must start with 6, 7, 8, or 9.';
     } else if (cleanPhone.length !== 10) {
       nextErrors.phone = 'Enter 10-digit number.';
     }
@@ -653,8 +655,14 @@ export const EditProspectModal: React.FC<EditProspectModalProps> = ({
                       ]}
                       value={phone}
                       onChangeText={(val) => {
-                        setPhone(val.replace(/\D/g, '').slice(0, 10));
-                        if (fieldErrors.phone) {
+                        const clean = val.replace(/\D/g, '').slice(0, 10);
+                        setPhone(clean);
+                        if (clean && !/^[6-9]/.test(clean)) {
+                          setFieldErrors((prev) => ({
+                            ...prev,
+                            phone: 'Mobile number must start with 6, 7, 8, or 9.',
+                          }));
+                        } else if (fieldErrors.phone) {
                           setFieldErrors((prev) => ({ ...prev, phone: '' }));
                         }
                       }}

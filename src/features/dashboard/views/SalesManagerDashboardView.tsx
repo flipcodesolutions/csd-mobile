@@ -26,6 +26,7 @@ import {
 } from 'lucide-react-native';
 import { api } from '../../../core/api/client';
 import { ScreenName } from '../../../core/navigation/Drawer';
+import { dealService } from '../../deals/dealService';
 import { followUpService } from '../../followups/followUpService';
 import {
   extractApiErrorMessage,
@@ -107,6 +108,7 @@ export const SalesManagerDashboardView: React.FC<Props> = ({
   const [stats, setStats] = useState<any>(null);
   const [isLoadingStats, setIsLoadingStats] = useState(true);
   const [pendingApprovals, setPendingApprovals] = useState<ManagerPendingApproval[]>([]);
+  const [priceApprovals, setPriceApprovals] = useState<any[]>([]);
   const [isLoadingApprovals, setIsLoadingApprovals] = useState(true);
   const [recentLeads, setRecentLeads] = useState<RecentLeadItem[]>([]);
   const [isLoadingLeads, setIsLoadingLeads] = useState(true);
@@ -120,11 +122,12 @@ export const SalesManagerDashboardView: React.FC<Props> = ({
     setIsLoadingLeads(true);
     setIsLoadingUpcoming(true);
 
-    const [statsRes, approvalsRes, leadsRes, upcomingRes] = await Promise.allSettled([
+    const [statsRes, approvalsRes, leadsRes, upcomingRes, priceRes] = await Promise.allSettled([
       api.get('/dashboard/stats'),
       api.get('/discount-approvals/pending'),
       api.get('/leads', { params: { per_page: 4 } }),
       followUpService.getAll({ tab: 'upcoming', due_filter: 'upcoming', per_page: 50 }),
+      dealService.getAll({ price_revision_status: 'manager_pending', per_page: 200 }),
     ]);
 
     let backendUpcoming: any[] | null = null;
@@ -200,6 +203,17 @@ export const SalesManagerDashboardView: React.FC<Props> = ({
       }
     }
     setIsLoadingApprovals(false);
+
+    if (priceRes.status === 'fulfilled') {
+      const rawP = priceRes.value?.data?.data || priceRes.value?.data || [];
+      setPriceApprovals(
+        (Array.isArray(rawP) ? rawP : []).filter(
+          (d: any) => String(d.price_revision_status || '').toLowerCase() === 'manager_pending',
+        ),
+      );
+    } else {
+      setPriceApprovals([]);
+    }
 
     if (leadsRes.status === 'fulfilled' && leadsRes.value?.data) {
       const rawLeads = leadsRes.value.data?.data ?? leadsRes.value.data;
@@ -466,22 +480,41 @@ export const SalesManagerDashboardView: React.FC<Props> = ({
         </View>
       </View>
 
-      {/* 2. ACTION REQUIRED (Pending Discount Approvals) */}
+      {/* 2. PENDING APPROVALS (Discount + Update Price Approvals) */}
       <View style={styles.sectionCard}>
         <View style={styles.cardHeaderRow}>
           <View style={styles.cardHeaderTitleGroup}>
             <AlertTriangle size={16} color={THEME.danger} strokeWidth={2.2} />
             <Text style={[styles.cardHeaderTitle, { color: THEME.danger }]}>
-              ACTION REQUIRED ({pendingApprovals.length})
+              PENDING APPROVALS ({pendingApprovals.length + priceApprovals.length})
             </Text>
           </View>
           <TouchableOpacity
             onPress={() => {
               triggerHaptic('impactLight');
-              onNavigate('leads', { status: 'all', _ts: Date.now() });
+              onNavigate('discount-approvals');
             }}
           >
-            <Text style={styles.viewAllText}>View Leads</Text>
+            <Text style={styles.viewAllText}>View All</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingBottom: 6,
+            marginBottom: 6,
+            borderBottomWidth: 1,
+            borderBottomColor: '#F1F5F9',
+          }}
+        >
+          <Text style={{ fontSize: 12.5, fontWeight: '700', color: THEME.textPrimary }}>
+            Discount Approvals ({pendingApprovals.length})
+          </Text>
+          <TouchableOpacity onPress={() => onNavigate('discount-approvals')}>
+            <Text style={styles.viewAllText}>View All</Text>
           </TouchableOpacity>
         </View>
 
@@ -616,6 +649,108 @@ export const SalesManagerDashboardView: React.FC<Props> = ({
                         </Text>
                       </>
                     )}
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })
+        )}
+
+        {/* Update Price Approvals (Latest 3) */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingTop: 10,
+            paddingBottom: 6,
+            marginTop: 8,
+            marginBottom: 6,
+            borderTopWidth: 1,
+            borderBottomWidth: 1,
+            borderColor: '#F1F5F9',
+          }}
+        >
+          <Text style={{ fontSize: 12.5, fontWeight: '700', color: THEME.textPrimary }}>
+            Update Price Approvals ({priceApprovals.length})
+          </Text>
+          <TouchableOpacity onPress={() => onNavigate('price-approvals')}>
+            <Text style={styles.viewAllText}>View All</Text>
+          </TouchableOpacity>
+        </View>
+
+        {priceApprovals.length === 0 ? (
+          <View style={{ paddingVertical: 8, alignItems: 'center' }}>
+            <Text style={styles.emptySubtitle}>No pending price revision approvals.</Text>
+          </View>
+        ) : (
+          priceApprovals.slice(0, 3).map((deal: any, idx: number) => {
+            const busy = actionLoadingId === `price-${deal.id}`;
+            return (
+              <View
+                key={`mgr-price-${deal.id}`}
+                style={[
+                  styles.approvalItem,
+                  idx < Math.min(priceApprovals.length, 3) - 1 && styles.approvalItemBorder,
+                ]}
+              >
+                <View style={styles.approvalTopRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.approvalCustomer}>{deal.customer_name || 'Customer'}</Text>
+                    <Text style={styles.approvalVehicle}>
+                      {deal.deal_number} • {deal.model_variant || 'Vehicle'}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: THEME.primaryNavy }}>
+                    ₹{Math.round(Number(deal.pending_total_amount || deal.net_amount || 0)).toLocaleString('en-IN')}
+                  </Text>
+                </View>
+                <View style={styles.approvalBtnRow}>
+                  <TouchableOpacity
+                    style={[styles.approvalBtn, styles.rejectBtn]}
+                    disabled={busy}
+                    onPress={async () => {
+                      setActionLoadingId(`price-${deal.id}`);
+                      try {
+                        const r = await dealService.rejectPriceRevision(deal.id, 'Rejected by Manager');
+                        if (r?.status === false) {
+                          showErrorToast('Failed', r?.message || 'Could not reject price.');
+                        } else {
+                          showSuccessToast('Rejected', r?.message || 'Price revision rejected.');
+                          setPriceApprovals(prev => prev.filter(p => p.id !== deal.id));
+                        }
+                      } catch (err: any) {
+                        showErrorToast('Failed', extractApiErrorMessage(err, 'Could not reject price.'));
+                      } finally {
+                        setActionLoadingId(null);
+                      }
+                    }}
+                  >
+                    <X size={14} color={THEME.danger} strokeWidth={2.2} />
+                    <Text style={styles.rejectBtnText}>Reject</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.approvalBtn, styles.approveBtn]}
+                    disabled={busy}
+                    onPress={async () => {
+                      setActionLoadingId(`price-${deal.id}`);
+                      try {
+                        const r = await dealService.approvePriceRevision(deal.id);
+                        if (r?.status === false) {
+                          showErrorToast('Failed', r?.message || 'Could not approve price.');
+                        } else {
+                          showSuccessToast('Approved', r?.message || 'Forwarded to Admin!');
+                          setPriceApprovals(prev => prev.filter(p => p.id !== deal.id));
+                        }
+                      } catch (err: any) {
+                        showErrorToast('Failed', extractApiErrorMessage(err, 'Could not approve price.'));
+                      } finally {
+                        setActionLoadingId(null);
+                      }
+                    }}
+                  >
+                    <Check size={14} color="#FFFFFF" strokeWidth={2.5} />
+                    <Text style={styles.approveBtnText}>Approve &amp; Send to Admin</Text>
                   </TouchableOpacity>
                 </View>
               </View>

@@ -204,21 +204,55 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
     }
     setFieldErrors({});
 
+    const todayStr = new Date().toISOString().split('T')[0];
+    const nowTime = getCurrentTimeHHMM();
+    const followUpDateVal = interactionDate || todayStr;
+    const followUpTimeVal = toTimeInputValue(interactionTime, nowTime);
+
+    if (followUpDateVal === todayStr && followUpTimeVal < nowTime) {
+      const msg = "Follow Up Time cannot be in the past for today's date.";
+      setFieldErrors((prev) => ({ ...prev, interactionTime: msg }));
+      triggerHaptic('notificationWarning');
+      return;
+    }
+
+    const minNextDate = followUpDateVal > todayStr ? followUpDateVal : todayStr;
+    if (nextDate && nextDate < minNextDate) {
+      const msg = 'Next Follow Up Date cannot be earlier than Follow Up Date or today.';
+      setFieldErrors((prev) => ({ ...prev, nextDate: msg }));
+      triggerHaptic('notificationWarning');
+      return;
+    }
+
+    if (nextDate) {
+      const nextTimeVal = toTimeInputValue(nextTime, nowTime);
+      if (nextDate === todayStr && nextTimeVal < nowTime) {
+        const msg = "Next Follow Up Time cannot be in the past for today's date.";
+        setFieldErrors((prev) => ({ ...prev, nextTime: msg }));
+        triggerHaptic('notificationWarning');
+        return;
+      }
+      if (nextDate === followUpDateVal && nextTimeVal < followUpTimeVal) {
+        const msg = 'Next Follow Up Time cannot be earlier than Follow Up Time.';
+        setFieldErrors((prev) => ({ ...prev, nextTime: msg }));
+        triggerHaptic('notificationWarning');
+        return;
+      }
+    }
+
     try {
       setIsSubmitting(true);
       triggerHaptic('impactMedium');
-
-      const todayStr = new Date().toISOString().split('T')[0];
 
       const payload: CreateFollowUpPayload = {
         lead_id: selectedLeadId,
         customer_name: customerName.trim(),
         phone: cleanPhone,
-        follow_up_date: interactionDate || todayStr,
-        follow_up_time: toTimeInputValue(interactionTime, getCurrentTimeHHMM()),
+        follow_up_date: followUpDateVal,
+        follow_up_time: followUpTimeVal,
         type: (interactionType || 'Telephonic') as InteractionType,
         notes: notes.trim(),
-        next_follow_up_date: nextDate || interactionDate || todayStr,
+        next_follow_up_date: nextDate || followUpDateVal,
         next_follow_up_time: toTimeInputValue(nextTime, '10:00'),
         status: outcome as OutcomeStatus,
         lead_status_name: 'In Follow-Up',
@@ -520,23 +554,18 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                   style={[
                     styles.input,
                     {
-                      backgroundColor: isDark ? '#101726' : '#FFFFFF',
+                      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
                       borderColor: fieldErrors.customerName
                         ? '#EA580C'
                         : isDark
-                        ? '#1E293B'
+                        ? '#334155'
                         : '#CBD5E1',
-                      color: colors.textPrimary,
+                      color: isDark ? '#CBD5E1' : '#475569',
                     },
                   ]}
                   value={customerName}
-                  onChangeText={(val) => {
-                    setCustomerName(val);
-                    if (fieldErrors.customerName) {
-                      setFieldErrors((prev) => ({ ...prev, customerName: '' }));
-                    }
-                  }}
-                  placeholder="e.g. Maj. Rohit Sharma"
+                  editable={false}
+                  placeholder="Select an inquiry above"
                   placeholderTextColor={colors.textMuted}
                 />
                 <FieldValidationTip message={fieldErrors.customerName} />
@@ -550,25 +579,20 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                   style={[
                     styles.input,
                     {
-                      backgroundColor: isDark ? '#101726' : '#FFFFFF',
+                      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
                       borderColor: fieldErrors.phone
                         ? '#EA580C'
                         : isDark
-                        ? '#1E293B'
+                        ? '#334155'
                         : '#CBD5E1',
-                      color: colors.textPrimary,
+                      color: isDark ? '#CBD5E1' : '#475569',
                     },
                   ]}
                   value={phone}
-                  onChangeText={(val) => {
-                    setPhone(val.replace(/\D/g, '').slice(0, 10));
-                    if (fieldErrors.phone) {
-                      setFieldErrors((prev) => ({ ...prev, phone: '' }));
-                    }
-                  }}
+                  editable={false}
                   keyboardType="number-pad"
                   maxLength={10}
-                  placeholder="9876543210"
+                  placeholder="Auto-filled from inquiry"
                   placeholderTextColor={colors.textMuted}
                 />
                 <FieldValidationTip message={fieldErrors.phone} />
@@ -617,7 +641,11 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                     styles.pickerTriggerBtn,
                     {
                       backgroundColor: isDark ? '#101726' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                      borderColor: fieldErrors.interactionTime
+                        ? '#EA580C'
+                        : isDark
+                        ? '#1E293B'
+                        : '#CBD5E1',
                     },
                   ]}
                   onPress={() => {
@@ -636,6 +664,7 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                   </Text>
                   <Clock size={16} color={colors.primary} />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.interactionTime} />
               </View>
             </View>
 
@@ -773,7 +802,11 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                     styles.pickerTriggerBtn,
                     {
                       backgroundColor: isDark ? '#101726' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#CBD5E1',
+                      borderColor: fieldErrors.nextTime
+                        ? '#EA580C'
+                        : isDark
+                        ? '#1E293B'
+                        : '#CBD5E1',
                     },
                   ]}
                   onPress={() => {
@@ -792,6 +825,7 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
                   </Text>
                   <Clock size={16} color={colors.primary} />
                 </TouchableOpacity>
+                <FieldValidationTip message={fieldErrors.nextTime} />
               </View>
             </View>
 
@@ -889,13 +923,15 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
         title={datePickerTarget === 'interaction' ? 'Select Follow Up Date' : 'Select Next Follow Up Date'}
         initialDate={datePickerTarget === 'interaction' ? interactionDate : nextDate}
         allowFuture={true}
-        allowPast={datePickerTarget === 'interaction'}
+        allowPast={false}
         onClose={() => setDatePickerTarget(null)}
         onSelectDate={(formattedDate) => {
+          const todayIso = new Date().toISOString().split('T')[0];
+          const safeDate = formattedDate && formattedDate < todayIso ? todayIso : formattedDate;
           if (datePickerTarget === 'interaction') {
-            setInteractionDate(formattedDate);
+            setInteractionDate(safeDate);
           } else {
-            setNextDate(formattedDate);
+            setNextDate(safeDate);
           }
           setDatePickerTarget(null);
         }}
@@ -907,10 +943,38 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
         initialTime={timePickerTarget === 'interaction' ? interactionTime : nextTime}
         onClose={() => setTimePickerTarget(null)}
         onSelectTime={(formattedTime) => {
+          const todayStr = new Date().toISOString().split('T')[0];
+          const nowTime = getCurrentTimeHHMM();
+          const picked = toTimeInputValue(formattedTime, nowTime);
           if (timePickerTarget === 'interaction') {
-            setInteractionTime(formattedTime);
+            if ((interactionDate || todayStr) === todayStr && picked < nowTime) {
+              setFieldErrors((prev) => ({
+                ...prev,
+                interactionTime: "Follow Up Time cannot be in the past for today's date.",
+              }));
+              triggerHaptic('notificationWarning');
+              setInteractionTime(nowTime);
+            } else {
+              setFieldErrors((prev) => ({ ...prev, interactionTime: '' }));
+              setInteractionTime(picked);
+            }
           } else {
-            setNextTime(formattedTime);
+            let minT = nextDate === todayStr ? nowTime : '';
+            if (nextDate && nextDate === interactionDate) {
+              const intT = toTimeInputValue(interactionTime, nowTime);
+              if (!minT || intT > minT) minT = intT;
+            }
+            if (minT && picked < minT) {
+              setFieldErrors((prev) => ({
+                ...prev,
+                nextTime: 'Next Follow Up Time cannot be earlier than current/follow-up time.',
+              }));
+              triggerHaptic('notificationWarning');
+              setNextTime(minT);
+            } else {
+              setFieldErrors((prev) => ({ ...prev, nextTime: '' }));
+              setNextTime(picked);
+            }
           }
           setTimePickerTarget(null);
         }}

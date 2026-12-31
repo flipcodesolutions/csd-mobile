@@ -18,7 +18,6 @@ import {
   Pencil,
   Percent,
   Phone,
-  PlusCircle,
   Receipt,
   RotateCcw,
   ShieldCheck,
@@ -882,21 +881,6 @@ export const DealCard: React.FC<DealCardProps> = ({
                 View Ledger
               </Text>
             </TouchableOpacity>
-
-            {!isFullyPaid && balanceDue > 0 && !isDiscountPending && (
-              <TouchableOpacity
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}
-                onPress={() => {
-                  setShowActionMenu(false);
-                  onAddInvoice(deal);
-                }}
-              >
-                <PlusCircle size={17} color="#EE6800" />
-                <Text style={{ fontSize: 14, fontWeight: '700', color: '#EE6800' }}>
-                  + Add Bill
-                </Text>
-              </TouchableOpacity>
-            )}
 
             {!isFullyPaid && !isCancelled && onRefundCancel && (
               <TouchableOpacity

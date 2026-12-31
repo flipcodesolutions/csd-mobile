@@ -998,16 +998,13 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
                 style={[
                   styles.input,
                   {
-                    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                    color: isDark ? '#FFFFFF' : '#0F172A',
+                    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                    color: isDark ? '#CBD5E1' : '#475569',
                     borderColor: fieldErrors.clientName ? '#EA580C' : isDark ? '#334155' : '#CBD5E1',
                   },
                 ]}
                 value={clientName}
-                onChangeText={(t) => {
-                  setClientName(t);
-                  if (fieldErrors.clientName) setFieldErrors((p) => ({ ...p, clientName: undefined }));
-                }}
+                editable={false}
                 placeholder="Enter client name"
                 placeholderTextColor="#94A3B8"
               />
@@ -1022,16 +1019,13 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
                 style={[
                   styles.input,
                   {
-                    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                    color: isDark ? '#FFFFFF' : '#0F172A',
+                    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                    color: isDark ? '#CBD5E1' : '#475569',
                     borderColor: fieldErrors.clientMobile ? '#EA580C' : isDark ? '#334155' : '#CBD5E1',
                   },
                 ]}
                 value={clientMobile}
-                onChangeText={(t) => {
-                  setClientMobile(t.replace(/\D/g, '').slice(0, 10));
-                  if (fieldErrors.clientMobile) setFieldErrors((p) => ({ ...p, clientMobile: undefined }));
-                }}
+                editable={false}
                 maxLength={10}
                 placeholder="98XXXXXXXX"
                 placeholderTextColor="#94A3B8"
@@ -1050,13 +1044,13 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
                 style={[
                   styles.input,
                   {
-                    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                    color: isDark ? '#FFFFFF' : '#0F172A',
+                    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                    color: isDark ? '#CBD5E1' : '#475569',
                     borderColor: isDark ? '#334155' : '#CBD5E1',
                   },
                 ]}
                 value={cityJurisdiction}
-                onChangeText={setCityJurisdiction}
+                editable={false}
                 placeholder="e.g. Ahmedabad"
                 placeholderTextColor="#94A3B8"
               />

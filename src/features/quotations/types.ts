@@ -84,6 +84,7 @@ export interface QuotationFormData {
   // Executive
   executiveName: string;
   executivePhone: string;
+  executiveRoleLabel?: string;
 
   // Breakdown
   breakdown: QuotationPriceBreakdown;

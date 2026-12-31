@@ -36,12 +36,13 @@ import { QuotationSheetView } from './components/QuotationSheetView';
 import { EmailQuotationModal } from './components/EmailQuotationModal';
 import { LeadProfileModal } from '../leads/components/LeadProfileModal';
 import { ConvertToDealModal } from '../leads/components/ConvertToDealModal';
+import { FollowUpModal } from '../leads/components/FollowUpModal';
 import { CustomerLead } from '../leads/types';
 import { leadApi } from '../leads/leadService';
 import { dealApi } from '../deals/dealService';
 
 interface QuotationsListScreenProps {
-  onNavigateToCreate?: () => void;
+  onNavigateToCreate?: (leadId?: number) => void;
   onOpenDrawer?: () => void;
   onSelectLead?: (leadId: number) => void;
 }
@@ -92,6 +93,9 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
   const [activeDealLead, setActiveDealLead] = useState<CustomerLead | null>(
     null,
   );
+  const [followUpModalVisible, setFollowUpModalVisible] = useState(false);
+  const [activeFollowUpLead, setActiveFollowUpLead] =
+    useState<CustomerLead | null>(null);
 
   const handleCall = (phone: string) => {
     const cleaned = phone.replace(/[^\d+]/g, '');
@@ -311,22 +315,36 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
     const cityJurisdiction =
       q.customer_address || (q as any).city || (q as any).lead?.city || '';
 
+    const sender =
+      (q as any).creator ||
+      (q as any).user ||
+      (q as any).lead?.assigned_user ||
+      (q as any).lead?.assignedUser ||
+      null;
+    const rawSenderRole = String(sender?.role || '').trim().toLowerCase();
+    const executiveRoleLabel =
+      rawSenderRole === 'super admin' || rawSenderRole === 'admin'
+        ? 'Admin'
+        : rawSenderRole === 'sales manager'
+          ? 'Sales Manager'
+          : rawSenderRole === 'sales executive'
+            ? 'Sales Executive'
+            : rawSenderRole === 'backoffice' || rawSenderRole === 'back office'
+              ? 'Back Office'
+              : sender?.role
+                ? String(sender.role).trim()
+                : 'Executive';
+
     const executiveName =
+      sender?.name ||
       q.executive_name ||
-      (q as any).creator?.name ||
-      (q as any).user?.name ||
       (q as any).created_by_name ||
-      (q as any).lead?.assigned_user?.name ||
       'Admin User';
 
     const executivePhone =
+      sender?.phone ||
+      sender?.mobile ||
       q.executive_phone ||
-      (q as any).creator?.phone ||
-      (q as any).creator?.mobile ||
-      (q as any).user?.phone ||
-      (q as any).user?.mobile ||
-      (q as any).lead?.assigned_user?.phone ||
-      (q as any).lead?.assigned_user?.mobile ||
       '';
 
     const csdPriceVal = String(
@@ -413,6 +431,7 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
       fuelType: 'PETROL',
       executiveName,
       executivePhone,
+      executiveRoleLabel,
       breakdown: {
         csdPrice: csdPriceVal,
         gjRto: gjRtoVal,
@@ -808,7 +827,7 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
               {onNavigateToCreate && !isTrashView && (
                 <TouchableOpacity
                   style={styles.emptyCreateBtn}
-                  onPress={onNavigateToCreate}
+                  onPress={() => onNavigateToCreate()}
                 >
                   <Plus size={16} color="#FFFFFF" />
                   <Text style={styles.emptyCreateBtnText}>
@@ -900,16 +919,41 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
         lead={activeProfileLead}
         onClose={() => setProfileModalVisible(false)}
         onCall={handleCall}
+        onLogFollowUp={ld => {
+          setProfileModalVisible(false);
+          setActiveFollowUpLead(ld);
+          setFollowUpModalVisible(true);
+        }}
         onConvertToDeal={ld => {
           setProfileModalVisible(false);
           setActiveDealLead(ld);
           setDealModalVisible(true);
         }}
-        onSendQuotation={() => {
+        onSendQuotation={ld => {
           setProfileModalVisible(false);
           if (onNavigateToCreate) {
-            onNavigateToCreate();
+            onNavigateToCreate(ld?.id);
           }
+        }}
+      />
+
+      {/* Log Follow-Up Modal */}
+      <FollowUpModal
+        visible={followUpModalVisible}
+        lead={activeFollowUpLead}
+        onClose={() => setFollowUpModalVisible(false)}
+        onSubmit={async (leadId, followUpData) => {
+          const res = await leadApi.addFollowUp(leadId, {
+            ...followUpData,
+            status: followUpData.status || followUpData.outcome || 'Interested / Call Back',
+          });
+          const apiErr = getApiResponseError(res, 'Failed to record follow-up.');
+          if (apiErr) throw new Error(apiErr);
+          showSuccessToast(
+            'Follow-Up Logged',
+            res?.message || 'Follow-up recorded successfully!',
+          );
+          fetchQuotations(1);
         }}
       />
 

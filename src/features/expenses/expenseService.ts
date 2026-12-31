@@ -165,12 +165,31 @@ export const expenseService = {
     };
   },
 
+  getAttachmentUrl: (path?: string | null, id?: number): string => {
+    if (!path) return '';
+    if (/^https?:\/\//i.test(path)) return path;
+    const baseUrl = String(api.defaults.baseURL || '').replace(/\/+$/, '');
+    if (id && baseUrl) {
+      return `${baseUrl}/expenses/${id}/attachment`;
+    }
+    const rootUrl = baseUrl.replace(/\/api$/, '');
+    const cleanPath = String(path).replace(/^\/+/, '');
+    return cleanPath.startsWith('storage/')
+      ? `${rootUrl}/${cleanPath}`
+      : `${rootUrl}/storage/${cleanPath}`;
+  },
+
   /**
    * Create new expense record:
    * POST /api/expenses
    */
-  createExpense: async (payload: CreateExpensePayload): Promise<any> => {
-    const response = await api.post('/expenses', payload);
+  createExpense: async (payload: CreateExpensePayload | FormData): Promise<any> => {
+    const isFormData = typeof FormData !== 'undefined' && payload instanceof FormData;
+    const response = await api.post(
+      '/expenses',
+      payload,
+      isFormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined,
+    );
     if (response.data?.status === false) {
       throw new Error(response.data?.message || 'Failed to save expense record.');
     }
@@ -181,7 +200,18 @@ export const expenseService = {
    * Update existing expense record:
    * PUT /api/expenses/:id
    */
-  updateExpense: async (id: number, payload: UpdateExpensePayload): Promise<any> => {
+  updateExpense: async (id: number, payload: UpdateExpensePayload | FormData): Promise<any> => {
+    const isFormData = typeof FormData !== 'undefined' && payload instanceof FormData;
+    if (isFormData) {
+      payload.append('_method', 'PUT');
+      const response = await api.post(`/expenses/${id}`, payload, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      if (response.data?.status === false) {
+        throw new Error(response.data?.message || 'Failed to update expense record.');
+      }
+      return response.data;
+    }
     try {
       const response = await api.put(`/expenses/${id}`, payload);
       if (response.data?.status === false) {

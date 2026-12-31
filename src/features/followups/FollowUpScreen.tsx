@@ -160,12 +160,12 @@ export const FollowUpScreen: React.FC<FollowUpScreenProps> = ({
     const fetchMasters = async () => {
       try {
         const [bRes, mRes, vRes, sRes, stRes, uRes] = await Promise.allSettled([
-          brandApi.getAll({ per_page: 100 }),
-          modelApi.getAll({ per_page: 100 }),
-          variantApi.getAll({ per_page: 100 }),
-          leadSourceApi.getAll(),
+          brandApi.getAll({ all: 1, per_page: 500 }),
+          modelApi.getAll({ all: 1, per_page: 500 }),
+          variantApi.getAll({ all: 1, per_page: 500 }),
+          leadSourceApi.getAll({ all: true, per_page: 200 }),
           leadStatusApi.getAll(),
-          userApi.getAll(),
+          userApi.getAll({ all: 1, per_page: 200 }),
         ]);
         if (bRes.status === 'fulfilled') {
           const val: any = bRes.value;

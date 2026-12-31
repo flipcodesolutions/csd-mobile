@@ -399,7 +399,8 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
               <View style={styles.sheetFooter}>
                 <View style={styles.execSection}>
                   <Text style={styles.execLine}>
-                    Executive: <Text style={styles.execName}>{data.executiveName || 'Admin User'}</Text>
+                    {data.executiveRoleLabel || 'Executive'}:{' '}
+                    <Text style={styles.execName}>{data.executiveName || 'Admin User'}</Text>
                   </Text>
                   {data.executivePhone ? (
                     <Text style={styles.execContact}>

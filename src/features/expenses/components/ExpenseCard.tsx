@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Linking,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -9,6 +10,7 @@ import {
   Calendar,
   CreditCard,
   Eye,
+  FileText,
   Globe,
   MoreVertical,
   Pencil,
@@ -20,6 +22,8 @@ import {
 import { colors } from '../../../core/theme/colors';
 import { useTheme } from '../../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../../core/utils/haptics';
+import { showErrorToast } from '../../../core/utils/toast';
+import { expenseService } from '../expenseService';
 import { ExpenseRecord } from '../types';
 
 interface ExpenseCardProps {
@@ -258,6 +262,47 @@ export const ExpenseCard: React.FC<ExpenseCardProps> = ({
           </View>
         </View>
       </View>
+
+      {/* View Bill Button (Matches Web Bill Column) */}
+      {item.attachment ? (
+        <View
+          style={{
+            marginTop: 10,
+            paddingTop: 10,
+            borderTopWidth: 1,
+            borderTopColor: isDark ? '#1E293B' : '#F1F5F9',
+            flexDirection: 'row',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <TouchableOpacity
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              backgroundColor: '#58632A',
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              borderRadius: 8,
+            }}
+            onPress={() => {
+              triggerHaptic('selection');
+              const url = expenseService.getAttachmentUrl(item.attachment, item.id);
+              if (url) {
+                Linking.openURL(url).catch(() =>
+                  showErrorToast('Error', 'Unable to open bill attachment.'),
+                );
+              }
+            }}
+            activeOpacity={0.8}
+          >
+            <FileText size={13} color="#FFFFFF" strokeWidth={2.2} />
+            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
+              View Bill
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
     </View>
   );
 };

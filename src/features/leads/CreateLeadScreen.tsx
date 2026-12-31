@@ -387,6 +387,8 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
     const cleanPhone = phone.replace(/\D/g, '');
     if (!cleanPhone) {
       newErrors.phone = 'Please fill in this field.';
+    } else if (!/^[6-9]/.test(cleanPhone)) {
+      newErrors.phone = 'Mobile number must start with 6, 7, 8, or 9.';
     } else if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
       newErrors.phone = 'Enter 10-digit number.';
     }
@@ -630,7 +632,14 @@ export const CreateLeadScreen: React.FC<CreateLeadScreenProps> = ({
                 onChangeText={(val) => {
                   const clean = val.replace(/\D/g, '').slice(0, 10);
                   setPhone(clean);
-                  if (errors.phone) setErrors((prev) => ({ ...prev, phone: '' }));
+                  if (clean && !/^[6-9]/.test(clean)) {
+                    setErrors((prev) => ({
+                      ...prev,
+                      phone: 'Mobile number must start with 6, 7, 8, or 9.',
+                    }));
+                  } else if (errors.phone) {
+                    setErrors((prev) => ({ ...prev, phone: '' }));
+                  }
                 }}
               />
             </View>

@@ -26,7 +26,7 @@ interface LeadActionsModalProps {
   onCall?: (phone: string) => void;
   onWhatsApp?: (phone: string) => void;
   onView360: (lead: CustomerLead) => void;
-  onConvertDeal: (lead: CustomerLead) => void;
+  onConvertDeal?: (lead: CustomerLead) => void;
   onLogFollowUp: (lead: CustomerLead) => void;
   onSendQuotation: (lead: CustomerLead) => void;
   onEditLead: (lead: CustomerLead) => void;

@@ -23,6 +23,7 @@ import {
   LogOut,
   Mail,
   Mic,
+  Percent,
   PhoneForwarded,
   Radio,
   Receipt,
@@ -54,6 +55,7 @@ export type ScreenName =
   | 'my-call-recordings'
   | 'send-quotation'
   | 'deals'
+  | 'discount-approvals'
   | 'price-approvals'
   | 'invoice-approvals'
   | 'generate-invoice'
@@ -234,6 +236,11 @@ export const CustomDrawerContent: React.FC<
               },
               { id: 'deals', label: 'Deals & Bookings', icon: Trophy },
               {
+                id: 'discount-approvals',
+                label: 'Discount Approvals',
+                icon: Percent,
+              },
+              {
                 id: 'generate-invoice',
                 label: 'Generate Invoice',
                 icon: ReceiptText,
@@ -351,7 +358,6 @@ export const CustomDrawerContent: React.FC<
                 icon: LayoutDashboard,
               },
               { id: 'leads', label: 'Inquiries Pipeline', icon: Kanban },
-              { id: 'lead-dates', label: 'Inquiry Dates Manager', icon: Calendar },
               {
                 id: 'reports-analytics',
                 label: 'Financial Reports',
@@ -397,6 +403,11 @@ export const CustomDrawerContent: React.FC<
                 icon: FileSpreadsheet,
               },
               { id: 'deals', label: 'Deals & Bookings', icon: Trophy },
+              {
+                id: 'discount-approvals',
+                label: 'Discount Approvals',
+                icon: Percent,
+              },
               {
                 id: 'generate-invoice',
                 label: 'Generate Invoice',

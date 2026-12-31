@@ -33,7 +33,7 @@ import { useTheme } from '../../core/theme/ThemeContext';
 import { triggerHaptic } from '../../core/utils/haptics';
 import { exportCsvToFile } from '../../core/utils/csvExporter';
 import { appStorage } from '../../core/storage/storage';
-import { isSuperAdminRole } from '../../core/utils/roleUtils';
+import { isSuperAdminRole, normalizeAppRole } from '../../core/utils/roleUtils';
 import { extractApiErrorMessage, getApiResponseError } from '../../core/utils/followUpOptions';
 import { showErrorToast, showSuccessToast } from '../../core/utils/toast';
 import { FabSpeedDial } from '../../shared';
@@ -195,6 +195,10 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
 
   const isSuperAdmin = useMemo(
     () => isSuperAdminRole(userRole || storedRole),
+    [userRole, storedRole],
+  );
+  const isAccountantUser = useMemo(
+    () => normalizeAppRole(userRole || storedRole) === 'Accountant',
     [userRole, storedRole],
   );
 
@@ -1743,11 +1747,15 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
         lead={activeDetailLead}
         onClose={() => setDetailModalVisible(false)}
         onCall={handleCall}
-        onConvertToDeal={ld => {
-          setDetailModalVisible(false);
-          setActiveDealLead(ld);
-          setDealModalVisible(true);
-        }}
+        onConvertToDeal={
+          isAccountantUser
+            ? undefined
+            : ld => {
+                setDetailModalVisible(false);
+                setActiveDealLead(ld);
+                setDealModalVisible(true);
+              }
+        }
         onLogFollowUp={ld => {
           setDetailModalVisible(false);
           setActiveFollowUpLead(ld);
@@ -1793,10 +1801,14 @@ export const LeadsScreen: React.FC<LeadsScreenProps> = ({
           setActiveDetailLead(ld);
           setDetailModalVisible(true);
         }}
-        onConvertDeal={ld => {
-          setActiveDealLead(ld);
-          setDealModalVisible(true);
-        }}
+        onConvertDeal={
+          isAccountantUser
+            ? undefined
+            : ld => {
+                setActiveDealLead(ld);
+                setDealModalVisible(true);
+              }
+        }
         onLogFollowUp={ld => {
           setActiveFollowUpLead(ld);
           setFollowUpModalVisible(true);

@@ -45,6 +45,7 @@ export type ScreenName =
   | 'call-recordings'
   | 'send-quotation'
   | 'deals'
+  | 'discount-approvals'
   | 'price-approvals'
   | 'invoice-approvals'
   | 'generate-invoice'
