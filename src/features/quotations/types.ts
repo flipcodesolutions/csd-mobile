@@ -87,6 +87,7 @@ export interface QuotationFormData {
   executiveRoleLabel?: string;
 
   // Breakdown
+  selectedRtoType?: 'gujarat_rto' | 'bh_rto' | 'crtm';
   breakdown: QuotationPriceBreakdown;
   grandTotal: number;
 }

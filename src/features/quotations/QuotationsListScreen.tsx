@@ -348,22 +348,51 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
       '';
 
     const csdPriceVal = String(
-      firstItem?.unit_price ||
-      (q as any).csd_base_price ||
-      (q as any).ex_showroom_price ||
-      q.subtotal ||
-      0,
+      [
+        (q as any).csd_base_price,
+        (q as any).ex_showroom_price,
+        firstItem?.unit_price,
+        (firstItem as any)?.price,
+        q.subtotal,
+      ].find((value) => {
+        const amount = Number(String(value ?? '').replace(/[^0-9.-]/g, ''));
+        return Number.isFinite(amount) && amount > 0;
+      }) ?? 0,
     );
 
-    const gjRtoVal =
-      getVal(['gujarat', 'gj rto', 'gj_rto', 'rto & registration', 'rto']) ||
-      String((q as any).gj_rto || (q as any).rto_charges || '');
+    const parseNum = (v: any) => {
+      const n = parseFloat(String(v || 0).replace(/[^0-9.-]+/g, ''));
+      return isNaN(n) ? 0 : n;
+    };
 
-    const bhRtoVal =
+    const bhRtoRaw =
       getVal(['bh series', 'bh rto', 'bh_rto', 'bh']) ||
       String((q as any).bh_rto || '');
 
-    const crtmVal = getVal(['crtm']) || String((q as any).crtm || '');
+    const crtmRaw = getVal(['crtm']) || String((q as any).crtm || '');
+
+    const gjRtoRaw =
+      getVal(['gujarat', 'gj rto', 'gj_rto', 'rto & registration']) ||
+      String((q as any).gj_rto || '');
+
+    const bhNum = parseNum(bhRtoRaw);
+    const crtmNum = parseNum(crtmRaw);
+    const gjNum = parseNum(gjRtoRaw);
+
+    const rawRtoType = String((q as any).rto_type || (q as any).selected_rto_type || '').toLowerCase();
+    const selectedRtoType: 'gujarat_rto' | 'bh_rto' | 'crtm' =
+      rawRtoType === 'bh_rto' || (bhNum > 0 && gjNum <= 0)
+        ? 'bh_rto'
+        : rawRtoType === 'crtm' || (crtmNum > 0 && gjNum <= 0)
+          ? 'crtm'
+          : 'gujarat_rto';
+
+    const gjRtoVal =
+      selectedRtoType === 'gujarat_rto'
+        ? (gjNum > 0 ? gjRtoRaw : String((q as any).rto_charges || ''))
+        : '0';
+    const bhRtoVal = selectedRtoType === 'bh_rto' ? bhRtoRaw : '0';
+    const crtmVal = selectedRtoType === 'crtm' ? crtmRaw : '0';
 
     const insuranceVal =
       getVal(['insurance', 'zero-dep']) ||
@@ -432,6 +461,7 @@ export const QuotationsListScreen: React.FC<QuotationsListScreenProps> = ({
       executiveName,
       executivePhone,
       executiveRoleLabel,
+      selectedRtoType,
       breakdown: {
         csdPrice: csdPriceVal,
         gjRto: gjRtoVal,

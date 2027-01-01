@@ -63,11 +63,13 @@ import {
 interface StaffCallRecordingsViewProps {
   currentUser: { id?: number; name?: string; role?: string } | null;
   onSwitchToAudit?: () => void;
+  onNavigateToFollowUps?: () => void;
 }
 
 export const StaffCallRecordingsView: React.FC<StaffCallRecordingsViewProps> = ({
   currentUser,
   onSwitchToAudit,
+  onNavigateToFollowUps,
 }) => {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -868,264 +870,51 @@ export const StaffCallRecordingsView: React.FC<StaffCallRecordingsViewProps> = (
               </ScrollView>
             </View >
 
-            {/* Bulk Upload Card */}
-            < View
-              style={
-                [
-                  styles.sectionCard,
-                  { backgroundColor: cardSurface, borderColor: cardBorder },
-                ]}
+            {/* Info Banner: Follow-Up Direct Recording Upload (Matching Web) */}
+            <View
+              style={{
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: isDark ? '#1E40AF' : '#BAE6FD',
+                backgroundColor: isDark ? '#0F2942' : '#E0F2FE',
+                padding: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+              }}
             >
-              <View style={styles.sectionHeaderRow}>
-                <View style={{ flex: 1 }}>
-                  <View style={styles.sectionTitleRow}>
-                    <CloudUpload size={18} color={colors.primary} />
-                    <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-                      Bulk Upload Call Recordings
-                    </Text>
-                  </View>
-                  <Text style={[styles.sectionHint, { color: colors.textSecondary }]}>
-                    Select all recordings together for {todayStr} (no individual linking required).
-                  </Text>
-                </View>
-                {selectedFiles.length > 0 ? (
-                  <TouchableOpacity
-                    onPress={() => setSelectedFiles([])}
-                    disabled={isUploading}
-                    style={[
-                      styles.clearFilesBtn,
-                      {
-                        borderColor: isDark ? 'rgba(239, 68, 68, 0.4)' : '#FECACA',
-                        backgroundColor: isDark ? 'rgba(239, 68, 68, 0.14)' : '#FEF2F2',
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.clearFilesText, { color: colors.danger }]}>
-                      Clear ({selectedFiles.length})
-                    </Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-
-              <TouchableOpacity
-                onPress={handlePickFiles}
-                disabled={isUploading}
-                activeOpacity={0.8}
-                style={[
-                  styles.dropZone,
-                  {
-                    borderColor: colors.primary,
-                    backgroundColor: isDark
-                      ? 'rgba(189, 207, 121, 0.06)'
-                      : 'rgba(74, 93, 35, 0.04)',
-                    opacity: isUploading ? 0.6 : 1,
-                  },
-                ]}
+              <Mic size={18} color={isDark ? '#60A5FA' : '#0284C7'} />
+              <Text
+                style={{
+                  flex: 1,
+                  fontSize: 12.5,
+                  fontWeight: '600',
+                  color: isDark ? '#E0F2FE' : '#0C4A6E',
+                  lineHeight: 17,
+                }}
               >
-                <View
-                  style={[
-                    styles.dropIconCircle,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(189, 207, 121, 0.14)'
-                        : '#E8F2D0',
-                    },
-                  ]}
+                Call recordings are now uploaded directly while saving a Follow-Up interaction.
+              </Text>
+              {onNavigateToFollowUps ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    triggerHaptic('selection');
+                    onNavigateToFollowUps();
+                  }}
+                  activeOpacity={0.85}
+                  style={{
+                    backgroundColor: '#58632A',
+                    paddingHorizontal: 10,
+                    paddingVertical: 8,
+                    borderRadius: 8,
+                  }}
                 >
-                  <Mic size={24} color={colors.primary} />
-                </View>
-                <Text style={[styles.dropTitle, { color: colors.textPrimary }]}>
-                  Tap to Select Call Recordings
-                </Text>
-                <Text style={[styles.dropSub, { color: colors.textSecondary }]}>
-                  Multi-select audio files (.mp3, .m4a, .wav, .aac, .ogg, .amr, .3gp — max {MAX_FILE_SIZE_MB}MB/file)
-                </Text>
-              </TouchableOpacity>
-
-              {
-                selectedFiles.length > 0 ? (
-                  <View
-                    style={[
-                      styles.queueBox,
-                      {
-                        backgroundColor: isDark ? '#0D131F' : '#F8FAFC',
-                        borderColor: cardBorder,
-                      },
-                    ]}
-                  >
-                    <View style={styles.queueTopRow}>
-                      <View style={{ flex: 1, paddingRight: 8 }}>
-                        <Text style={[styles.queueTitle, { color: colors.textPrimary }]}>
-                          Selected: {selectedFiles.length} file
-                          {selectedFiles.length > 1 ? 's' : ''} ({formatBytes(totalSelectedSize)})
-                        </Text>
-                        {selectedFiles.some((f) => f.size > MAX_FILE_BYTES) ? (
-                          <Text style={[styles.oversizedCountHint, { color: colors.danger }]}>
-                            {selectedFiles.filter((f) => f.size > MAX_FILE_BYTES).length} file(s) &gt;{' '}
-                            {MAX_FILE_SIZE_MB}MB (will skip)
-                          </Text>
-                        ) : null}
-                      </View>
-                      <TouchableOpacity
-                        onPress={handlePickFiles}
-                        disabled={isUploading}
-                        style={[
-                          styles.addMoreBtn,
-                          {
-                            borderColor: colors.primary,
-                            backgroundColor: isDark
-                              ? 'rgba(189, 207, 121, 0.12)'
-                              : '#F2F5E8',
-                          },
-                        ]}
-                      >
-                        <Plus size={13} color={colors.primary} />
-                        <Text style={[styles.addMoreText, { color: colors.primary }]}>
-                          Add More
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-
-                    <View style={styles.fileChipList}>
-                      {selectedFiles.map((file, idx) => {
-                        const isTooLarge = file.size > MAX_FILE_BYTES;
-                        return (
-                          <View
-                            key={`${file.name}_${file.size}_${idx}`}
-                            style={[
-                              styles.fileChip,
-                              {
-                                backgroundColor: isTooLarge
-                                  ? isDark
-                                    ? 'rgba(239, 68, 68, 0.12)'
-                                    : '#FEF2F2'
-                                  : cardSurface,
-                                borderColor: isTooLarge ? colors.danger : cardBorder,
-                              },
-                            ]}
-                          >
-                            {isTooLarge ? (
-                              <AlertTriangle size={14} color={colors.danger} />
-                            ) : (
-                              <FileAudio size={14} color={colors.primary} />
-                            )}
-                            <View style={{ flex: 1 }}>
-                              <Text
-                                style={[styles.fileName, { color: colors.textPrimary }]}
-                                numberOfLines={1}
-                              >
-                                {file.name}
-                              </Text>
-                              <Text
-                                style={[
-                                  styles.fileSize,
-                                  { color: isTooLarge ? colors.danger : colors.textMuted },
-                                ]}
-                              >
-                                {formatBytes(file.size)}
-                                {isTooLarge ? ` > ${MAX_FILE_SIZE_MB}MB` : ''}
-                              </Text>
-                            </View>
-                            {!isUploading ? (
-                              <TouchableOpacity
-                                onPress={() => handleRemoveFile(idx)}
-                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                              >
-                                <X size={16} color={colors.danger} />
-                              </TouchableOpacity>
-                            ) : null}
-                          </View>
-                        );
-                      })}
-                    </View>
-
-                    <Text style={[styles.noteLabel, { color: colors.textSecondary }]}>
-                      Optional Note (applies to this batch)
-                    </Text>
-                    <TextInput
-                      value={batchNotes}
-                      onChangeText={setBatchNotes}
-                      editable={!isUploading}
-                      placeholder="e.g., Evening follow-up recordings (10 calls)"
-                      placeholderTextColor={colors.inputPlaceholder}
-                      style={[
-                        styles.noteInput,
-                        {
-                          backgroundColor: colors.inputBg,
-                          borderColor: colors.inputBorder,
-                          color: colors.textPrimary,
-                        },
-                      ]}
-                    />
-
-                    <TouchableOpacity
-                      onPress={handleBulkUpload}
-                      disabled={isUploading}
-                      activeOpacity={0.85}
-                      style={[
-                        styles.uploadBtn,
-                        {
-                          backgroundColor: colors.primary,
-                          opacity: isUploading ? 0.8 : 1,
-                        },
-                      ]}
-                    >
-                      {isUploading ? (
-                        <>
-                          <ActivityIndicator
-                            size="small"
-                            color={isDark ? '#0B111A' : '#FFFFFF'}
-                          />
-                          <Text
-                            style={[
-                              styles.uploadBtnText,
-                              { color: isDark ? '#0B111A' : '#FFFFFF' },
-                            ]}
-                          >
-                            Uploading {uploadProgress.completed}/{uploadProgress.total}...
-                          </Text>
-                        </>
-                      ) : (
-                        <>
-                          <CloudUpload
-                            size={16}
-                            color={isDark ? '#0B111A' : '#FFFFFF'}
-                          />
-                          <Text
-                            style={[
-                              styles.uploadBtnText,
-                              { color: isDark ? '#0B111A' : '#FFFFFF' },
-                            ]}
-                          >
-                            Upload All {selectedFiles.length} Recording
-                            {selectedFiles.length > 1 ? 's' : ''}
-                          </Text>
-                        </>
-                      )}
-                    </TouchableOpacity>
-
-                    {isUploading ? (
-                      <View
-                        style={[
-                          styles.progressTrack,
-                          { backgroundColor: isDark ? '#1E293B' : '#E2E8F0' },
-                        ]}
-                      >
-                        <View
-                          style={[
-                            styles.progressFill,
-                            {
-                              width: `${uploadProgress.percent}%`,
-                              backgroundColor: colors.primary,
-                            },
-                          ]}
-                        />
-                      </View>
-                    ) : null}
-                  </View>
-                ) : null
-              }
-            </View >
+                  <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '700' }}>
+                    Go to Follow-Ups
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
 
             {/* Date Filter Bar */}
             < View

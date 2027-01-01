@@ -284,6 +284,10 @@ export const LogCallModal: React.FC<LogCallModalProps> = ({
   };
 
   const filteredLeads = leads.filter((l) => {
+    const st = String(l.status_name || l.lead_status || '').toLowerCase();
+    if (l.is_converted || st.includes('booking') || st.includes('deal won')) {
+      return false;
+    }
     if (!leadSearchQuery) return true;
     const q = leadSearchQuery.toLowerCase();
     return (

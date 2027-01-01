@@ -619,14 +619,24 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
                   <Text style={styles.callBtnText}>Call</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={[styles.actionBtn, styles.waBtn]}
-                  onPress={() => handleOpenFollowUpCreate(lead)}
-                  activeOpacity={0.8}
-                >
-                  <PhoneForwarded size={14} color={THEME.success} />
-                  <Text style={styles.waBtnText}>Follow-Up</Text>
-                </TouchableOpacity>
+                {!String(
+                  lead.status ||
+                    lead.status_name ||
+                    lead.lead_status ||
+                    lead.lead?.status_name ||
+                    '',
+                )
+                  .toLowerCase()
+                  .includes('booking') && (
+                  <TouchableOpacity
+                    style={[styles.actionBtn, styles.waBtn]}
+                    onPress={() => handleOpenFollowUpCreate(lead)}
+                    activeOpacity={0.8}
+                  >
+                    <PhoneForwarded size={14} color={THEME.success} />
+                    <Text style={styles.waBtnText}>Follow-Up</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </View>
           ))
@@ -736,14 +746,23 @@ export const SalesExecutiveDashboardView: React.FC<Props> = ({
                     <Text style={styles.callBtnText}>Call</Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity
-                    style={[styles.actionBtn, styles.waBtn]}
-                    onPress={() => handleOpenFollowUpCreate(mappedLead)}
-                    activeOpacity={0.8}
-                  >
-                    <PhoneForwarded size={14} color={THEME.success} />
-                    <Text style={styles.waBtnText}>Follow-Up</Text>
-                  </TouchableOpacity>
+                  {!String(
+                    item.status ||
+                      item.lead_status ||
+                      item.lead?.status_name ||
+                      '',
+                  )
+                    .toLowerCase()
+                    .includes('booking') && (
+                    <TouchableOpacity
+                      style={[styles.actionBtn, styles.waBtn]}
+                      onPress={() => handleOpenFollowUpCreate(mappedLead)}
+                      activeOpacity={0.8}
+                    >
+                      <PhoneForwarded size={14} color={THEME.success} />
+                      <Text style={styles.waBtnText}>Follow-Up</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
             );

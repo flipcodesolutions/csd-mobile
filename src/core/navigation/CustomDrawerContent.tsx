@@ -196,14 +196,6 @@ export const CustomDrawerContent: React.FC<
             ],
           },
           {
-            title: 'VEHICLE INVENTORY',
-            items: [
-              { id: 'brand', label: 'Brands', icon: Building2 },
-              { id: 'model', label: 'Models', icon: Car },
-              { id: 'variant', label: 'Variants & Prices', icon: Zap },
-            ],
-          },
-          {
             title: 'ACCOUNT',
             items: [{ id: 'profile', label: 'My Profile', icon: User }],
           },
@@ -281,7 +273,6 @@ export const CustomDrawerContent: React.FC<
               { id: 'leads', label: 'Inquiries Pipeline', icon: Kanban },
               { id: 'lead-dates', label: 'Inquiry Dates Manager', icon: Calendar },
               { id: 'follow-ups', label: 'Follow-Ups', icon: PhoneForwarded },
-              { id: 'km-logs', label: 'Petrol Allowance', icon: Gauge },
               { id: 'call-recordings', label: 'Call Recordings', icon: Mic },
               {
                 id: 'send-quotation',
@@ -289,11 +280,6 @@ export const CustomDrawerContent: React.FC<
                 icon: FileSpreadsheet,
               },
               { id: 'deals', label: 'Deals & Bookings', icon: Trophy },
-              {
-                id: 'generate-invoice',
-                label: 'Generate Invoice',
-                icon: ReceiptText,
-              },
               {
                 id: 'generate-invoice',
                 label: 'Generate Invoice',

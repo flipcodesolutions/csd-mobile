@@ -325,21 +325,23 @@ export const quotationApi = {
               <td class="col-value">${formatPlainNum(b.csdPrice)}</td>
             </tr>
             ${(() => {
-              const rows = [
-                Number(b.gjRto || 0) > 0 ? { label: 'GUJARAT RTO', val: b.gjRto } : null,
-                Number(b.bhRto || 0) > 0 ? { label: 'BH RTO', val: b.bhRto } : null,
-                Number(b.crtm || 0) > 0 ? { label: 'CRTM', val: b.crtm } : null,
-              ].filter(Boolean) as Array<{ label: string; val: any }>;
-              if (rows.length === 0) rows.push({ label: 'GUJARAT RTO', val: b.gjRto });
-              return rows
-                .map(
-                  (r) => `
+              const selectedRow =
+                data.selectedRtoType === 'bh_rto'
+                  ? { label: 'BH RTO', val: b.bhRto }
+                  : data.selectedRtoType === 'crtm'
+                    ? { label: 'CRTM', val: b.crtm }
+                    : data.selectedRtoType === 'gujarat_rto'
+                      ? { label: 'GUJARAT RTO', val: b.gjRto }
+                      : parseAmount(b.bhRto) > 0 && parseAmount(b.gjRto) <= 0
+                        ? { label: 'BH RTO', val: b.bhRto }
+                        : parseAmount(b.crtm) > 0 && parseAmount(b.gjRto) <= 0
+                          ? { label: 'CRTM', val: b.crtm }
+                          : { label: 'GUJARAT RTO', val: b.gjRto };
+              return `
             <tr>
-              <td class="col-label">${r.label}</td>
-              <td class="col-value">${formatPlainNum(r.val)}</td>
-            </tr>`,
-                )
-                .join('');
+              <td class="col-label">${selectedRow.label}</td>
+              <td class="col-value">${formatPlainNum(selectedRow.val)}</td>
+            </tr>`;
             })()}
             <tr>
               <td class="col-label">INSURANCE</td>
@@ -516,14 +518,36 @@ export function buildFormDataFromQuotation(q: any, leadFallback?: any): Quotatio
     }) ?? 0,
   );
 
-  const gjRtoVal =
-    getVal(['gujarat', 'gj rto', 'gj_rto', 'rto & registration', 'rto']) ||
-    String(q?.gj_rto || q?.rto_charges || '');
+  const parseNum = (v: any) => {
+    const n = parseFloat(String(v || 0).replace(/[^0-9.-]+/g, ''));
+    return isNaN(n) ? 0 : n;
+  };
 
-  const bhRtoVal =
+  const bhRtoRaw =
     getVal(['bh series', 'bh rto', 'bh_rto', 'bh']) || String(q?.bh_rto || '');
+  const crtmRaw = getVal(['crtm']) || String(q?.crtm || '');
+  const gjRtoRaw =
+    getVal(['gujarat', 'gj rto', 'gj_rto', 'rto & registration']) ||
+    String(q?.gj_rto || '');
 
-  const crtmVal = getVal(['crtm']) || String(q?.crtm || '');
+  const bhNum = parseNum(bhRtoRaw);
+  const crtmNum = parseNum(crtmRaw);
+  const gjNum = parseNum(gjRtoRaw);
+
+  const rawRtoType = String(q?.rto_type || q?.selected_rto_type || '').toLowerCase();
+  const selectedRtoType: 'gujarat_rto' | 'bh_rto' | 'crtm' =
+    rawRtoType === 'bh_rto' || (bhNum > 0 && gjNum <= 0)
+      ? 'bh_rto'
+      : rawRtoType === 'crtm' || (crtmNum > 0 && gjNum <= 0)
+        ? 'crtm'
+        : 'gujarat_rto';
+
+  const gjRtoVal =
+    selectedRtoType === 'gujarat_rto'
+      ? (gjNum > 0 ? gjRtoRaw : String(q?.rto_charges || ''))
+      : '0';
+  const bhRtoVal = selectedRtoType === 'bh_rto' ? bhRtoRaw : '0';
+  const crtmVal = selectedRtoType === 'crtm' ? crtmRaw : '0';
 
   const insuranceVal =
     getVal(['insurance', 'zero-dep']) ||
@@ -578,6 +602,7 @@ export function buildFormDataFromQuotation(q: any, leadFallback?: any): Quotatio
     fuelType: q?.fuel_type || 'PETROL',
     executiveName,
     executivePhone,
+    selectedRtoType,
     breakdown: {
       csdPrice: csdPriceVal,
       gjRto: gjRtoVal,

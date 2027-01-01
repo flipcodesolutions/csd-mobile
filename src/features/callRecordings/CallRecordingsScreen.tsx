@@ -7,11 +7,13 @@ import { StaffCallRecordingsView } from './StaffCallRecordingsView';
 interface CallRecordingsScreenProps {
   userRole?: string;
   forceSelfMode?: boolean;
+  onNavigateToFollowUps?: () => void;
 }
 
 export const CallRecordingsScreen: React.FC<CallRecordingsScreenProps> = ({
   userRole,
   forceSelfMode = false,
+  onNavigateToFollowUps,
 }) => {
   const [selfUploadMode, setSelfUploadMode] = useState(false);
   const [currentUser, setCurrentUser] = useState<{
@@ -54,6 +56,7 @@ export const CallRecordingsScreen: React.FC<CallRecordingsScreenProps> = ({
         onSwitchToAudit={
           isSalesManager && !forceSelfMode ? () => setSelfUploadMode(false) : undefined
         }
+        onNavigateToFollowUps={onNavigateToFollowUps}
       />
     );
   }

@@ -847,7 +847,13 @@ export const CreateQuotationScreen: React.FC<CreateQuotationScreenProps> = ({
     fuelType,
     executiveName,
     executivePhone,
-    breakdown,
+    selectedRtoType,
+    breakdown: {
+      ...breakdown,
+      gjRto: selectedRtoType === 'gujarat_rto' ? breakdown.gjRto : '0',
+      bhRto: selectedRtoType === 'bh_rto' ? breakdown.bhRto : '0',
+      crtm: selectedRtoType === 'crtm' ? breakdown.crtm : '0',
+    },
     grandTotal,
   };
 

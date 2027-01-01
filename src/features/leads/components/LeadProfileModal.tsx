@@ -501,17 +501,19 @@ export const LeadProfileModal: React.FC<LeadProfileModalProps> = ({
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.quickActionsScroll}
             >
-              <TouchableOpacity
-                style={[styles.actionBtnHeader, { backgroundColor: '#2563EB' }]}
-                onPress={() => {
-                  triggerHaptic('selection');
-                  onClose();
-                  onLogFollowUp?.(lead);
-                }}
-              >
-                <PhoneCall size={12} color="#FFFFFF" strokeWidth={2.2} />
-                <Text style={styles.actionBtnHeaderText}>Log Follow-Up</Text>
-              </TouchableOpacity>
+              {!isBookingDone && (
+                <TouchableOpacity
+                  style={[styles.actionBtnHeader, { backgroundColor: '#2563EB' }]}
+                  onPress={() => {
+                    triggerHaptic('selection');
+                    onClose();
+                    onLogFollowUp?.(lead);
+                  }}
+                >
+                  <PhoneCall size={12} color="#FFFFFF" strokeWidth={2.2} />
+                  <Text style={styles.actionBtnHeaderText}>Log Follow-Up</Text>
+                </TouchableOpacity>
+              )}
 
               <TouchableOpacity
                 style={[styles.actionBtnHeader, { backgroundColor: '#0284C7' }]}

@@ -33,6 +33,7 @@ import { setOnUnauthorizedHandler } from './src/core/api/client';
 import { csdToastConfig } from './src/core/ui/toastConfig';
 import { showSuccessToast } from './src/core/utils/toast';
 import { ForceUpdateModal } from './src/core/ui/ForceUpdateModal';
+import { MaintenanceOverlay } from './src/core/ui/MaintenanceOverlay';
 import { NoConnectionOverlay } from './src/core/network/NoConnectionOverlay';
 
 // App root
@@ -45,6 +46,7 @@ function App() {
             <MainApp />
             <Toast config={csdToastConfig} />
             <NoConnectionOverlay />
+            <MaintenanceOverlay />
             <ForceUpdateModal />
           </BottomSheetModalProvider>
         </ThemeProvider>

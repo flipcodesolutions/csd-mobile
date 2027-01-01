@@ -297,11 +297,22 @@ function DrawerNavigator({ userRole, userEmail, onLogout }: AppNavigatorProps) {
       </Drawer.Screen>
 
       <Drawer.Screen name="call-recordings">
-        {() => <CallRecordingsScreen userRole={userRole} />}
+        {({ navigation }) => (
+          <CallRecordingsScreen
+            userRole={userRole}
+            onNavigateToFollowUps={() => (navigation as any).navigate('follow-ups')}
+          />
+        )}
       </Drawer.Screen>
 
       <Drawer.Screen name="my-call-recordings">
-        {() => <CallRecordingsScreen userRole={userRole} forceSelfMode />}
+        {({ navigation }) => (
+          <CallRecordingsScreen
+            userRole={userRole}
+            forceSelfMode
+            onNavigateToFollowUps={() => (navigation as any).navigate('follow-ups')}
+          />
+        )}
       </Drawer.Screen>
 
       <Drawer.Screen name="send-quotation">

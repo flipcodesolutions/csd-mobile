@@ -270,24 +270,28 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
 
                 {/* SELECTED RTO / CRTM ROW */}
                 {(() => {
-                  const rtoRows = [
-                    parseAmount(b.gjRto) > 0 ? { label: 'GUJARAT RTO', value: b.gjRto } : null,
-                    parseAmount(b.bhRto) > 0 ? { label: 'BH RTO', value: b.bhRto } : null,
-                    parseAmount(b.crtm) > 0 ? { label: 'CRTM', value: b.crtm } : null,
-                  ].filter(Boolean) as Array<{ label: string; value: string | number }>;
-                  if (rtoRows.length === 0) {
-                    rtoRows.push({ label: 'GUJARAT RTO', value: b.gjRto });
-                  }
-                  return rtoRows.map((row) => (
-                    <View key={row.label} style={styles.tableRow}>
+                  const selectedRow =
+                    data.selectedRtoType === 'bh_rto'
+                      ? { label: 'BH RTO', value: b.bhRto }
+                      : data.selectedRtoType === 'crtm'
+                        ? { label: 'CRTM', value: b.crtm }
+                        : data.selectedRtoType === 'gujarat_rto'
+                          ? { label: 'GUJARAT RTO', value: b.gjRto }
+                          : parseAmount(b.bhRto) > 0 && parseAmount(b.gjRto) <= 0
+                            ? { label: 'BH RTO', value: b.bhRto }
+                            : parseAmount(b.crtm) > 0 && parseAmount(b.gjRto) <= 0
+                              ? { label: 'CRTM', value: b.crtm }
+                              : { label: 'GUJARAT RTO', value: b.gjRto };
+                  return (
+                    <View key={selectedRow.label} style={styles.tableRow}>
                       <View style={[styles.cell, styles.colLeft]}>
-                        <Text style={styles.rowLabel}>{row.label}</Text>
+                        <Text style={styles.rowLabel}>{selectedRow.label}</Text>
                       </View>
                       <View style={[styles.cell, styles.colRight]}>
-                        <Text style={styles.rowValue}>{formatRowVal(row.value)}</Text>
+                        <Text style={styles.rowValue}>{formatRowVal(selectedRow.value)}</Text>
                       </View>
                     </View>
-                  ));
+                  );
                 })()}
 
                 {/* Row 6: Insurance */}
@@ -491,11 +495,10 @@ export const QuotationSheetView: React.FC<QuotationSheetViewProps> = ({
               const vehicleStr =
                 data.sheetCarTitle ||
                 `${data.brandName || ''} ${data.modelName || ''} ${data.variantName || ''}`.trim();
-              const msg = `Hello ${data.clientName || 'Sir/Madam'},\nHere is your vehicle quotation${
-                quotationNo ? ` (${quotationNo})` : ''
-              } for ${vehicleStr}.\nOn-Road Price: ₹${Math.round(
-                Number(data.grandTotal || 0),
-              ).toLocaleString('en-IN')}\n- Defence Autolink`;
+              const msg = `Hello ${data.clientName || 'Sir/Madam'},\nHere is your vehicle quotation${quotationNo ? ` (${quotationNo})` : ''
+                } for ${vehicleStr}.\nOn-Road Price: ₹${Math.round(
+                  Number(data.grandTotal || 0),
+                ).toLocaleString('en-IN')}\n- Defence Autolink`;
               try {
                 const pdfPath = await quotationService.generateLocalPdfPath(
                   quotationId,
@@ -600,10 +603,13 @@ const styles = StyleSheet.create({
   logoRightCol: {
     width: '62%',
     alignItems: 'flex-end',
+    justifyContent: 'center',
   },
   daWordmarkImage: {
-    width: '100%',
+    width: 160,
     height: 50,
+    alignSelf: 'flex-end',
+    marginRight: -4,
   },
   officeBlock: {
     marginTop: 8,

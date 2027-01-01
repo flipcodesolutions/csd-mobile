@@ -9,8 +9,8 @@ import {
 } from '../network/networkMonitor';
 
 // Base API & Asset URLs (single source of truth)
-// export const DEFAULT_API_URL = 'https://api.defenceautolink.com/api';
-export const DEFAULT_API_URL = 'https://backend.defenceautolink.com/api';
+export const DEFAULT_API_URL = 'https://api.defenceautolink.com/api';
+// export const DEFAULT_API_URL = 'https://backend.defenceautolink.com/api';
 
 export const DEFAULT_IMAGE_BASE_URL = DEFAULT_API_URL.replace(/\/api\/?$/, '');
 
@@ -39,6 +39,18 @@ export const getImageUrl = (path?: string | null): string | null => {
 let authToken: string | null = null;
 let currentBaseUrl: string = DEFAULT_API_URL;
 let unauthorizedCallback: (() => void) | null = null;
+let maintenanceCallback: ((active: boolean) => void) | null = null;
+
+const isMaintenanceFlag = (data: any): boolean => {
+  const rawVal = data?.maintenance ?? data?.data?.maintenance;
+  if (rawVal === undefined || rawVal === null) return false;
+  return (
+    rawVal === true ||
+    rawVal === 1 ||
+    rawVal === '1' ||
+    String(rawVal).toLowerCase() === 'true'
+  );
+};
 
 export const setAuthToken = (token: string | null) => {
   authToken = token;
@@ -59,6 +71,15 @@ export const getApiBaseUrl = () => currentBaseUrl;
  */
 export const setOnUnauthorizedHandler = (callback: () => void) => {
   unauthorizedCallback = callback;
+};
+
+/**
+ * Register global listener for 503 / maintenance: true responses from backend
+ */
+export const setOnMaintenanceHandler = (
+  callback: ((active: boolean) => void) | null,
+) => {
+  maintenanceCallback = callback;
 };
 
 // Create Axios Instance with default settings
@@ -95,12 +116,20 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   response => {
     reportNetworkSuccess();
+    if (isMaintenanceFlag(response?.data)) {
+      maintenanceCallback?.(true);
+    }
     return response;
   },
   async error => {
     if (error.response) {
       reportNetworkSuccess();
       const { status, data } = error.response;
+
+      if (status === 503 || isMaintenanceFlag(data)) {
+        maintenanceCallback?.(true);
+        return Promise.reject(error);
+      }
 
       if (status === 401) {
         authToken = null;
